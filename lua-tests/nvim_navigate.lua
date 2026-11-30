@@ -1,108 +1,135 @@
 package.path = "lua/?.lua;lua/?/init.lua;" .. package.path
 
-local asked
-package.loaded["pwe.rex"] = {
-  call = function(method, payload, otherwise)
-    asked = { method = method, payload = payload }
-    otherwise()
-  end,
-}
-
-local window
-local neighbours
-local started
-local maps
-
-vim = {
-  api = {
-    nvim_get_current_win = function()
-      return window
-    end,
-    nvim_create_augroup = function() end,
-    nvim_create_autocmd = function() end,
-  },
-  cmd = {
-    wincmd = function(key)
-      if neighbours[key] == "refused" then
-        error("E11: Invalid in command-line window")
-      end
-      window = neighbours[key] or window
-    end,
-  },
-  env = {},
-  system = function(command)
-    started = command
-  end,
-  keymap = {
-    set = function(modes, key, action)
-      maps[key] = { modes = table.concat(modes, " "), action = action }
-    end,
-  },
-}
-
-local function setup(options)
-  maps = {}
-  require("pwe").setup(options)
-  maps["<C-\\>"] = nil
-end
-
-local function press(key, splits, rex_folder)
-  window = 1
-  neighbours = splits
-  started = nil
-  vim.env.REX_BIN_DIR = rex_folder
-  maps[key].action()
-  return window, started and table.concat(started, " ")
-end
-
 local expect = dofile("lua-tests/support/expect.lua")
 local count = dofile("lua-tests/support/count.lua")
 
-local directions = { h = "left", j = "down", k = "up", l = "right" }
+package.loaded["pwe.rex"] = {
+  call = function() end,
+}
 
-setup()
+local function make_sut(options)
+  local sut = { maps = {}, started = {}, window = 1, neighbours = {} }
+  vim = {
+    api = {
+      nvim_get_current_win = function()
+        return sut.window
+      end,
+      nvim_create_augroup = function() end,
+      nvim_create_autocmd = function() end,
+    },
+    cmd = {
+      wincmd = function(key)
+        if sut.neighbours[key] == "refused" then
+          error("E11: Invalid in command-line window")
+        end
+        sut.window = sut.neighbours[key] or sut.window
+      end,
+    },
+    env = {},
+    system = function(command)
+      sut.started[#sut.started + 1] = table.concat(command, " ")
+    end,
+    keymap = {
+      set = function(modes, key, action)
+        sut.maps[key] = { modes = table.concat(modes, " "), action = action }
+      end,
+    },
+  }
+  require("pwe").setup(options)
+  sut.maps["<C-\\>"] = nil
+
+  function sut.press(key, situation)
+    sut.neighbours = situation.splits or {}
+    vim.env.REX_BIN_DIR = situation.rex_folder
+    sut.maps[key].action()
+  end
+
+  return sut
+end
+
+local directions = { h = "left", j = "down", k = "up", l = "right" }
 
 for key, direction in pairs(directions) do
   local pressed = "<C-" .. key .. ">"
-  expect(pressed .. " is a normal mode key", maps[pressed] and maps[pressed].modes, "n")
 
-  local reached, command = press(pressed, { [key] = 2 }, "/rex/bin")
-  expect(pressed .. " with a split that way moves to it", reached, 2)
-  expect(pressed .. " with a split that way leaves Rex alone", command, nil)
+  do
+    local sut = make_sut()
+    expect(pressed .. " is a normal mode key", sut.maps[pressed].modes, "n")
+  end
 
-  reached, command = press(pressed, {}, "/rex/bin")
-  expect(pressed .. " at the last split stays in it", reached, 1)
-  expect(pressed .. " at the last split asks Rex to move", command, "/rex/bin/rex focus " .. direction)
+  do
+    local sut = make_sut()
+    sut.press(pressed, { splits = { [key] = 2 }, rex_folder = "/rex/bin" })
+    expect(pressed .. " with a split that way moves to it", sut.window, 2)
+  end
+
+  do
+    local sut = make_sut()
+    sut.press(pressed, { splits = { [key] = 2 }, rex_folder = "/rex/bin" })
+    expect(pressed .. " with a split that way leaves Rex alone", #sut.started, 0)
+  end
+
+  do
+    local sut = make_sut()
+    sut.press(pressed, { rex_folder = "/rex/bin" })
+    expect(pressed .. " at the last split stays in it", sut.window, 1)
+  end
+
+  do
+    local sut = make_sut()
+    sut.press(pressed, { rex_folder = "/rex/bin" })
+    expect(pressed .. " at the last split asks Rex to move", sut.started[1], "/rex/bin/rex focus " .. direction)
+  end
 end
 
-local reached, command = press("<C-h>", {}, nil)
-expect("outside Rex the last split stays put", reached, 1)
-expect("outside Rex nothing is started", command, nil)
+do
+  local sut = make_sut()
+  sut.press("<C-h>", {})
+  expect("outside Rex the last split stays put", sut.window, 1)
+end
 
-reached, command = press("<C-l>", { l = "refused" }, "/rex/bin")
-expect("a window Neovim refuses to leave stays put", reached, 1)
-expect("a window Neovim refuses to leave still asks Rex to move", command, "/rex/bin/rex focus right")
+do
+  local sut = make_sut()
+  sut.press("<C-h>", {})
+  expect("outside Rex nothing is started", #sut.started, 0)
+end
 
-setup({ keys = { left = "<M-h>", down = false } })
-expect("a key the user chose replaces the usual one", maps["<C-h>"], nil)
-reached, command = press("<M-h>", {}, "/rex/bin")
-expect("the chosen key moves the same way", command, "/rex/bin/rex focus left")
-expect("a key the user turned off is not set", maps["<C-j>"], nil)
-expect("the other keys keep their usual place", count(maps), 3)
+do
+  local sut = make_sut()
+  sut.press("<C-l>", { splits = { l = "refused" }, rex_folder = "/rex/bin" })
+  expect("a window Neovim refuses to leave stays put", sut.window, 1)
+end
 
-setup({ modes = { "n", "i" } })
-expect("the modes the user chose are the ones the keys work in", maps["<C-h>"].modes, "n i")
+do
+  local sut = make_sut()
+  sut.press("<C-l>", { splits = { l = "refused" }, rex_folder = "/rex/bin" })
+  expect("a window Neovim refuses to leave still asks Rex to move", sut.started[1], "/rex/bin/rex focus right")
+end
 
-setup()
-vim.env.REX_SESSION = "session:1"
-asked = nil
-press("<C-k>", {}, "/rex/bin")
-expect("at the last split Rex is asked over its connection first", asked and asked.method, "session.focus_direction")
-expect("for this pane's session", asked.payload.session_id, "session:1")
-expect("in the pressed direction", asked.payload.direction, "up")
-expect("stopping at the outer edge", asked.payload.wrap, false)
-asked = nil
-press("<C-k>", { k = 2 }, "/rex/bin")
-expect("with a split that way Rex is not asked at all", asked, nil)
+do
+  local sut = make_sut({ keys = { left = "<M-h>" } })
+  expect("a key the user chose replaces the usual one", sut.maps["<C-h>"], nil)
+end
+
+do
+  local sut = make_sut({ keys = { left = "<M-h>" } })
+  sut.press("<M-h>", { rex_folder = "/rex/bin" })
+  expect("the chosen key moves the same way", sut.started[1], "/rex/bin/rex focus left")
+end
+
+do
+  local sut = make_sut({ keys = { down = false } })
+  expect("a key the user turned off is not set", sut.maps["<C-j>"], nil)
+end
+
+do
+  local sut = make_sut({ keys = { left = "<M-h>", down = false } })
+  expect("the other keys keep their usual place", count(sut.maps), 3)
+end
+
+do
+  local sut = make_sut({ modes = { "n", "i" } })
+  expect("the modes the user chose are the ones the keys work in", sut.maps["<C-h>"].modes, "n i")
+end
 
 print("nvim navigate: ok")

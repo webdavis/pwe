@@ -1,5 +1,3 @@
-local rex = require("pwe.rex")
-
 local usual = {
   left = { key = "<C-h>", window = "h" },
   down = { key = "<C-j>", window = "j" },
@@ -14,9 +12,7 @@ local function move(direction)
   if vim.api.nvim_get_current_win() ~= window or rex_folder == nil then
     return
   end
-  rex.call("session.focus_direction", { session_id = vim.env.REX_SESSION, direction = direction, wrap = false }, function()
-    vim.system({ rex_folder .. "/rex", "focus", direction })
-  end)
+  vim.system({ rex_folder .. "/rex", "focus", direction })
 end
 
 local function setup(chosen, modes)

@@ -3,17 +3,12 @@ package.path = "lua/?.lua;lua/?/init.lua;" .. package.path
 local expect = dofile("lua-tests/support/expect.lua")
 local count = dofile("lua-tests/support/count.lua")
 
-local current
 package.loaded["pwe.rex"] = {
-  call = function(method, payload, otherwise)
-    current.rex_calls[#current.rex_calls + 1] = { method = method, payload = payload }
-    otherwise()
-  end,
+  call = function() end,
 }
 
 local function make_sut(options)
-  local sut = { maps = {}, started = {}, rex_calls = {}, window = 1, neighbours = {} }
-  current = sut
+  local sut = { maps = {}, started = {}, window = 1, neighbours = {} }
   vim = {
     api = {
       nvim_get_current_win = function()
@@ -46,7 +41,6 @@ local function make_sut(options)
   function sut.press(key, situation)
     sut.neighbours = situation.splits or {}
     vim.env.REX_BIN_DIR = situation.rex_folder
-    vim.env.REX_SESSION = situation.session
     sut.maps[key].action()
   end
 
@@ -136,36 +130,6 @@ end
 do
   local sut = make_sut({ modes = { "n", "i" } })
   expect("the modes the user chose are the ones the keys work in", sut.maps["<C-h>"].modes, "n i")
-end
-
-do
-  local sut = make_sut()
-  sut.press("<C-k>", { rex_folder = "/rex/bin", session = "session:1" })
-  expect("at the last split Rex is asked over its connection first", sut.rex_calls[1].method, "session.focus_direction")
-end
-
-do
-  local sut = make_sut()
-  sut.press("<C-k>", { rex_folder = "/rex/bin", session = "session:1" })
-  expect("for this pane's session", sut.rex_calls[1].payload.session_id, "session:1")
-end
-
-do
-  local sut = make_sut()
-  sut.press("<C-k>", { rex_folder = "/rex/bin", session = "session:1" })
-  expect("in the pressed direction", sut.rex_calls[1].payload.direction, "up")
-end
-
-do
-  local sut = make_sut()
-  sut.press("<C-k>", { rex_folder = "/rex/bin", session = "session:1" })
-  expect("stopping at the outer edge", sut.rex_calls[1].payload.wrap, false)
-end
-
-do
-  local sut = make_sut()
-  sut.press("<C-k>", { splits = { k = 2 }, rex_folder = "/rex/bin", session = "session:1" })
-  expect("with a split that way Rex is not asked at all", #sut.rex_calls, 0)
 end
 
 print("nvim navigate: ok")

@@ -115,7 +115,11 @@ expect("the key is handled", press("session:1 block:a", "session:1 block:b"), tr
 expect("it goes to the pane before this one", focused and focused.block_id, "block:b")
 expect("it names that pane's session", focused and focused.session_id, "session:1")
 expect("a pane in the same tab asks no client for anything", performed, nil)
-expect("the pane gone to goes first and the pane left after it, so the key goes back", recorded(), "session:1 block:b, session:1 block:a")
+expect(
+  "the pane gone to goes first and the pane left after it, so the key goes back",
+  recorded(),
+  "session:1 block:b, session:1 block:a"
+)
 
 press("session:1 block:a", "session:2 block:z", { client = "client:me" })
 expect("a pane in another session is focused there", focused and focused.session_id, "session:2")

@@ -3,10 +3,6 @@ package.path = "lua/?.lua;lua/?/init.lua;" .. package.path
 local expect = dofile("lua-tests/support/expect.lua")
 local count = dofile("lua-tests/support/count.lua")
 
-package.loaded["pwe.rex"] = {
-  call = function() end,
-}
-
 local function make_sut(options)
   local sut = { maps = {}, started = {}, window = 1, neighbours = {} }
   vim = {

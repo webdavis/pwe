@@ -59,7 +59,11 @@ focus("session:1", "block:a")
 expect("a change that keeps the pane keeps the record", recorded(), "session:1 block:a")
 
 focus("session:1", "block:b")
-expect("the pane of the front window goes first, the one left after it", recorded(), "session:1 block:b, session:1 block:a")
+expect(
+  "the pane of the front window goes first, the one left after it",
+  recorded(),
+  "session:1 block:b, session:1 block:a"
+)
 
 focus("session:2", "block:z")
 expect(

@@ -53,6 +53,10 @@ expect("a failing pwe is logged with what it said", log, "pwe: its Rex config wa
 
 got, log = setup_with({ ok = true, stdout = "given = = ..." })
 expect("Lua that does not parse runs no config", got, nil)
-expect("Lua that does not parse is logged by line", log and log:match("^pwe: its Rex config was not loaded: pwe:1: ") ~= nil, true)
+expect(
+  "Lua that does not parse is logged by line",
+  log and log:match("^pwe: its Rex config was not loaded: pwe:1: ") ~= nil,
+  true
+)
 
 say("rex loader: ok")

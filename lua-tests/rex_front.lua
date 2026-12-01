@@ -22,9 +22,17 @@ local expect = dofile("lua-tests/support/expect.lua")
 
 expect("Neovim is in front", in_front({ name = "nvim", argv0 = "nvim" }), true)
 expect("Vim by name is in front", in_front({ name = "vim", argv0 = "/usr/bin/vim" }), true)
-expect("Neovim started under another name is in front", in_front({ name = "editor", argv0 = "/opt/homebrew/bin/nvim" }), true)
+expect(
+  "Neovim started under another name is in front",
+  in_front({ name = "editor", argv0 = "/opt/homebrew/bin/nvim" }),
+  true
+)
 expect("a shell is not", in_front({ name = "zsh", argv0 = "-zsh" }), false)
 expect("a pane reporting no program is not", in_front(nil), false)
-expect("a program whose name only contains vim is not", in_front({ name = "notvim", argv0 = "/usr/local/bin/notvim" }), false)
+expect(
+  "a program whose name only contains vim is not",
+  in_front({ name = "notvim", argv0 = "/usr/local/bin/notvim" }),
+  false
+)
 
 print("rex front: ok")

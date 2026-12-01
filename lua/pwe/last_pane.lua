@@ -1,3 +1,15 @@
+local rex = require("pwe.rex")
+
+local key_rex_keeps_for_neovim = {
+  key = "f20",
+  mods = "shift+ctrl+alt+super",
+  consumed_mods = "",
+  text = "",
+  unshifted_codepoint = 0,
+  composing = false,
+  action = "press",
+}
+
 local most_kept = 20
 local split_was_last = false
 local windows = {}
@@ -33,32 +45,12 @@ local function split_before()
   end
 end
 
-local function pane_before()
-  local rex_folder, block = vim.env.REX_BIN_DIR, vim.env.REX_BLOCK
-  if not (rex_folder and block) then
-    return
-  end
-  local request = {
-    block_id = block,
-    key = {
-      key = "f20",
-      mods = "shift+ctrl+alt+super",
-      consumed_mods = "",
-      text = "",
-      unshifted_codepoint = 0,
-      composing = false,
-      action = "press",
-    },
-  }
-  vim.system({ rex_folder .. "/rex", "api", "call", "-s", block, "client.key", vim.json.encode(request) })
-end
-
 local function go_back(goes_to)
   local split = split_before()
   if split and (goes_to == "split" or (goes_to ~= "pane" and split_was_last)) then
     return vim.api.nvim_set_current_win(split)
   end
-  pane_before()
+  rex.press_in_this_pane(key_rex_keeps_for_neovim)
 end
 
 local function setup(key, modes, goes_to, includes_popups)

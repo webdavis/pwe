@@ -1,13 +1,5 @@
 package.path = "lua/?.lua;lua/?/init.lua;" .. package.path
 
-local asked
-package.loaded["pwe.rex"] = {
-  call = function(method, payload, otherwise)
-    asked = { method = method, payload = payload }
-    otherwise()
-  end,
-}
-
 local started
 local maps
 local events
@@ -86,7 +78,6 @@ end
 local function press(key, pane)
   started = nil
   vim.env.REX_BIN_DIR = pane and pane.folder
-  vim.env.REX_SESSION = pane and pane.session
   vim.env.REX_BLOCK = pane and pane.block
   maps[key].action()
   return started
@@ -94,15 +85,14 @@ end
 
 local expect = dofile("lua-tests/support/expect.lua")
 
-local in_rex = { folder = "/rex/bin", session = "session:1", block = "block:a" }
+local in_rex = { folder = "/rex/bin", block = "block:a" }
 
 setup()
 expect("ctrl-\\ is a normal mode key", maps["<C-\\>"] and maps["<C-\\>"].modes, "n")
 
 local command = press("<C-\\>", in_rex)
-expect("it asks Rex to take a key", table.concat(command, " ", 1, 4), "/rex/bin/rex api call client.key")
-local sent = command[5]
-expect("the key goes to this pane's session", sent.session_id, "session:1")
+expect("it asks Rex to take a key in this pane's session", table.concat(command, " ", 1, 6), "/rex/bin/rex api call -s block:a client.key")
+local sent = command[7]
 expect("the key goes to this pane", sent.block_id, "block:a")
 expect("the key is the one Rex keeps for Neovim", sent.key.key, "f20")
 expect("with all four modifiers", sent.key.mods, "shift+ctrl+alt+super")
@@ -112,20 +102,13 @@ expect("outside Rex nothing is started", press("<C-\\>", nil), nil)
 
 setup({ keys = { last = "<M-Tab>" } })
 expect("a key the user chose replaces the usual one", maps["<C-\\>"], nil)
-expect("the chosen key asks Rex the same way", press("<M-Tab>", in_rex)[5].key.key, "f20")
+expect("the chosen key asks Rex the same way", press("<M-Tab>", in_rex)[7].key.key, "f20")
 
 setup({ keys = { last = false } })
 expect("a key the user turned off is not set", maps["<C-\\>"], nil)
 
 setup({ modes = { "n", "i" } })
 expect("the modes the user chose are the ones the key works in", maps["<C-\\>"].modes, "n i")
-
-setup()
-asked = nil
-press("<C-\\>", in_rex)
-expect("Rex is asked over its connection first", asked and asked.method, "client.key")
-expect("for the same key", asked.payload.key.key, "f20")
-expect("in this pane", asked.payload.block_id, "block:a")
 
 setup()
 enter(2)

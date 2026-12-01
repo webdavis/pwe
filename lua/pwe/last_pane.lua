@@ -1,5 +1,3 @@
-local rex = require("pwe.rex")
-
 local most_kept = 20
 local split_was_last = false
 local windows = {}
@@ -36,12 +34,11 @@ local function split_before()
 end
 
 local function pane_before()
-  local rex_folder, session, block = vim.env.REX_BIN_DIR, vim.env.REX_SESSION, vim.env.REX_BLOCK
-  if not (rex_folder and session and block) then
+  local rex_folder, block = vim.env.REX_BIN_DIR, vim.env.REX_BLOCK
+  if not (rex_folder and block) then
     return
   end
   local request = {
-    session_id = session,
     block_id = block,
     key = {
       key = "f20",
@@ -53,9 +50,7 @@ local function pane_before()
       action = "press",
     },
   }
-  rex.call("client.key", request, function()
-    vim.system({ rex_folder .. "/rex", "api", "call", "client.key", vim.json.encode(request) })
-  end)
+  vim.system({ rex_folder .. "/rex", "api", "call", "-s", block, "client.key", vim.json.encode(request) })
 end
 
 local function go_back(goes_to)

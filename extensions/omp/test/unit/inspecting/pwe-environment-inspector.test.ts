@@ -1,0 +1,30 @@
+import { describe, expect, test } from "bun:test";
+import { PweEnvironmentInspector } from "../../../src/pwe-environment-inspector.ts";
+import { CommandRunnerSpy } from "../../helpers/command-runner-spy.ts";
+
+function makeSUT() {
+  const runner = new CommandRunnerSpy();
+  const inspector = new PweEnvironmentInspector(runner);
+  return { inspector, runner };
+}
+
+const answer = JSON.stringify({
+  version: 1,
+  facts: [{ subject: { type: "folder", path: "/work" }, key: "git.branch", value: "main", observed_ms: 1000 }],
+  failures: [],
+});
+
+describe("PweEnvironmentInspector", () => {
+  test("runs pwe env list --output json once and decodes what it printed", async () => {
+    const { inspector, runner } = makeSUT();
+    runner.outcome = { stdout: answer, stderr: "", code: 0 };
+
+    const inspection = await inspector.inspect();
+
+    expect(runner.ran).toEqual([["pwe", "env", "list", "--output", "json"]]);
+    expect(inspection).toEqual({
+      facts: [{ subject: { type: "folder", path: "/work" }, key: "git.branch", value: "main", observedMs: 1000 }],
+      failures: [],
+    });
+  });
+});

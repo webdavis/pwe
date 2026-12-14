@@ -39,4 +39,13 @@ describe("OmpEventObserver", () => {
       { session: "01b7", event: "tool_execution_start", call: "toolu_1", tool: "bash", command: "git status" },
     ]);
   });
+
+  test("reports a session switch as the start of the new session", () => {
+    const { omp, reporter } = makeSUT();
+    omp.sessionId = "01c3";
+
+    omp.emit("session_switch", { reason: "fork", previousSessionFile: "/sessions/x_01a2.jsonl" });
+
+    expect(reporter.reported).toEqual([{ session: "01c3", event: "session_start", folder: "/work" }]);
+  });
 });

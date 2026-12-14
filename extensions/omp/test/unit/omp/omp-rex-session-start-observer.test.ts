@@ -62,4 +62,18 @@ describe("OmpRexSessionStartObserver", () => {
       },
     ]);
   });
+
+  test("/rex-session-start says when nothing was sent, and why", async () => {
+    const { omp, sessionStart } = makeSUT();
+
+    sessionStart.answer = { kind: "text", text: "" };
+    await omp.runCommand("rex-session-start");
+    sessionStart.answer = { kind: "failure", message: "could not run pwe rex session-start: not found" };
+    await omp.runCommand("rex-session-start");
+
+    expect(omp.notified.map((notice) => notice.message)).toEqual([
+      "rex-session-start: Rex gave no session-start text, so nothing was sent",
+      "rex-session-start: couldn't send Rex's session-start text: could not run pwe rex session-start: not found",
+    ]);
+  });
 });

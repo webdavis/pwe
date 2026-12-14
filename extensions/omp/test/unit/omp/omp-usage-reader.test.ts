@@ -114,4 +114,13 @@ describe("OmpUsageReader", () => {
 
     expect(report?.accounts[0]).toMatchObject({ plan: "Max 20x", email: "owner@example.com" });
   });
+
+  test("gives a Codex account's plan", async () => {
+    const { sut, omp } = makeSUT();
+    omp.reports = [aReport({ provider: "openai-codex", metadata: { planType: "pro" } })];
+
+    const report = await sut.read();
+
+    expect(report?.accounts[0]?.plan).toBe("pro");
+  });
 });

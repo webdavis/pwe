@@ -1,7 +1,7 @@
 use super::LocalEnvironmentInspector;
 use crate::{
     Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity,
-    FactStore, SavedFact, Subject,
+    FactStore, InspectionFailure, SavedFact, Subject,
 };
 use std::time::{Duration, SystemTime};
 
@@ -93,4 +93,23 @@ fn inspect_leaves_out_a_saved_fact_older_than_its_policy_allows() {
     let inspection = sut.inspect();
 
     assert_eq!(inspection.facts, vec![fact("just.fresh", 900)]);
+}
+
+#[test]
+fn inspect_reports_a_store_it_could_not_read_as_a_failure_that_names_no_fact() {
+    let store = StoreStub {
+        saved: Err("saved facts: disk gone".to_string()),
+    };
+    let sut = make_sut(&store);
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![InspectionFailure {
+            identity: None,
+            message: "saved facts: disk gone".to_string(),
+        }]
+    );
 }

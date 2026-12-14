@@ -35,4 +35,14 @@ describe("toUsageEvents", () => {
 
     expect(Object.keys(event!)).not.toContain("plan");
   });
+
+  test("leaves tier and reset out of a window that has neither", () => {
+    const limits = [{ window: { id: "7d", durationMs: 604_800_000 }, usedFraction: 0.77 }];
+
+    const [event] = toUsageEvents({ accounts: [anAccount({ limits })] }, "01a2");
+
+    expect(event!.event === "usage" && event!.windows.map(Object.keys)).toEqual([
+      ["id", "used_percent", "duration_ms"],
+    ]);
+  });
 });

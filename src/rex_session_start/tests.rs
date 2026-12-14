@@ -155,3 +155,18 @@ fn outside_rex_gives_no_text_and_runs_nothing() {
         assert_eq!(runner.runs.borrow().len(), 0);
     }
 }
+
+#[test]
+fn rex_that_fails_gives_its_failure() {
+    let refused = SourceFailure {
+        kind: FailureKind::Refused,
+        message: "rex: no server".to_string(),
+    };
+    let runner = RunnerSpy {
+        rex: Err(refused.clone()),
+        ..runner("1\n", "")
+    };
+    let sut = make_sut(&runner);
+
+    assert_eq!(sut.text("omp"), Err(refused));
+}

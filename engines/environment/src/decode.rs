@@ -35,6 +35,10 @@ fn subject(json: &Value) -> Option<Subject> {
         "folder" => Some(Subject::Folder {
             path: part("path")?,
         }),
+        "session" => Some(Subject::Session {
+            harness: part("harness")?,
+            session: part("session")?,
+        }),
         _ => None,
     }
 }

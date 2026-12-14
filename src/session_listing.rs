@@ -46,11 +46,9 @@ fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
         },
         state.since,
     );
-    agent.folder = Some(PathBuf::from(
-        find(facts, "agent.folder")
-            .and_then(text)
-            .unwrap_or_default(),
-    ));
+    agent.folder = find(facts, "agent.folder")
+        .and_then(text)
+        .map(PathBuf::from);
     Some(agent)
 }
 

@@ -1,10 +1,8 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{
-    FactChange, FactHistory, FactStore, SavedFact, decode_subject, decode_value, encode_subject,
-    encode_value,
-};
+use environment::{FactChange, FactHistory, FactStore, SavedFact};
+use environment_json::{decode_subject, decode_value, encode_subject, encode_value};
 use rusqlite::{Connection, Params, Row, params};
 use std::cell::OnceCell;
 use std::path::PathBuf;

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{FactValue, Subject};
+use environment::{FactValue, Subject};
 use serde_json::Value;
 
 pub fn decode_value(raw: &str) -> Result<FactValue, String> {

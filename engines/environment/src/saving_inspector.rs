@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentInspector, FactStore, Inspection};
+use crate::{EnvironmentInspector, FactChange, FactStore, Inspection};
 
 pub struct SavingEnvironmentInspector<'a> {
     pub inner: &'a dyn EnvironmentInspector,
@@ -10,6 +10,14 @@ pub struct SavingEnvironmentInspector<'a> {
 
 impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
-        self.inner.inspect()
+        let inspection = self.inner.inspect();
+        let changes: Vec<FactChange> = inspection
+            .facts
+            .iter()
+            .cloned()
+            .map(FactChange::Began)
+            .collect();
+        let _ = self.store.insert(&changes);
+        inspection
     }
 }

@@ -54,6 +54,15 @@ fn observed(value: &str, seconds: u64) -> EnvironmentFact {
     }
 }
 
+fn finding(facts: Vec<EnvironmentFact>) -> InspectorStub {
+    InspectorStub {
+        inspection: Inspection {
+            facts,
+            failures: vec![],
+        },
+    }
+}
+
 fn store_holding(saved: Vec<SavedFact>) -> StoreSpy {
     StoreSpy {
         saved: Ok(saved),
@@ -80,4 +89,24 @@ fn inspect_returns_what_its_inspector_found() {
     };
 
     assert_eq!(sut.inspect(), inner.inspection);
+}
+
+fn changes_saved(facts: Vec<EnvironmentFact>, saved: Vec<SavedFact>) -> Vec<FactChange> {
+    let inner = finding(facts);
+    let store = store_holding(saved);
+    let sut = SavingEnvironmentInspector {
+        inner: &inner,
+        store: &store,
+    };
+
+    sut.inspect();
+
+    store.inserted.borrow().concat()
+}
+
+#[test]
+fn inspect_saves_a_fact_it_has_not_saved_before() {
+    let changes = changes_saved(vec![observed("main", 10)], vec![]);
+
+    assert_eq!(changes, vec![FactChange::Began(observed("main", 10))]);
 }

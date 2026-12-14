@@ -143,7 +143,9 @@ impl Event {
             }
             Some("agent_start") => vec![self.state("working")],
             Some("agent_end") => vec![self.state("done")],
-            Some("session_shutdown") => vec![self.state("ended")],
+            Some("session_shutdown") => {
+                vec![self.fact("session.state", FactValue::Text("ended".to_string()))]
+            }
             other => return Err(format!("unknown event \"{}\"", other.unwrap_or_default())),
         })
     }

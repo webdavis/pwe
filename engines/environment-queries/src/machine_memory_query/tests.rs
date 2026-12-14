@@ -1,5 +1,5 @@
 use super::MachineMemoryQuery;
-use crate::{
+use environment::{
     EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
 };

@@ -30,6 +30,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "environment-queries"
+version = "0.1.0"
+dependencies = [
+ "environment",
+ "serde_json",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -116,6 +124,7 @@ version = "0.1.0"
 dependencies = [
  "agent",
  "environment",
+ "environment-queries",
  "rusqlite",
  "serde_json",
 ]

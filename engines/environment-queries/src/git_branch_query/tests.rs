@@ -1,5 +1,7 @@
 use super::GitBranchQuery;
-use crate::{EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject};
+use environment::{
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject,
+};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {

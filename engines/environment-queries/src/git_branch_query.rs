@@ -1,7 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject};
+use environment::{
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject,
+};
 use std::time::SystemTime;
 
 pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];

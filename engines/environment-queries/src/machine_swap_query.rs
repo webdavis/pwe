@@ -1,7 +1,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentQuery, FactIdentity, Inspection, machine};
+use crate::machine;
+use environment::{EnvironmentQuery, FactIdentity, Inspection};
 use std::time::SystemTime;
 
 pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.swapusage"];

@@ -22,8 +22,11 @@ use environment::{
     CommandEnvironmentClient, CompositeEnvironmentInspector, EnvironmentWatch,
     ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
-    ScopedEnvironmentInspector, Subject, git_branch_query, git_branch_query::GitBranchQuery,
-    machine_load_query, machine_load_query::MachineLoadQuery, machine_memory_query,
+    ScopedEnvironmentInspector, Subject,
+};
+use environment_queries::{
+    git_branch_query, git_branch_query::GitBranchQuery, machine_load_query,
+    machine_load_query::MachineLoadQuery, machine_memory_query,
     machine_memory_query::MachineMemoryQuery, machine_storage_query,
     machine_storage_query::MachineStorageQuery, machine_swap_query,
     machine_swap_query::MachineSwapQuery, omp_event_query::OmpEventQuery,

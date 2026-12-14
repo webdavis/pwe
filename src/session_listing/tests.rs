@@ -27,6 +27,10 @@ fn saved(session: &str, key: &str, value: &str, since: SystemTime) -> SavedFact 
     }
 }
 
+fn observed_at(fact: SavedFact, observed: SystemTime) -> SavedFact {
+    SavedFact { observed, ..fact }
+}
+
 #[test]
 fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     let listing = session_listing(
@@ -121,4 +125,20 @@ fn a_session_whose_folder_was_not_reported_is_listed_without_one() {
         now(),
     );
     assert_eq!(listing.agents[0].folder, None);
+}
+
+#[test]
+fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            observed_at(saved("01a2", "agent.state", "retrying", ago(30)), ago(20)),
+            saved("01a2", "agent.tool_call", "running", ago(5)),
+        ]),
+        now(),
+    );
+    assert_eq!(
+        (listing.agents[0].state.clone(), listing.agents[0].since),
+        (None, ago(5))
+    );
 }

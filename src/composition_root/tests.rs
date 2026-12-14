@@ -1,6 +1,6 @@
 use super::CompositionRoot;
 use crate::command::Answer;
-use environment::{Clock, CommandRunner};
+use environment::{Clock, CommandRunner, InspectionFailure, Pause, WatchLog};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -36,8 +36,30 @@ impl Clock for ClockStub {
     }
 }
 
+struct LogSpy {
+    written: Mutex<Vec<String>>,
+}
+
+impl WatchLog for LogSpy {
+    fn record(&self, failures: &[InspectionFailure]) {
+        self.written
+            .lock()
+            .unwrap()
+            .extend(failures.iter().map(|failure| failure.message.clone()));
+    }
+}
+
+struct TriggerThatNeverFires;
+
+impl Pause for TriggerThatNeverFires {
+    fn wait(&self) -> bool {
+        false
+    }
+}
+
 struct Outside {
     runner: RunnerStub,
+    log: LogSpy,
     state: Option<PathBuf>,
 }
 
@@ -49,6 +71,9 @@ impl Outside {
             runner: RunnerStub {
                 answers: Mutex::new(HashMap::new()),
             },
+            log: LogSpy {
+                written: Mutex::new(vec![]),
+            },
             state: Some(state),
         }
     }
@@ -58,6 +83,8 @@ impl Outside {
         CompositionRoot {
             runner: &self.runner,
             clock: &ClockStub,
+            log: &self.log,
+            interval_pause: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
             home: self.state.clone(),
             folder: "/work".to_string(),
@@ -179,4 +206,13 @@ fn agent_list_lists_no_agents_when_nothing_has_reported() {
     let listed = outside.run(&["agent", "list"]);
 
     assert_eq!(listed, Answer::success(String::new()));
+}
+
+#[test]
+fn service_run_records_until_stopped() {
+    let outside = Outside::new("service-stops");
+
+    let ran = outside.run(&["service", "run"]);
+
+    assert_eq!(ran, Answer::success(String::new()));
 }

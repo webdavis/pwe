@@ -6,19 +6,24 @@ use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
 use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
+use crate::service_command::ServiceCommand;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use environment::{
     Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
-    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
-    LocalEnvironmentInspector, SavingEnvironmentInspector, Subject, git_branch_fact_mapper,
-    git_branch_fact_mapper::GitBranchFactMapper,
+    EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
+    LocalEnvironmentInspector, Pause, SavingEnvironmentInspector, Subject, WatchLog,
+    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
 };
 use std::path::PathBuf;
 use std::time::Duration;
 
+pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause>;
+
 pub struct CompositionRoot<'a> {
     pub runner: &'a dyn CommandRunner,
     pub clock: &'a dyn Clock,
+    pub log: &'a dyn WatchLog,
+    pub interval_pause: &'a StartIntervalPause,
     pub pwe: Option<PathBuf>,
     pub home: Option<PathBuf>,
     pub folder: String,
@@ -72,8 +77,20 @@ impl CompositionRoot<'_> {
             inspector: &falling_back,
             history: &facts,
         };
+        let reported = CompositeEnvironmentInspector { inspectors: &[] };
+        let recording = SavingEnvironmentInspector {
+            inner: &reported,
+            store: &facts,
+        };
+        let pause = (self.interval_pause)(Duration::from_secs(1));
+        let watch = EnvironmentWatch {
+            inspector: &recording,
+            pause: pause.as_ref(),
+            log: self.log,
+        };
+        let service = ServiceCommand { watch: &watch };
         Commands {
-            nouns: &[&rex, &agents, &env],
+            nouns: &[&rex, &agents, &env, &service],
         }
         .run(arguments)
     }

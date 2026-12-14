@@ -4,16 +4,21 @@ mod command;
 mod composition_root;
 mod env_command;
 mod failure_line;
+mod interval_pause;
 mod printable;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod service_command;
 mod sqlite_fact_store;
+mod stderr_watch_log;
 mod system_clock;
 
 use composition_root::CompositionRoot;
+use interval_pause::IntervalPause;
 use process_command_runner::ProcessCommandRunner;
 use std::process::ExitCode;
+use stderr_watch_log::StderrWatchLog;
 use system_clock::SystemClock;
 
 fn main() -> ExitCode {
@@ -21,6 +26,8 @@ fn main() -> ExitCode {
     let answer = CompositionRoot {
         runner: &ProcessCommandRunner,
         clock: &SystemClock,
+        log: &StderrWatchLog,
+        interval_pause: &|interval| Box::new(IntervalPause { interval }),
         pwe: std::env::current_exe().ok(),
         home: std::env::home_dir(),
         folder: std::env::current_dir()

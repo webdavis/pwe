@@ -1,12 +1,13 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, Inspection};
+use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, Inspection, Subject};
 use std::time::SystemTime;
 
 pub struct ExternalEnvironmentInspector<'a> {
     pub client: &'a dyn EnvironmentClient,
-    pub map: fn(&str, SystemTime) -> Result<Vec<EnvironmentFact>, String>,
+    pub subject: Subject,
+    pub map: fn(&str, &Subject, SystemTime) -> Result<Vec<EnvironmentFact>, String>,
     pub clock: &'a dyn Clock,
 }
 
@@ -15,7 +16,7 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
         let mapped = self
             .client
             .fetch()
-            .and_then(|answer| (self.map)(&answer, self.clock.now()));
+            .and_then(|answer| (self.map)(&answer, &self.subject, self.clock.now()));
         match mapped {
             Ok(facts) => Inspection {
                 facts,

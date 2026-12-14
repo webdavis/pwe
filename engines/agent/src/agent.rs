@@ -5,16 +5,9 @@ use std::time::SystemTime;
 pub enum State {
     Idle,
     Finished,
-    Stopped,
     Working,
-    NeedsYou {
-        kind: Option<String>,
-        text: Option<String>,
-    },
-    Busy,
-    Retrying,
+    NeedsYou,
     Failed,
-    Ended,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,8 +18,6 @@ pub struct Agent {
     pub state: State,
     pub since: SystemTime,
     pub session: Option<String>,
-    pub title: Option<String>,
-    pub process: Option<u32>,
 }
 
 impl Agent {
@@ -37,8 +28,6 @@ impl Agent {
             state,
             since,
             session: None,
-            title: None,
-            process: None,
         }
     }
 }

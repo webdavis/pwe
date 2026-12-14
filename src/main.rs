@@ -20,8 +20,9 @@ use env_command::EnvCommand;
 use environment::{
     CommandEnvironmentClient, CompositeEnvironmentInspector, EnvironmentWatch,
     ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
-    JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector, Subject,
-    git_branch_query, git_branch_query::GitBranchQuery, omp_event_query::OmpEventQuery,
+    JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
+    ScopedEnvironmentInspector, Subject, git_branch_query, git_branch_query::GitBranchQuery,
+    omp_event_query::OmpEventQuery,
 };
 use interval_pause::IntervalPause;
 use local_file_reader::LocalFileReader;
@@ -93,8 +94,15 @@ fn main() -> ExitCode {
         primary: &saving,
         fallback: &remembered,
     };
+    let sessions = ScopedEnvironmentInspector {
+        inner: &remembered,
+        scope: Subject::is_session,
+    };
+    let listed = CompositeEnvironmentInspector {
+        inspectors: &[&falling_back, &sessions],
+    };
     let env = EnvCommand {
-        inspector: &falling_back,
+        inspector: &listed,
         history: &facts,
     };
     let reader = LocalFileReader;

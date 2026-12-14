@@ -15,7 +15,7 @@ use env_command::EnvCommand;
 use environment::{
     CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector,
     FactCachePolicy, FallbackEnvironmentInspector, LocalEnvironmentInspector,
-    SavingEnvironmentInspector, Subject, git_branch_query,
+    SavingEnvironmentInspector, Subject, git_branch_query, git_branch_query::GitBranchQuery,
 };
 use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
@@ -44,15 +44,16 @@ fn main() -> ExitCode {
         runner: &runner,
         command: git_branch_query::COMMAND,
     };
-    let branch = ExternalEnvironmentInspector {
-        client: &branch_client,
+    let branch_query = GitBranchQuery {
         subject: Subject::Folder {
             path: std::env::current_dir()
                 .map(|folder| folder.to_string_lossy().into_owned())
                 .unwrap_or_default(),
         },
-        key: git_branch_query::KEY,
-        map: git_branch_query::map,
+    };
+    let branch = ExternalEnvironmentInspector {
+        client: &branch_client,
+        query: &branch_query,
         clock: &clock,
     };
     let environment = CompositeEnvironmentInspector {

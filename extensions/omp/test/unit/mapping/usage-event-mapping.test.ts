@@ -46,6 +46,14 @@ describe("toUsageEvents", () => {
     ]);
   });
 
+  test("leaves the length out of a window whose length is unknown", () => {
+    const limits = [{ window: { id: "7d" }, usedFraction: 0.77 }];
+
+    const [event] = toUsageEvents({ accounts: [anAccount({ limits })] }, "01a2");
+
+    expect(event!.event === "usage" && event!.windows.map(Object.keys)).toEqual([["id", "used_percent"]]);
+  });
+
   test("gives the used share as an unrounded percent", () => {
     const limits = [{ window: { id: "7d", durationMs: 604_800_000 }, usedFraction: 0.055 }];
 

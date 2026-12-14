@@ -28,3 +28,5 @@ jobs:
       - run: brew install just luajit stylua
       - run: just check
       - run: cargo test --locked
+      - uses: oven-sh/setup-bun@v2
+      - run: just check-omp-extension

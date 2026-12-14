@@ -1,4 +1,4 @@
-use super::encode;
+use super::{encode, encode_history};
 use crate::{EnvironmentFact, FactIdentity, Inspection, InspectionFailure, Subject};
 use std::time::{Duration, SystemTime};
 
@@ -117,4 +117,9 @@ fn a_failure_that_names_no_fact_carries_only_its_message() {
         encode(&inspection),
         r#"{"version":1,"facts":[],"failures":[{"message":"saved facts: disk full"}]}"#
     );
+}
+
+#[test]
+fn an_empty_history_is_a_versioned_object_with_no_saved_facts() {
+    assert_eq!(encode_history(&[]), r#"{"version":1,"history":[]}"#);
 }

@@ -21,7 +21,7 @@ pub use clock::Clock;
 pub use command_client::CommandEnvironmentClient;
 pub use command_runner::CommandRunner;
 pub use composite_inspector::CompositeEnvironmentInspector;
-pub use encode::encode;
+pub use encode::{encode, encode_history};
 pub use external_inspector::ExternalEnvironmentInspector;
 pub use fact::{EnvironmentFact, FactIdentity};
 pub use fact_cache_policy::FactCachePolicy;

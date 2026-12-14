@@ -16,7 +16,8 @@ The environment core and the agent core do not use each other.
 
 ## The core
 
-- `EnvironmentFact` is one thing that is true about the environment: its key, its value, and when it was observed.
+- `EnvironmentFact` is one thing that is true about the environment: its identity, its value, and when it was observed.
+- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder today; a session and a subagent come with the harness facts. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
 - `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
 - A fact mapper is one file for one question, such as the current git branch: what to ask, and `map()`, a plain function from the raw answer to facts. Nothing else learns the shape of a tool's output.

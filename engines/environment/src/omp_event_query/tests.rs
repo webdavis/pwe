@@ -139,7 +139,7 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
 }
 
 #[test]
-fn an_agent_is_working_while_it_runs_done_when_it_stops_and_ended_at_shutdown() {
+fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at_shutdown() {
     let lines = line(2, 6_000, "01a2", r#""event":"agent_start""#)
         + &line(3, 7_000, "01a2", r#""event":"agent_end""#)
         + &line(4, 8_000, "01a2", r#""event":"session_shutdown""#);
@@ -149,7 +149,7 @@ fn an_agent_is_working_while_it_runs_done_when_it_stops_and_ended_at_shutdown() 
         vec![
             fact("01a2", "agent.state", text("working"), 6_000),
             fact("01a2", "agent.state", text("done"), 7_000),
-            fact("01a2", "agent.state", text("ended"), 8_000),
+            fact("01a2", "session.state", text("ended"), 8_000),
         ]
     );
 }

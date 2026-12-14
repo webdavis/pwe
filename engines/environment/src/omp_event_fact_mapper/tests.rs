@@ -228,3 +228,13 @@ fn events_missing_from_a_session_are_reported_by_their_numbers() {
         vec![failure("omp journal: session 01a2 lost events 2 to 3")]
     );
 }
+
+#[test]
+fn the_saved_example_events_map_to_the_saved_example_facts() {
+    let inspection = map(include_str!("../../../../contract/omp-events.jsonl"));
+
+    assert_eq!(
+        format!("{}\n", crate::encode(&inspection)),
+        include_str!("../../../../contract/omp-events-facts.json")
+    );
+}

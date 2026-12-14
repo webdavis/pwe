@@ -3,7 +3,7 @@ mod tests;
 
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
-    FactValue, Inspection, Subject,
+    FactValue, FailureKind, Inspection, InspectionFailure, Subject,
 };
 use serde_json::Value;
 use std::time::SystemTime;
@@ -43,15 +43,29 @@ impl EnvironmentFactMapper for GitHubPullRequestEnvironmentFactMapper {
     }
 
     fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+        let json: Value = serde_json::from_str(answer).unwrap_or_default();
+        if let Some(Value::Array(errors)) = json.get("errors") {
+            let messages: Vec<&str> = errors
+                .iter()
+                .filter_map(|error| error.get("message")?.as_str())
+                .collect();
+            return Inspection {
+                facts: vec![],
+                failures: vec![InspectionFailure {
+                    identity: None,
+                    kind: FailureKind::Refused,
+                    message: format!("gh api graphql: {}", messages.join("; ")),
+                }],
+            };
+        }
         Inspection {
-            facts: facts(answer, observed).unwrap_or_default(),
+            facts: facts(&json, observed).unwrap_or_default(),
             failures: vec![],
         }
     }
 }
 
-fn facts(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
-    let json: Value = serde_json::from_str(answer).ok()?;
+fn facts(json: &Value, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
     let mut facts = vec![];
     for (list, requested) in [("mine", false), ("reviewing", true)] {
         for node in json.pointer(&format!("/data/{list}/nodes"))?.as_array()? {

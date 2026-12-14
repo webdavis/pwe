@@ -44,7 +44,7 @@ The core reads the time only through `<Clock>`, and reaches the machine only thr
 ## The program
 
 - **Machine**: `ProcessCommandRunner`, `SystemHTTPClient`, `LocalFileReader` and `SystemClock` implement the core's machine traits. They hold no rules.
-- **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`.
+- **Store**: `SQLiteFactStore` implements `<FactStore>` over one table, in `~/.local/state/pwe/environment.sqlite`. It opens the file the first time it is asked, so a command that reads no facts makes no file. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`.
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>`. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` alone is a usage failure that names the flag.
 - **`main.rs`**: builds the real types and hands them to each other.
 - **The service**: a second program entry that asks a `SavingEnvironmentInspector` again and again, so facts are recorded while no one is asking. Its loop is a type with its own tests; the entry only builds and starts it.
@@ -94,7 +94,6 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-7. `SQLiteFactStore`, and saving in `pwe env list`.
 9. `LocalEnvironmentInspector`, `FactCachePolicy`, `FallbackEnvironmentInspector`.
 10. `pwe env history`.
 11. `<FileReader>`, `LocalFileReader`, `JournalEnvironmentClient`, the saved example journal lines.

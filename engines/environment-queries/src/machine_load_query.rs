@@ -2,14 +2,28 @@
 mod tests;
 
 use crate::machine;
-use environment::{EnvironmentQuery, FactIdentity, Inspection};
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentQuery, FactIdentity, Inspection,
+};
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.loadavg", "hw.logicalcpu"];
+const COMMAND: &[&str] = &["sysctl", "-n", "vm.loadavg", "hw.logicalcpu"];
 
 const KEY: &str = "machine.load";
 
 pub struct MachineLoadEnvironmentQuery;
+
+impl MachineLoadEnvironmentQuery {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
 
 impl EnvironmentQuery for MachineLoadEnvironmentQuery {
     fn sole_identity(&self) -> Option<FactIdentity> {

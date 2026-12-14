@@ -2,14 +2,28 @@
 mod tests;
 
 use crate::machine;
-use environment::{EnvironmentQuery, FactIdentity, Inspection};
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentQuery, FactIdentity, Inspection,
+};
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["memory_pressure"];
+const COMMAND: &[&str] = &["memory_pressure"];
 
 const KEY: &str = "machine.memory";
 
 pub struct MachineMemoryEnvironmentQuery;
+
+impl MachineMemoryEnvironmentQuery {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
 
 impl EnvironmentQuery for MachineMemoryEnvironmentQuery {
     fn sole_identity(&self) -> Option<FactIdentity> {

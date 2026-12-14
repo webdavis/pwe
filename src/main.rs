@@ -19,17 +19,15 @@ use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CommandEnvironmentClient, CompositeEnvironmentInspector, EnvironmentWatch,
-    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
-    JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
-    ScopedEnvironmentInspector, Subject,
+    CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy,
+    FallbackEnvironmentInspector, JournalEnvironmentClient, LocalEnvironmentInspector,
+    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
-    git_branch_query, git_branch_query::GitBranchEnvironmentQuery,
-    harness_event_query::HarnessEventEnvironmentQuery, machine_load_query,
-    machine_load_query::MachineLoadEnvironmentQuery, machine_memory_query,
-    machine_memory_query::MachineMemoryEnvironmentQuery, machine_storage_query,
-    machine_storage_query::MachineStorageEnvironmentQuery, machine_swap_query,
+    git_branch_query::GitBranchEnvironmentQuery, harness_event_query::HarnessEventEnvironmentQuery,
+    machine_load_query::MachineLoadEnvironmentQuery,
+    machine_memory_query::MachineMemoryEnvironmentQuery,
+    machine_storage_query::MachineStorageEnvironmentQuery,
     machine_swap_query::MachineSwapEnvironmentQuery,
 };
 use interval_pause::IntervalPause;
@@ -60,56 +58,41 @@ fn main() -> ExitCode {
     };
     let runner = ProcessCommandRunner;
     let clock = SystemClock;
-    let branch_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: git_branch_query::COMMAND,
-    };
-    let branch_query = GitBranchEnvironmentQuery {
-        subject: Subject::Folder {
+    let (branch_client, branch_query) = GitBranchEnvironmentQuery::with_client(
+        &runner,
+        Subject::Folder {
             path: std::env::current_dir()
                 .map(|folder| folder.to_string_lossy().into_owned())
                 .unwrap_or_default(),
         },
-    };
+    );
     let branch = ExternalEnvironmentInspector {
         client: &branch_client,
         query: &branch_query,
         clock: &clock,
     };
-    let memory_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_memory_query::COMMAND,
-    };
+    let (memory_client, memory_query) = MachineMemoryEnvironmentQuery::with_client(&runner);
     let memory = ExternalEnvironmentInspector {
         client: &memory_client,
-        query: &MachineMemoryEnvironmentQuery,
+        query: &memory_query,
         clock: &clock,
     };
-    let swap_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_swap_query::COMMAND,
-    };
+    let (swap_client, swap_query) = MachineSwapEnvironmentQuery::with_client(&runner);
     let swap = ExternalEnvironmentInspector {
         client: &swap_client,
-        query: &MachineSwapEnvironmentQuery,
+        query: &swap_query,
         clock: &clock,
     };
-    let load_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_load_query::COMMAND,
-    };
+    let (load_client, load_query) = MachineLoadEnvironmentQuery::with_client(&runner);
     let load = ExternalEnvironmentInspector {
         client: &load_client,
-        query: &MachineLoadEnvironmentQuery,
+        query: &load_query,
         clock: &clock,
     };
-    let storage_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_storage_query::COMMAND,
-    };
+    let (storage_client, storage_query) = MachineStorageEnvironmentQuery::with_client(&runner);
     let storage = ExternalEnvironmentInspector {
         client: &storage_client,
-        query: &MachineStorageEnvironmentQuery,
+        query: &storage_query,
         clock: &clock,
     };
     let environment = CompositeEnvironmentInspector {

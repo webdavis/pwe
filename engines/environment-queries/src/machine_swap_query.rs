@@ -2,14 +2,28 @@
 mod tests;
 
 use crate::machine;
-use environment::{EnvironmentQuery, FactIdentity, Inspection};
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentQuery, FactIdentity, Inspection,
+};
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.swapusage"];
+const COMMAND: &[&str] = &["sysctl", "-n", "vm.swapusage"];
 
 const KEY: &str = "machine.swap";
 
 pub struct MachineSwapEnvironmentQuery;
+
+impl MachineSwapEnvironmentQuery {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
 
 impl EnvironmentQuery for MachineSwapEnvironmentQuery {
     fn sole_identity(&self) -> Option<FactIdentity> {

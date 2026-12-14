@@ -2,14 +2,30 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentQuery, FactIdentity,
+    FactValue, Inspection, Subject,
 };
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
+const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
 pub struct GitBranchEnvironmentQuery {
     pub subject: Subject,
+}
+
+impl GitBranchEnvironmentQuery {
+    pub fn with_client(
+        runner: &dyn CommandRunner,
+        subject: Subject,
+    ) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self { subject },
+        )
+    }
 }
 
 impl EnvironmentQuery for GitBranchEnvironmentQuery {

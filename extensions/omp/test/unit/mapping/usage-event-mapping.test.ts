@@ -73,4 +73,12 @@ describe("toUsageEvents", () => {
 
     expect(events.map((e) => e.event === "usage" && e.provider)).toEqual(["openai-codex"]);
   });
+
+  test("says whether each account is the one in use", () => {
+    const accounts = [anAccount({ inUse: false }), anAccount({ provider: "openai-codex" })];
+
+    const events = toUsageEvents({ accounts }, "01a2");
+
+    expect(events.map((e) => e.event === "usage" && e.in_use)).toEqual([false, true]);
+  });
 });

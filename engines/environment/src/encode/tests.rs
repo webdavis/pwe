@@ -35,3 +35,16 @@ fn each_fact_carries_its_key_its_value_and_when_it_was_observed() {
         )
     );
 }
+
+#[test]
+fn each_failure_is_listed() {
+    let inspection = Inspection {
+        facts: vec![],
+        failures: vec!["git: not found".to_string(), "gh: no token".to_string()],
+    };
+
+    assert_eq!(
+        encode(&inspection),
+        r#"{"version":1,"facts":[],"failures":["git: not found","gh: no token"]}"#
+    );
+}

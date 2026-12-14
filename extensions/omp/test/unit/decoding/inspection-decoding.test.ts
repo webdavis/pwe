@@ -63,4 +63,12 @@ describe("decodeInspection", () => {
       { subject: { type: "folder", path: "/work" }, key: "git.branch", message: "git: not a repository" },
     ]);
   });
+
+  test("decodes a failure about no one fact as its message alone", () => {
+    const text = answer([], [{ message: "saved facts: disk full" }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.failures).toEqual([{ message: "saved facts: disk full" }]);
+  });
 });

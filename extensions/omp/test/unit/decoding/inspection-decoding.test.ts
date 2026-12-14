@@ -1,0 +1,21 @@
+import { describe, expect, test } from "bun:test";
+import { decodeInspection } from "../../../src/inspection-decoding.ts";
+
+const folder = { type: "folder", path: "/work" };
+
+function answer(facts: object[], failures: object[] = []): string {
+  return JSON.stringify({ version: 1, facts, failures });
+}
+
+describe("decodeInspection", () => {
+  test("decodes a fact whose value is text", () => {
+    const text = answer([{ subject: folder, key: "git.branch", value: "main", observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection).toEqual({
+      facts: [{ subject: { type: "folder", path: "/work" }, key: "git.branch", value: "main", observedMs: 1000 }],
+      failures: [],
+    });
+  });
+});

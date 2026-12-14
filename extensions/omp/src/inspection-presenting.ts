@@ -35,5 +35,5 @@ function subjectLine(subject: Subject): string {
   if (subject.type === "machine") return "machine";
   if (subject.type === "account") return `account ${subject.provider} ${subject.account}`;
   if (subject.type === "folder") return `folder ${subject.path}`;
-  return `unknown subject type ${subject.name}`;
+  return `unknown subject type ${subject.name} ${subject.raw}`;
 }

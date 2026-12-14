@@ -31,7 +31,7 @@ fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS]
     [
         state_word(&agent.state).to_string(),
         age(now, agent.since),
-        agent.program.to_string(),
+        printable(&agent.harness),
         printable(&shown_folder(&agent.folder, home)),
     ]
 }

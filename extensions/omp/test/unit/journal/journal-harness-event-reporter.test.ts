@@ -24,4 +24,15 @@ describe("JournalHarnessEventReporter", () => {
       },
     ]);
   });
+
+  test("numbers each line one more than the last", () => {
+    const { reporter, appender, clock } = makeSUT();
+
+    for (const event of ["agent_start", "agent_end", "session_shutdown"] as const) {
+      clock.time += 10;
+      reporter.report({ session: "01a2", event });
+    }
+
+    expect(appender.lines("/state/pwe/journal/omp-01a2.jsonl").map((l) => l.sequence)).toEqual([1, 2, 3]);
+  });
 });

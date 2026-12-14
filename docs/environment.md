@@ -14,13 +14,13 @@
 | environment JSON | `engines/environment-json` | the environment core, `serde_json` |
 | omp extension | `extensions/omp` | omp's extension interface |
 
-The core's manifest lists no dependencies, so the compiler keeps every tool and format out of it: `cargo tree -p environment --edges normal` prints the core alone. The queries hold how each tool answers: git, macOS's machine commands, the harness journal. The JSON package holds pwe's own output and how the store writes a value. The queries and the JSON package do not use each other; the queries' tests use the JSON package only to compare with the examples in `contract/`. The environment packages and the agent core do not use each other; the program joins them.
+The core's manifest lists no dependencies, so the compiler keeps every tool and format out of it: `cargo tree -p environment --edges normal` prints the core alone. The queries hold how each tool answers: git, GitHub's `gh`, macOS's machine commands, the harness journal. The JSON package holds pwe's own output and how the store writes a value. The queries and the JSON package do not use each other; the queries' tests use the JSON package only to compare with the examples in `contract/`. The environment packages and the agent core do not use each other; the program joins them.
 
 ## The core
 
 - `EnvironmentFact` is one thing that is true about the environment: its identity, its value, and when it was observed.
 - `FactValue` is text, a number, or named pieces that are each a value, such as the bytes of memory used and in all. pwe reports the plain numbers; how to show them is the choice of whatever shows them.
-- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, this machine, one session of a harness, or an account with an AI provider. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
+- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, this machine, one session of a harness, an account with an AI provider, or a pull request on GitHub, named by its repository and number. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
 - `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. A failure carries its kind, its message and the identity of the fact it could not read, so a reader can show that fact as unknown instead of showing nothing. A failure that is about no one fact, such as saved facts that could not be read, carries only its kind and its message. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer, or a `SourceFailure`: its kind and its message. What to ask is fixed when the client is built.
 - `<EnvironmentQuery>` is one question, such as the current git branch, in one file of the queries package: `sole_identity()`, the identity of the one fact it reads if it reads exactly one, and `map()`, from the raw answer to an `Inspection`. Nothing else learns the shape of a tool's output. A query over a command owns that command: `with_client()` returns the query with the `CommandEnvironmentClient` that asks it, so `main.rs` cannot pair a query with another's command.
@@ -29,7 +29,7 @@ The core's manifest lists no dependencies, so the compiler keeps every tool and 
 - `to_milliseconds()` and `from_milliseconds()` are the one conversion between a time and its milliseconds since 1970, used by the JSON, the journal lines and the store.
 - `SavedFact` is a value a fact held: its identity, the value, since when, and when it was last observed.
 - `<FactStore>` keeps saved facts. `retrieve()` returns the newest for each identity. `insert()` is handed a function from the newest saved facts to the changes, a value that began or a saved value observed again; it reads the newest saved facts, asks the function and writes its changes inside one write transaction, so two writers at once never both record that one value began. `<FactHistory>` returns the saved facts since a given time.
-- `FactCachePolicy` says whether a saved fact is still fresh enough to show: it holds the greatest age allowed, counted from when the fact was last observed. `main.rs` sets one day.
+- `FactCachePolicy` says whether a saved fact is still fresh enough to show: it holds the greatest age allowed, counted from when the fact was last observed. `ONE_DAY` is the policy for every saved fact but a pull request's; `FIVE_MINUTES` is a pull request's.
 
 Six inspectors implement `<EnvironmentInspector>`:
 
@@ -55,7 +55,7 @@ A failure's kind says what a caller can do about it; its message says what happe
 | `unavailable` | The source could not be asked: a program that is not installed, a file or folder that is missing or cannot be opened, no state folder. |
 | `refused` | The source was asked and answered with an error: a command that exits with an error, such as git outside a repository. |
 | `unreadable` | The source answered and pwe could not understand the answer: a command's output, a journal line, an unknown journal version, event or outcome, a `report_failed` line, a saved fact pwe cannot decode. |
-| `lost` | A session's running numbers skip, so its journal is missing events. |
+| `lost` | Facts a source holds are missing from what pwe read: a session's running numbers skip, so its journal is missing events, or GitHub has more pull requests than one answer holds. |
 | `unsaved` | A fact was found but could not be saved. It is still returned. |
 
 ## Machine facts
@@ -71,6 +71,26 @@ Each is one query over one command, about `Subject::Machine`, read each time it 
 
 The commands are macOS's. On another system each is reported as a failure that names its fact.
 
+## Pull request facts
+
+`GitHubPullRequestEnvironmentQuery` asks GitHub with one `gh api graphql` call, through the `gh` program the owner has signed in, so pwe holds no token and makes no request of its own. It asks for my open pull requests (`is:pr is:open author:@me archived:false`) and the open pull requests where my review is requested (`review-requested:@me`, which counts a request to a team I am on), up to 100 of each, and how many each search found. When a search found more than the answer holds, the pull requests read are still facts, beside a `lost` failure saying how many were left out. Each pull request is a subject of its own, `Subject::PullRequest`, and each fact is what GitHub said, its word in lower case:
+
+| Key | Value |
+| --- | --- |
+| `pull_request.state` | GitHub's `state`: `open` |
+| `pull_request.draft` | `true` or `false` |
+| `pull_request.review_decision` | `approved`, `changes_requested` or `review_required`; absent when GitHub gives none |
+| `pull_request.merge_state` | GitHub's `mergeStateStatus`, such as `clean`, `blocked`, `behind`, `dirty`, `unstable` or `unknown` |
+| `pull_request.checks` | the rolled-up state of the head commit's checks: `success`, `failure`, `pending`, `error` or `expected`; absent when it has none |
+| `pull_request.review_requested` | `true` where my review is requested, `false` on my own |
+| `pull_request.title`, `pull_request.url` | as GitHub gives them |
+
+`gh` that is not installed is `unavailable`. `gh` that exits with an error, such as when it is not signed in, is rate limited or is offline, is `refused`, and so is an answer that carries `errors`, even beside data, none of which is read. An answer pwe cannot understand is `unreadable`. Each names no one fact.
+
+One answer takes several seconds, so only the service asks, in a watch of its own that pauses a minute between answers. `pwe env list` lists what the service saved and never waits on the network; GitHub's failures are in the service's log.
+
+GitHub lists only what is open now: a pull request that closes, merges or no longer waits on my review just stops being listed. Each time GitHub lists a pull request again, its saved facts are observed again, and `pwe env list` shows a pull request's facts only while they were observed within `FactCachePolicy::FIVE_MINUTES`. A pull request GitHub stopped listing leaves the listing within five minutes, with the time it was last seen until then, and every pull request leaves it when the service is stopped or GitHub cannot be asked: the listing shows none rather than a state that may no longer hold. A reader that keeps the listing must treat a pull request fact observed more than five minutes ago as gone. `pwe env history` keeps every value.
+
 ## The program
 
 - **Machine**: `ProcessCommandRunner`, `LocalFileReader`, `SystemClock`, `IntervalPause` and `StderrWatchLog` implement the core's machine traits. They hold no rules.
@@ -78,7 +98,7 @@ The commands are macOS's. On another system each is reported as a failure that n
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>` for `pwe env list` and one `<FactHistory>` for `pwe env history`, which prints every value each fact has held, oldest first. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` or `pwe env history` alone is a usage failure that names the flag.
 - **Agents**: the facts are the one source of agent state. `pwe agent list` reads the newest saved facts through `<FactStore>`, and `session_listing()`, a plain function in the program, turns each live session into the agent core's `Agent`: its harness, folder, `agent.state` and since when, its session, a subagent's name and parent, what a blocked agent waits for and an agent's error. A session last heard from longer ago than the `FactCachePolicy` allows is listed with no state, since it was last heard from, because a harness that is killed never reports `ended`. `docs/architecture.md` holds the rules.
 - **`main.rs`**: builds the real types and hands them to each other.
-- **The service**: `pwe service run` asks a `SavingEnvironmentInspector` again and again, once a second, so what the harnesses report is saved while no one is asking. Its loop is `EnvironmentWatch`, in the core, with its own tests: it inspects, records the failures when they differ from the round before, and pauses. `pwe service get launch-agent` prints the launch agent that keeps it going.
+- **The service**: `pwe service run` runs two watches, each on a thread of its own with its own `SQLiteFactStore` on the same file, so a slow source never holds up a fast one. One saves what the harnesses report, pausing `IntervalPause::EVERY_SECOND`, so it is saved while no one is asking. The other saves what GitHub says, pausing `IntervalPause::EVERY_MINUTE`, so it asks once a minute plus the time an answer takes. A watch is `EnvironmentWatch`, in the core, with its own tests: it inspects through a `SavingEnvironmentInspector`, records the failures when they differ from the round before, and pauses. `ServiceCommand` holds each watch as a function that builds its own inspectors and runs it, since the inspectors cannot be shared between threads, and returns when every watch has stopped. `pwe service get launch-agent` prints the launch agent that keeps it going.
 - **State**: saved facts and journals live in pwe's state folder: `$XDG_STATE_HOME/pwe` when that is an absolute path, otherwise `~/.local/state/pwe`, otherwise none. The rule lives in one place on each side, `state_folder()` in the program and `stateFolder()` in the extension, and both are tested against `contract/state-folder.json`. With no state folder, the store and the journals each report a failure, and the extension cannot write a journal, so omp shows that error once.
 
 Adding a fact is one new query file in the queries package and its lines in `main.rs`.
@@ -150,6 +170,8 @@ pwe and a tool share two formats and one rule, and nothing else: the fact, as JS
 | The same rules written again in the extension | Two copies drift apart. |
 | A second store for history | Two copies drift apart. The store that never overwrites is the history. |
 | Saving the journal position | A crash between reading and saving would lose events. Reading again is safe because a repeat is no newer than what is saved. |
+| Asking GitHub for my recently closed and merged pull requests, so a closed one's state changes | A pull request closed while the service was stopped, beyond the most recent ones asked for, or one whose review I gave, would stay `open` forever. |
+| Asking GitHub from `pwe env list` | One answer takes several seconds. The service asks, and the listing reads what it saved. |
 
 ## Not built yet
 

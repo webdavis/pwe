@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
-import { toHarnessEvent, type OmpPayload, type OmpSession } from "./harness-event-mapping.ts";
+import { toHarnessEvents, type OmpPayload, type OmpSession } from "./harness-event-mapping.ts";
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
 import type { OmpFailureReporter } from "./omp-failure-reporter.ts";
 
@@ -26,8 +26,8 @@ export class OmpEventObserver {
 
   private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void {
     try {
-      const event = toHarnessEvent(name === "session_switch" ? "session_start" : name, payload, sessionOf(ctx));
-      if (event) this.reporter.report(event);
+      for (const event of toHarnessEvents(name === "session_switch" ? "session_start" : name, payload, sessionOf(ctx)))
+        this.reporter.report(event);
     } catch (error) {
       this.failures.report(name, error, ctx);
     }

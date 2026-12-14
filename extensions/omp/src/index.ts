@@ -6,6 +6,7 @@ import { NodeFileAppender } from "./node-file-appender.ts";
 import { OmpCommandRunner } from "./omp-command-runner.ts";
 import { OmpEventObserver } from "./omp-event-observer.ts";
 import { OmpFailureReporter } from "./omp-failure-reporter.ts";
+import { OmpUsageObserver } from "./omp-usage-observer.ts";
 import { OmpUsageReader } from "./omp-usage-reader.ts";
 import { PweEnvCommand } from "./pwe-env-command.ts";
 import { PweEnvironmentInspector } from "./pwe-environment-inspector.ts";
@@ -19,11 +20,10 @@ export default function (omp: ExtensionAPI): void {
     clock,
     stateFolder(process.env.XDG_STATE_HOME, homedir()),
   );
-  new OmpEventObserver(
-    reporter,
-    new OmpFailureReporter(reporter),
-    new IntervalUsageReporter(reporter, clock),
-    (ctx) => new OmpUsageReader(ctx),
-  ).observe(omp);
+  const failures = new OmpFailureReporter(reporter);
+  new OmpEventObserver(reporter, failures).observe(omp);
+  new OmpUsageObserver(new IntervalUsageReporter(reporter, clock), failures, (ctx) => new OmpUsageReader(ctx)).observe(
+    omp,
+  );
   new PweEnvCommand(new PweEnvironmentInspector(new OmpCommandRunner(omp))).register(omp);
 }

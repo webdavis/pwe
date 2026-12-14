@@ -26,7 +26,10 @@ impl Command for EnvCommand<'_> {
         EXAMPLES
     }
 
-    fn run(&self, _words: &[&str]) -> Option<Answer> {
+    fn run(&self, words: &[&str]) -> Option<Answer> {
+        if words != ["list", "--output", "json"] {
+            return None;
+        }
         let inspection = self.inspector.inspect();
         let error: String = inspection
             .failures

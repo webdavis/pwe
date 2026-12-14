@@ -81,3 +81,15 @@ fn list_prints_a_failure_without_its_control_characters() {
 
     assert_eq!(answer.error, "pwe: git: [2Jgone\n");
 }
+
+#[test]
+fn words_env_does_not_have_are_left_to_the_caller() {
+    let inspector = finding(vec![], &[]);
+    let sut = EnvCommand {
+        inspector: &inspector,
+    };
+
+    for words in [&[][..], &["list", "extra"], &["show"]] {
+        assert_eq!(sut.run(words), None, "{words:?}");
+    }
+}

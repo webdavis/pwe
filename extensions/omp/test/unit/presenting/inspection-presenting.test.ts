@@ -33,4 +33,12 @@ describe("presentInspection", () => {
       "  agent.state  busy",
     ]);
   });
+
+  test("shows named pieces as name=value pairs, naming nested pieces by their path", () => {
+    const value = { total_bytes: 16, used: { bytes: 8.5, label: "half" } };
+
+    const lines = presentInspection({ facts: [fact("machine.memory", value)], failures: [] });
+
+    expect(lines).toEqual(["folder /work", "  machine.memory  total_bytes=16 used.bytes=8.5 used.label=half"]);
+  });
 });

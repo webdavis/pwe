@@ -42,3 +42,16 @@ describe("the omp extension", () => {
     expect(JSON.parse(journal)).toMatchObject({ session: "01a2", event: "session_start" });
   }, 5000);
 });
+
+describe("the omp extension's /pwe-env", () => {
+  test("shows what pwe env list says", async () => {
+    const omp = new ExtensionSpy();
+    omp.printed = readFileSync(new URL("../../../../contract/environment-facts.json", import.meta.url), "utf8");
+    extension(omp as never);
+
+    await omp.run("pwe-env");
+
+    expect(omp.ran).toEqual([["pwe", "env", "list", "--output", "json"]]);
+    expect(omp.notified.join("\n")).toContain("git.branch");
+  }, 5000);
+});

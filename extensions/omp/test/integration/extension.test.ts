@@ -30,4 +30,15 @@ describe("the omp extension", () => {
     const journal = readFileSync(join(state, "pwe", "journal", "omp-01a2.jsonl"), "utf8");
     expect(JSON.parse(journal)).toMatchObject({ sequence: 1, harness: "omp", session: "01a2", event: "session_start" });
   }, 5000);
+
+  test("journals under the home folder when the state home is not an absolute path", () => {
+    const started = Bun.spawnSync([process.execPath, join(import.meta.dir, "..", "helpers", "start-extension.ts")], {
+      cwd: state,
+      env: { ...process.env, HOME: state, XDG_STATE_HOME: "relative-state-home" },
+    });
+
+    expect(started.exitCode).toBe(0);
+    const journal = readFileSync(join(state, ".local", "state", "pwe", "journal", "omp-01a2.jsonl"), "utf8");
+    expect(JSON.parse(journal)).toMatchObject({ session: "01a2", event: "session_start" });
+  }, 5000);
 });

@@ -84,6 +84,26 @@ const BRANCH_MAIN: &str = concat!(
 );
 
 #[test]
+fn env_list_prints_what_this_machine_says_now_and_saves_it() {
+    let outside = Outside::new("list-saves");
+    outside.runner.answers("git", Ok("main\n"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+    let history = outside.run(&["env", "history", "--output", "json"]);
+
+    assert!(listed.output.contains(BRANCH_MAIN), "{}", listed.output);
+    assert_eq!(
+        history.output,
+        concat!(
+            r#"{"version":1,"history":[{"subject":{"type":"folder","path":"/work"},"#,
+            r#""key":"git.branch","value":"main","since_ms":1765670500000,"#,
+            r#""observed_ms":1765670500000}]}"#,
+            "\n"
+        )
+    );
+}
+
+#[test]
 fn env_list_shows_what_it_remembers_and_the_failure_when_a_source_fails() {
     let outside = Outside::new("list-falls-back");
     outside.runner.answers("git", Ok("main\n"));

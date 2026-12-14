@@ -68,6 +68,7 @@ impl CompositionRoot<'_> {
         };
         let env = EnvCommand {
             inspector: &falling_back,
+            history: &facts,
         };
         Commands {
             nouns: &[&rex, &agents, &env],

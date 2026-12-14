@@ -17,4 +17,14 @@ describe("toHarnessEvents for agent_end", () => {
 
     expect(events).toEqual([{ session: "01a2", event: "agent_end", outcome: "done" }]);
   });
+
+  test("reports an agent whose last answer failed as an error with omp's message", () => {
+    const events = toHarnessEvents(
+      "agent_end",
+      { messages: [assistant("stop"), assistant("error", "529 overloaded")] },
+      session,
+    );
+
+    expect(events).toEqual([{ session: "01a2", event: "agent_end", outcome: "error", error: "529 overloaded" }]);
+  });
 });

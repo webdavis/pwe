@@ -46,8 +46,8 @@ fn each_agent_is_a_row_with_its_columns_lined_up() {
     assert_eq!(
         agent_view(&listing(vec![waiting, working], vec![]), None),
         Answer::success(
-            "blocked  3m  omp     /Users/me/pwe\n\
-             working  5s  claude  /tmp/x\n"
+            "blocked  3m  omp     /Users/me/pwe  01a2\n\
+             working  5s  claude  /tmp/x         01a2\n"
                 .to_string()
         )
     );
@@ -70,7 +70,7 @@ fn each_state_is_shown_by_the_word_the_harness_facts_use() {
     ] {
         assert_eq!(
             row_of(agent("omp", "/a", state, ago(1)), None),
-            format!("{word}  1s  omp  /a\n")
+            format!("{word}  1s  omp  /a  01a2\n")
         );
     }
 }
@@ -87,7 +87,7 @@ fn an_age_is_shown_in_its_largest_whole_unit() {
     ] {
         assert_eq!(
             row_of(agent("omp", "/a", State::Working, ago(seconds)), None),
-            format!("working  {shown}  omp  /a\n")
+            format!("working  {shown}  omp  /a  01a2\n")
         );
     }
 }
@@ -102,7 +102,7 @@ fn a_folder_inside_home_starts_with_a_tilde() {
     ] {
         assert_eq!(
             row_of(agent("omp", folder, State::Working, ago(1)), home),
-            format!("working  1s  omp  {shown}\n")
+            format!("working  1s  omp  {shown}  01a2\n")
         );
     }
 }
@@ -117,7 +117,7 @@ fn control_characters_from_agent_programs_are_not_printed() {
         ),
         None,
     );
-    assert_eq!(answer.output, "working  1s  omp  /ab\n");
+    assert_eq!(answer.output, "working  1s  omp  /ab  01a2\n");
     assert_eq!(answer.error, "pwe: codex: bad ]0;titlefile\n");
 }
 
@@ -141,7 +141,7 @@ fn each_failure_is_an_error_line_and_the_agents_read_are_still_shown() {
         ),
         None,
     );
-    assert_eq!(answer.output, "working  1s  omp  /a\n");
+    assert_eq!(answer.output, "working  1s  omp  /a  01a2\n");
     assert_eq!(
         answer.error,
         "pwe: saved facts: disk full\npwe: saved facts: locked\n"

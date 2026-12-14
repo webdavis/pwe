@@ -7,7 +7,7 @@ use agent::{Agent, Listing, State};
 use std::path::Path;
 use std::time::SystemTime;
 
-const COLUMNS: usize = 4;
+const COLUMNS: usize = 5;
 
 pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
     let rows: Vec<[String; COLUMNS]> = listing
@@ -37,6 +37,7 @@ fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS]
             .as_deref()
             .map(|folder| printable(&shown_folder(folder, home)))
             .unwrap_or_default(),
+        printable(&agent.session),
     ]
 }
 

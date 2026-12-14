@@ -132,8 +132,17 @@ fn main() -> ExitCode {
         inner: &remembered,
         scope: HarnessEventEnvironmentFactMapper::reports,
     };
+    let recent = LocalEnvironmentInspector {
+        store: &facts,
+        policy: FactCachePolicy::FIVE_MINUTES,
+        clock: &clock,
+    };
+    let pull_requests = ScopedEnvironmentInspector {
+        inner: &recent,
+        scope: GitHubPullRequestEnvironmentFactMapper::reports,
+    };
     let listed = CompositeEnvironmentInspector {
-        inspectors: &[&falling_back, &sessions],
+        inspectors: &[&falling_back, &sessions, &pull_requests],
     };
     let env = EnvCommand {
         inspector: &listed,

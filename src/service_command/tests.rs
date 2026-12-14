@@ -1,70 +1,34 @@
 use super::ServiceCommand;
 use crate::command::{Answer, Command};
-use environment::{
-    EnvironmentInspector, EnvironmentWatch, Inspection, InspectionFailure, Pause, WatchLog,
-};
-use std::cell::Cell;
 use std::path::Path;
-
-struct InspectorSpy {
-    inspections: Cell<u32>,
-}
-
-impl EnvironmentInspector for InspectorSpy {
-    fn inspect(&self) -> Inspection {
-        self.inspections.set(self.inspections.get() + 1);
-        Inspection::default()
-    }
-}
-
-struct StopAtOnce;
-
-impl Pause for StopAtOnce {
-    fn wait(&self) -> bool {
-        false
-    }
-}
-
-struct NoLog;
-
-impl WatchLog for NoLog {
-    fn record(&self, _failures: &[InspectionFailure]) {}
-}
+use std::sync::Mutex;
+use std::thread::{self, ThreadId};
 
 #[test]
-fn run_watches_the_environment_until_the_watch_stops() {
-    let inspector = InspectorSpy {
-        inspections: Cell::new(0),
-    };
-    let watch = EnvironmentWatch {
-        inspector: &inspector,
-        pause: &StopAtOnce,
-        log: &NoLog,
-    };
+fn run_runs_each_watch_on_a_thread_of_its_own_until_every_watch_stops() {
+    let ran: Mutex<Vec<ThreadId>> = Mutex::new(vec![]);
+    let watch = || ran.lock().unwrap().push(thread::current().id());
     let sut = ServiceCommand {
-        watch: &watch,
-        pwe: Some(Path::new("/bin/pwe & co")),
-        log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
+        watches: &[&watch, &watch],
+        pwe: None,
+        log: None,
     };
 
     let answer = sut.run(&["run"]);
 
-    assert_eq!(inspector.inspections.get(), 1);
+    let ran = ran.into_inner().unwrap();
+    assert_eq!(ran.len(), 2);
+    assert_ne!(ran[0], ran[1]);
+    assert!(!ran.contains(&thread::current().id()));
     assert_eq!(answer, Some(Answer::success(String::new())));
 }
 
 #[test]
 fn words_service_does_not_have_are_left_to_the_caller() {
-    let inspector = InspectorSpy {
-        inspections: Cell::new(0),
-    };
-    let watch = EnvironmentWatch {
-        inspector: &inspector,
-        pause: &StopAtOnce,
-        log: &NoLog,
-    };
+    let ran = Mutex::new(0);
+    let watch = || *ran.lock().unwrap() += 1;
     let sut = ServiceCommand {
-        watch: &watch,
+        watches: &[&watch],
         pwe: Some(Path::new("/bin/pwe & co")),
         log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
     };
@@ -72,21 +36,15 @@ fn words_service_does_not_have_are_left_to_the_caller() {
     for words in [&[][..], &["run", "extra"], &["stop"]] {
         assert_eq!(sut.run(words), None, "{words:?}");
     }
-    assert_eq!(inspector.inspections.get(), 0);
+    assert_eq!(*ran.lock().unwrap(), 0);
 }
 
 #[test]
 fn get_launch_agent_prints_a_launch_agent_that_keeps_this_pwe_recording() {
-    let inspector = InspectorSpy {
-        inspections: Cell::new(0),
-    };
-    let watch = EnvironmentWatch {
-        inspector: &inspector,
-        pause: &StopAtOnce,
-        log: &NoLog,
-    };
+    let ran = Mutex::new(0);
+    let watch = || *ran.lock().unwrap() += 1;
     let sut = ServiceCommand {
-        watch: &watch,
+        watches: &[&watch],
         pwe: Some(Path::new("/bin/pwe & co")),
         log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
     };
@@ -118,5 +76,5 @@ fn get_launch_agent_prints_a_launch_agent_that_keeps_this_pwe_recording() {
 "#
     );
     assert_eq!(answer.exit_code, 0);
-    assert_eq!(inspector.inspections.get(), 0);
+    assert_eq!(*ran.lock().unwrap(), 0);
 }

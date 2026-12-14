@@ -2,7 +2,6 @@
 mod tests;
 
 use crate::command::{Answer, Command};
-use environment::EnvironmentWatch;
 use std::path::Path;
 
 const USAGE: &str = "  pwe service run      Record what your agents report, until stopped
@@ -16,7 +15,7 @@ const EXAMPLES: &str =
 ";
 
 pub struct ServiceCommand<'a> {
-    pub watch: &'a EnvironmentWatch<'a>,
+    pub watches: &'a [&'a (dyn Fn() + Sync)],
     pub pwe: Option<&'a Path>,
     pub log: Option<&'a Path>,
 }
@@ -37,7 +36,11 @@ impl Command for ServiceCommand<'_> {
     fn run(&self, words: &[&str]) -> Option<Answer> {
         match words {
             ["run"] => {
-                self.watch.run();
+                std::thread::scope(|scope| {
+                    for watch in self.watches {
+                        scope.spawn(watch);
+                    }
+                });
                 Some(Answer::success(String::new()))
             }
             ["get", "launch-agent"] => Some(

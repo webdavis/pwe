@@ -99,11 +99,10 @@ fn main() -> ExitCode {
         std::env::var_os("XDG_STATE_HOME").as_deref(),
         home.as_deref(),
     );
-    let facts = SQLiteFactStore::at(
-        state
-            .as_deref()
-            .map(|state| state.join("environment.sqlite")),
-    );
+    let saved = state
+        .as_deref()
+        .map(|state| state.join("environment.sqlite"));
+    let facts = SQLiteFactStore::at(saved.clone());
     let list = || {
         session_listing(
             FactStore::retrieve(&facts),
@@ -140,32 +139,37 @@ fn main() -> ExitCode {
         history: &facts,
     };
     let reader = LocalFileReader;
-    let journals =
-        JournalEnvironmentClient::new(&reader, state.as_deref().map(|state| state.join("journal")));
-    let events = HarnessEventEnvironmentFactMapper::default();
-    let harnesses = ExternalEnvironmentInspector {
-        client: &journals,
-        mapper: &events,
-        clock: &clock,
-    };
-    let reported = CompositeEnvironmentInspector {
-        inspectors: &[&harnesses],
-    };
-    let recording = SavingEnvironmentInspector {
-        inner: &reported,
-        store: &facts,
-    };
-    let pause = IntervalPause::EVERY_SECOND;
-    let watch = EnvironmentWatch {
-        inspector: &recording,
-        pause: &pause,
-        log: &StderrWatchLog,
+    let record_harnesses = || {
+        let facts = SQLiteFactStore::at(saved.clone());
+        let journals = JournalEnvironmentClient::new(
+            &reader,
+            state.as_deref().map(|state| state.join("journal")),
+        );
+        let events = HarnessEventEnvironmentFactMapper::default();
+        let harnesses = ExternalEnvironmentInspector {
+            client: &journals,
+            mapper: &events,
+            clock: &clock,
+        };
+        let reported = CompositeEnvironmentInspector {
+            inspectors: &[&harnesses],
+        };
+        let recording = SavingEnvironmentInspector {
+            inner: &reported,
+            store: &facts,
+        };
+        EnvironmentWatch {
+            inspector: &recording,
+            pause: &IntervalPause::EVERY_SECOND,
+            log: &StderrWatchLog,
+        }
+        .run();
     };
     let service_log = home
         .as_deref()
         .map(|home| home.join("Library/Logs/pwe-service.log"));
     let service = ServiceCommand {
-        watch: &watch,
+        watches: &[&record_harnesses],
         pwe: pwe.as_deref(),
         log: service_log.as_deref(),
     };

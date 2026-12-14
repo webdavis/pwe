@@ -150,3 +150,23 @@ fn each_saved_fact_carries_its_identity_its_value_and_how_long_it_held() {
         )
     );
 }
+
+#[test]
+fn the_saved_history_example_is_what_encode_history_writes() {
+    let history = [SavedFact {
+        identity: FactIdentity {
+            subject: Subject::Folder {
+                path: "/work".to_string(),
+            },
+            key: "git.branch".to_string(),
+        },
+        value: "feat/\"quoted\"".to_string(),
+        since: SystemTime::UNIX_EPOCH + Duration::from_millis(1_765_670_400_000),
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(1_765_674_000_000),
+    }];
+
+    assert_eq!(
+        format!("{}\n", encode_history(&history)),
+        include_str!("../../../../contract/environment-history.json")
+    );
+}

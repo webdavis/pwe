@@ -1,0 +1,32 @@
+#[cfg(test)]
+mod tests;
+
+use crate::command::{Answer, Command};
+use environment::{EnvironmentInspector, encode};
+
+const USAGE: &str = "  pwe env list --output json\n                       Print the facts of this environment as JSON\n";
+
+const EXAMPLES: &str = "  pwe env list --output json\n";
+
+pub struct EnvCommand<'a> {
+    pub inspector: &'a dyn EnvironmentInspector,
+}
+
+impl Command for EnvCommand<'_> {
+    fn noun(&self) -> &'static str {
+        "env"
+    }
+
+    fn usage(&self) -> &'static str {
+        USAGE
+    }
+
+    fn examples(&self) -> &'static str {
+        EXAMPLES
+    }
+
+    fn run(&self, _words: &[&str]) -> Option<Answer> {
+        let inspection = self.inspector.inspect();
+        Some(Answer::success(format!("{}\n", encode(&inspection))))
+    }
+}

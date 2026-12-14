@@ -455,3 +455,14 @@ fn env_list_lists_this_machines_storage() {
         listed.output
     );
 }
+
+#[test]
+fn rex_session_start_prints_the_text_rex_gives_the_agent() {
+    let outside = Outside::new("rex-session-start");
+    outside.runner.answers("defaults", Ok("0\n"));
+    outside.runner.answers("rex", Ok("Be kind.\n"));
+
+    let printed = outside.run(&["rex", "session-start", "--agent", "omp"]);
+
+    assert_eq!(printed, Answer::success("Be kind.\n".to_string()));
+}

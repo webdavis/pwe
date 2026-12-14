@@ -10,6 +10,7 @@ mod printable;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod rex_session_start;
 mod service_command;
 mod sqlite_fact_store;
 mod state_folder;

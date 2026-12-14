@@ -6,6 +6,7 @@ use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
 use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
+use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use crate::state_folder::state_folder;
@@ -47,10 +48,6 @@ impl CompositionRoot<'_> {
     pub fn run(&self, arguments: &[String]) -> Answer {
         let runner: &dyn CommandRunner = self.runner;
         let home = self.home.as_deref();
-        let rex = RexCommand {
-            config: &EmbeddedRexConfig,
-            pwe: self.pwe.as_deref(),
-        };
         let list = || agent::list(&[], &[], self.clock.now());
         let agents = AgentCommand { list: &list, home };
         let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
@@ -151,6 +148,13 @@ impl CompositionRoot<'_> {
             watch: &watch,
             pwe: self.pwe.as_deref(),
             log: service_log.as_deref(),
+        };
+        let session_start = RexSessionStart { runner };
+        let session_start = |agent: &str| session_start.text(agent);
+        let rex = RexCommand {
+            config: &EmbeddedRexConfig,
+            pwe: self.pwe.as_deref(),
+            session_start: &session_start,
         };
         Commands {
             nouns: &[&rex, &agents, &env, &service],

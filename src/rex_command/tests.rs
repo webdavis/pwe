@@ -1,6 +1,7 @@
 use super::RexCommand;
 use crate::command::{Answer, Command};
 use crate::rex_config::RexConfig;
+use environment::SourceFailure;
 use std::path::Path;
 
 struct FakeConfig;
@@ -15,10 +16,15 @@ impl RexConfig for FakeConfig {
     }
 }
 
+fn no_session_start(_agent: &str) -> Result<String, SourceFailure> {
+    Ok(String::new())
+}
+
 fn rex(pwe: Option<&Path>) -> RexCommand<'_> {
     RexCommand {
         config: &FakeConfig,
         pwe,
+        session_start: &no_session_start,
     }
 }
 

@@ -1,0 +1,40 @@
+use super::CommandEnvironmentClient;
+use crate::{CommandRunner, EnvironmentClient};
+use std::cell::RefCell;
+
+struct RunnerSpy {
+    runs: RefCell<Vec<Vec<String>>>,
+    answer: Result<String, String>,
+}
+
+impl CommandRunner for RunnerSpy {
+    fn run(&self, words: &[&str]) -> Result<String, String> {
+        let words = words.iter().map(|word| word.to_string()).collect();
+        self.runs.borrow_mut().push(words);
+        self.answer.clone()
+    }
+}
+
+fn runner_answering(answer: Result<&str, &str>) -> RunnerSpy {
+    RunnerSpy {
+        runs: RefCell::new(vec![]),
+        answer: answer.map(str::to_string).map_err(str::to_string),
+    }
+}
+
+fn make_sut(runner: &RunnerSpy) -> CommandEnvironmentClient<'_> {
+    CommandEnvironmentClient {
+        runner,
+        command: &["git", "status"],
+    }
+}
+
+#[test]
+fn fetch_runs_its_command_once() {
+    let runner = runner_answering(Ok(""));
+    let sut = make_sut(&runner);
+
+    let _ = sut.fetch();
+
+    assert_eq!(*runner.runs.borrow(), vec![vec!["git", "status"]]);
+}

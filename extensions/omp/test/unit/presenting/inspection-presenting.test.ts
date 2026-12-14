@@ -48,6 +48,14 @@ describe("presentInspection", () => {
     expect(lines).toEqual(["machine", "  cpu.count  8"]);
   });
 
+  test("names an account subject by its provider and account", () => {
+    const account = { type: "account", provider: "anthropic", account: "me@example.com" } as const;
+
+    const lines = presentInspection({ facts: [fact("usage.5h", 42, account)], failures: [] });
+
+    expect(lines).toEqual(["account anthropic me@example.com", "  usage.5h  42"]);
+  });
+
   test("names a subject of an unknown type as unknown, with its type name", () => {
     const lines = presentInspection({
       facts: [fact("image", "alpine", { type: "unknown", name: "container" })],

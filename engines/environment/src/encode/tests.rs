@@ -1,5 +1,5 @@
 use super::{encode, encode_history};
-use crate::{EnvironmentFact, FactIdentity, Inspection, InspectionFailure, Subject};
+use crate::{EnvironmentFact, FactIdentity, Inspection, InspectionFailure, SavedFact, Subject};
 use std::time::{Duration, SystemTime};
 
 fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
@@ -122,4 +122,31 @@ fn a_failure_that_names_no_fact_carries_only_its_message() {
 #[test]
 fn an_empty_history_is_a_versioned_object_with_no_saved_facts() {
     assert_eq!(encode_history(&[]), r#"{"version":1,"history":[]}"#);
+}
+
+#[test]
+fn each_saved_fact_carries_its_identity_its_value_and_how_long_it_held() {
+    let held = |value: &str, since_ms: u64, observed_ms: u64| SavedFact {
+        identity: FactIdentity {
+            subject: Subject::Folder {
+                path: "/work".to_string(),
+            },
+            key: "git.branch".to_string(),
+        },
+        value: value.to_string(),
+        since: SystemTime::UNIX_EPOCH + Duration::from_millis(since_ms),
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
+    };
+
+    assert_eq!(
+        encode_history(&[held("main", 1_000, 2_500), held("feat/\"x\"", 3_000, 3_000)]),
+        concat!(
+            r#"{"version":1,"history":["#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","#,
+            r#""value":"main","since_ms":1000,"observed_ms":2500},"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","#,
+            r#""value":"feat/\"x\"","since_ms":3000,"observed_ms":3000}"#,
+            r#"]}"#
+        )
+    );
 }

@@ -22,13 +22,17 @@ const APPROVAL_WAITS: Record<string, "user_wait_start" | "user_wait_end"> = {
   tool_approval_requested: "user_wait_start",
   tool_approval_resolved: "user_wait_end",
 };
+const PLAN_REVIEW_WAITS: Record<string, "user_wait_start" | "user_wait_end"> = {
+  plan_review_requested: "user_wait_start",
+  plan_review_resolved: "user_wait_end",
+};
 
 export function toHarnessEvents(name: string, payload: OmpPayload, session: OmpSession): HarnessEvent[] {
   if (name === "agent_start" || name === "session_shutdown") return [{ session: session.id, event: name }];
   if (name === "agent_end") return agentEnd(session.id, payload);
   if (name === "session_start") return [sessionStart(session)];
-  if (name === "plan_review_requested")
-    return [{ session: session.id, event: "user_wait_start", reason: "plan_review" }];
+  const review = PLAN_REVIEW_WAITS[name];
+  if (review) return [{ session: session.id, event: review, reason: "plan_review" }];
   if (!CALL_EVENTS.includes(name)) return [];
   const call = payload.toolCallId;
   const tool = payload.toolName;

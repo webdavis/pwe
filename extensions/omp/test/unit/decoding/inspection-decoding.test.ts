@@ -101,6 +101,17 @@ describe("decodeInspection", () => {
     expect(inspection.failures).toEqual([{ kind: "unavailable", message: "saved facts: disk full" }]);
   });
 
+  test("decodes a failure without a kind, or with one it does not know, as of unknown kind", () => {
+    const text = answer([], [{ message: "no kind" }, { kind: "melted", message: "strange kind" }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.failures).toEqual([
+      { kind: "unknown", message: "no kind" },
+      { kind: "unknown", message: "strange kind" },
+    ]);
+  });
+
   test("refuses an answer of another version with one failure saying so", () => {
     const text = JSON.stringify({ version: 2, facts: [{ anything: true }], failures: [] });
 

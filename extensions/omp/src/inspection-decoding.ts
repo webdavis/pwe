@@ -2,6 +2,8 @@ import type { EnvironmentFact, FactValue, FailureKind, Inspection, InspectionFai
 
 type Json = Record<string, unknown>;
 
+const kinds: FailureKind[] = ["unavailable", "refused", "unreadable", "lost", "unsaved"];
+
 export function decodeInspection(text: string): Inspection {
   let answer: Json;
   try {
@@ -31,7 +33,7 @@ function factOf(fact: Json): EnvironmentFact {
 }
 
 function failureOf(failure: Json): InspectionFailure {
-  const kind = failure.kind as FailureKind;
+  const kind = kinds.includes(failure.kind as FailureKind) ? (failure.kind as FailureKind) : "unknown";
   if (failure.subject === undefined) return { kind, message: failure.message as string };
   return {
     subject: subjectOf(failure.subject as Json),

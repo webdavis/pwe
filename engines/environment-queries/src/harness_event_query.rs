@@ -5,12 +5,12 @@ mod usage_events;
 
 use environment::{
     EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    Subject, from_milliseconds,
 };
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 #[derive(Default)]
 pub struct HarnessEventEnvironmentQuery {
@@ -74,7 +74,7 @@ impl Event {
             harness: json.get("harness")?.as_str()?.to_string(),
             session: json.get("session")?.as_str()?.to_string(),
             sequence: json.get("sequence")?.as_u64()?,
-            observed: SystemTime::UNIX_EPOCH + Duration::from_millis(json.get("at_ms")?.as_u64()?),
+            observed: from_milliseconds(json.get("at_ms")?.as_u64()?),
             json,
         })
     }

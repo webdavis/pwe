@@ -197,3 +197,28 @@ fn no_other_program_can_save_while_insert_decides_its_changes() {
     assert_eq!(inserted, Ok(()));
     assert_eq!(refused.into_inner(), Some(true));
 }
+
+#[test]
+fn the_history_since_a_time_is_every_saved_fact_last_observed_from_then_on_oldest_first() {
+    let sut = make_sut();
+    let inserted = inserting(
+        &sut,
+        &[
+            began("git.branch", "old", 1_000),
+            began("git.branch", "main", 2_000),
+            continued("git.branch", 5_000),
+            began("git.branch", "feat", 6_000),
+        ],
+    );
+
+    let history = environment::FactHistory::retrieve(&sut, at(5_000));
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        history,
+        Ok(vec![
+            saved("git.branch", "main", 2_000, 5_000),
+            saved("git.branch", "feat", 6_000, 6_000),
+        ])
+    );
+}

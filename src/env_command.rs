@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::failure_line::failure_line;
 use crate::printable::printable;
 use environment::{EnvironmentInspector, FactHistory, encode, encode_history};
 use std::time::SystemTime;
@@ -44,17 +45,7 @@ impl Command for EnvCommand<'_> {
             _ => return None,
         }
         let inspection = self.inspector.inspect();
-        let error: String = inspection
-            .failures
-            .iter()
-            .map(|failure| {
-                let message = printable(&failure.message);
-                match &failure.identity {
-                    Some(identity) => format!("pwe: {}: {message}\n", printable(&identity.key)),
-                    None => format!("pwe: {message}\n"),
-                }
-            })
-            .collect();
+        let error: String = inspection.failures.iter().map(failure_line).collect();
         Some(Answer {
             output: format!("{}\n", encode(&inspection)),
             exit_code: if error.is_empty() { 0 } else { 1 },

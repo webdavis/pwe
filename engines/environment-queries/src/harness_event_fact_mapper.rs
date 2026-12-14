@@ -18,7 +18,7 @@ pub struct HarnessEventEnvironmentFactMapper {
 }
 
 impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         None
     }
 

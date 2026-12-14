@@ -19,7 +19,7 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
             Err(message) => Inspection {
                 facts: vec![],
                 failures: vec![InspectionFailure {
-                    identity: self.mapper.names(),
+                    identity: self.mapper.sole_identity(),
                     message,
                 }],
             },

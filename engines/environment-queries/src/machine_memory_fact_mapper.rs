@@ -12,7 +12,7 @@ const KEY: &str = "machine.memory";
 pub struct MachineMemoryEnvironmentFactMapper;
 
 impl EnvironmentFactMapper for MachineMemoryEnvironmentFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

@@ -13,7 +13,7 @@ pub struct GitBranchEnvironmentFactMapper {
 }
 
 impl EnvironmentFactMapper for GitBranchEnvironmentFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(FactIdentity {
             subject: self.subject.clone(),
             key: "git.branch".to_string(),
@@ -24,7 +24,7 @@ impl EnvironmentFactMapper for GitBranchEnvironmentFactMapper {
         let branch = answer.trim();
         Inspection {
             facts: self
-                .names()
+                .sole_identity()
                 .filter(|_| !branch.is_empty())
                 .map(|identity| EnvironmentFact {
                     identity,

@@ -41,7 +41,10 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_load_of_this_machine() {
     for answer in ["", "{ 1.0 2.0 }\n10\n", "{ 1.0 2.0 3.0 }\n"] {
         let inspection = MachineLoadEnvironmentFactMapper.map(answer, SystemTime::UNIX_EPOCH);
 
-        assert_eq!(MachineLoadEnvironmentFactMapper.names(), Some(named()));
+        assert_eq!(
+            MachineLoadEnvironmentFactMapper.sole_identity(),
+            Some(named())
+        );
         assert_eq!(
             inspection.failures,
             vec![InspectionFailure {

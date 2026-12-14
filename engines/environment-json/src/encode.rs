@@ -90,6 +90,10 @@ pub fn encode_subject(subject: &Subject) -> String {
             text(account)
         ),
         Subject::Machine => r#"{"type":"machine"}"#.to_string(),
+        Subject::PullRequest { repository, number } => format!(
+            r#"{{"type":"pull_request","repository":{},"number":{number}}}"#,
+            text(repository)
+        ),
         Subject::Session { harness, session } => format!(
             r#"{{"type":"session","harness":{},"session":{}}}"#,
             text(harness),

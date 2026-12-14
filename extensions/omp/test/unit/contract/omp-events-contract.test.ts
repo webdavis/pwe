@@ -31,6 +31,7 @@ const examples: [number, string, OmpPayload, OmpSession][] = [
   [1765670403000, "tool_execution_end", { toolCallId: "toolu_1", toolName: "bash", isError: false }, main],
   [1765670404000, "agent_end", {}, main],
   [1765670405000, "session_shutdown", {}, main],
+  [1765670406000, "tool_execution_start", { toolName: "read" }, subagent],
 ];
 
 describe("the pinned omp events contract", () => {

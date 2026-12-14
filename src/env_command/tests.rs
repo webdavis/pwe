@@ -93,3 +93,20 @@ fn words_env_does_not_have_are_left_to_the_caller() {
         assert_eq!(sut.run(words), None, "{words:?}");
     }
 }
+
+#[test]
+fn list_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is() {
+    let inspector = finding(vec![branch()], &[]);
+    let sut = EnvCommand {
+        inspector: &inspector,
+    };
+
+    let answer = sut.run(&["list"]).unwrap();
+
+    assert_eq!(answer.output, "");
+    assert_eq!(
+        answer.error,
+        "pwe: env list has no plain listing yet\nRun: pwe env list --output json\n"
+    );
+    assert_eq!(answer.exit_code, 2);
+}

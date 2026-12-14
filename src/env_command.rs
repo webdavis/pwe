@@ -27,8 +27,15 @@ impl Command for EnvCommand<'_> {
     }
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
-        if words != ["list", "--output", "json"] {
-            return None;
+        match words {
+            ["list", "--output", "json"] => {}
+            ["list"] => {
+                return Some(Answer::usage_failure(
+                    "pwe: env list has no plain listing yet\nRun: pwe env list --output json\n"
+                        .to_string(),
+                ));
+            }
+            _ => return None,
         }
         let inspection = self.inspector.inspect();
         let error: String = inspection

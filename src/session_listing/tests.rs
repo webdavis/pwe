@@ -39,13 +39,16 @@ fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     );
     assert_eq!(
         listing.agents,
-        [Agent::new(
-            "omp".to_string(),
-            "01a2".to_string(),
-            PathBuf::from("/work"),
-            State::Working,
-            ago(30),
-        )]
+        [{
+            let mut agent = Agent::new(
+                "omp".to_string(),
+                "01a2".to_string(),
+                State::Working,
+                ago(30),
+            );
+            agent.folder = Some(PathBuf::from("/work"));
+            agent
+        }]
     );
     assert_eq!(listing.now, now());
 }

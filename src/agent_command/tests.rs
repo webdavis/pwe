@@ -6,13 +6,16 @@ use std::time::SystemTime;
 
 fn one_agent() -> Listing {
     Listing {
-        agents: vec![Agent::new(
-            "omp".to_string(),
-            "01a2".to_string(),
-            PathBuf::from("/work"),
-            State::Working,
-            SystemTime::UNIX_EPOCH,
-        )],
+        agents: vec![{
+            let mut agent = Agent::new(
+                "omp".to_string(),
+                "01a2".to_string(),
+                State::Working,
+                SystemTime::UNIX_EPOCH,
+            );
+            agent.folder = Some(PathBuf::from("/work"));
+            agent
+        }],
         failures: vec![],
         now: SystemTime::UNIX_EPOCH,
     }

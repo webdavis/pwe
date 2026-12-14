@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { OmpEventObserver } from "../../../src/omp-event-observer.ts";
+import { OmpFailureReporter } from "../../../src/omp-failure-reporter.ts";
 import { HarnessEventReporterSpy } from "../../helpers/harness-event-reporter-spy.ts";
 import { OmpEventsSpy } from "../../helpers/omp-events-spy.ts";
 
 function makeSUT() {
   const omp = new OmpEventsSpy();
   const reporter = new HarnessEventReporterSpy();
-  new OmpEventObserver(reporter).observe(omp);
+  new OmpEventObserver(reporter, new OmpFailureReporter(reporter)).observe(omp);
   return { omp, reporter };
 }
 

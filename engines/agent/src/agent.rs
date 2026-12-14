@@ -10,7 +10,9 @@ pub enum State {
         reason: Option<String>,
         tool: Option<String>,
     },
-    Error,
+    Error {
+        message: Option<String>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]

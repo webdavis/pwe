@@ -120,7 +120,12 @@ impl CompositionRoot<'_> {
             pause: pause.as_ref(),
             log: self.log,
         };
-        let service = ServiceCommand { watch: &watch };
+        let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
+        let service = ServiceCommand {
+            watch: &watch,
+            pwe: self.pwe.as_deref(),
+            log: service_log.as_deref(),
+        };
         Commands {
             nouns: &[&rex, &agents, &env, &service],
         }

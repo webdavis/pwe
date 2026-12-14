@@ -298,3 +298,48 @@ fn service_run_saves_what_the_journals_report() {
         history.output
     );
 }
+
+impl Outside {
+    fn root(&self) -> CompositionRoot<'_> {
+        CompositionRoot {
+            runner: &self.runner,
+            reader: &self.reader,
+            clock: &ClockStub,
+            log: &self.log,
+            interval_pause: &|_| Box::new(TriggerThatNeverFires),
+            pwe: None,
+            home: None,
+            folder: "/work".to_string(),
+            xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
+        }
+    }
+}
+
+#[test]
+fn service_get_launch_agent_runs_this_pwe_and_logs_in_the_home_folder() {
+    let outside = Outside::new("launch-agent");
+    let root = CompositionRoot {
+        pwe: Some(PathBuf::from("/opt/pwe/pwe")),
+        home: Some(PathBuf::from("/Users/me")),
+        ..outside.root()
+    };
+
+    let printed = root.run(&[
+        "service".to_string(),
+        "get".to_string(),
+        "launch-agent".to_string(),
+    ]);
+
+    assert!(
+        printed.output.contains("<string>/opt/pwe/pwe</string>"),
+        "{}",
+        printed.output
+    );
+    assert!(
+        printed
+            .output
+            .contains("<string>/Users/me/Library/Logs/pwe-service.log</string>"),
+        "{}",
+        printed.output
+    );
+}

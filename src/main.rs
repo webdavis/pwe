@@ -79,6 +79,7 @@ fn main() -> ExitCode {
     };
     let env = EnvCommand {
         inspector: &falling_back,
+        history: &facts,
     };
     let answer = Commands {
         nouns: &[&rex, &agents, &env],

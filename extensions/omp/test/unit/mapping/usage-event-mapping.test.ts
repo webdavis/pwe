@@ -70,9 +70,16 @@ describe("toUsageEvents", () => {
     expect(event!.event === "usage" && event!.windows[0]!.used_percent).toBe(7);
   });
 
-  test("leaves out a limit that has no window or no used share", () => {
+  test("leaves out a limit that has no window", () => {
+    const limits = [{ usedFraction: 0.5 }, { window: { id: "7d", durationMs: 604_800_000 }, usedFraction: 0.77 }];
+
+    const [event] = toUsageEvents({ accounts: [anAccount({ limits })] }, "01a2");
+
+    expect(event!.event === "usage" && event!.windows.map((w) => w.id)).toEqual(["7d"]);
+  });
+
+  test("leaves out a limit with no used share, since it carries no reading", () => {
     const limits = [
-      { usedFraction: 0.5 },
       { window: { id: "5h", durationMs: 18_000_000 } },
       { window: { id: "7d", durationMs: 604_800_000 }, usedFraction: 0.77 },
     ];

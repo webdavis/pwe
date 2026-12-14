@@ -110,6 +110,31 @@ describe("OmpEventObserver", () => {
     expect(reporter.reported.map((e) => e.event)).toEqual(["agent_end", "usage"]);
   });
 
+  test("reads usage when a session starts", () => {
+    const { omp, reader } = makeSUT();
+
+    omp.emit("session_start");
+
+    expect(reader.reads).toBe(1);
+  });
+
+  test("reads usage when an agent ends, and on no other event", () => {
+    const { omp, reader } = makeSUT();
+
+    for (const name of ["agent_start", "tool_execution_end", "session_shutdown", "agent_end"]) omp.emit(name);
+
+    expect(reader.reads).toBe(1);
+  });
+
+  test("reads no usage for a subagent", () => {
+    const { omp, reader } = makeSUT();
+    omp.agent = { kind: "sub", id: "EnvFixes", name: "task", depth: 1 };
+
+    omp.emit("session_start");
+
+    expect(reader.reads).toBe(0);
+  });
+
   test("reports a usage read that fails as a failed usage report", async () => {
     const { omp, reporter, reader } = makeSUT();
     reader.read = async () => {

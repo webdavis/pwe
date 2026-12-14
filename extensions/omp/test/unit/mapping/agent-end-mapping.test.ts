@@ -47,4 +47,12 @@ describe("toHarnessEvents for agent_end", () => {
       { session: "01a2", event: "report_failed", failed_event: "agent_end", error: "omp gave no messages" },
     ]);
   });
+
+  test("maps an agent_end whose failed answer has no message to a failed report", () => {
+    const events = toHarnessEvents("agent_end", { messages: [assistant("error")] }, session);
+
+    expect(events).toEqual([
+      { session: "01a2", event: "report_failed", failed_event: "agent_end", error: "omp gave no error message" },
+    ]);
+  });
 });

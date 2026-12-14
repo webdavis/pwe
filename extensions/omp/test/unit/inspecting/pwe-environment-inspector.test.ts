@@ -48,4 +48,18 @@ describe("PweEnvironmentInspector", () => {
       failures: [{ message: "pwe env list exited 2: error: unexpected argument '--output'" }],
     });
   });
+
+  test("turns a runner that fails into one failure saying why, never throwing", async () => {
+    const { inspector, runner } = makeSUT();
+    runner.run = async () => {
+      throw new Error("pwe: command not found");
+    };
+
+    const inspection = await inspector.inspect();
+
+    expect(inspection).toEqual({
+      facts: [],
+      failures: [{ message: "could not run pwe env list: pwe: command not found" }],
+    });
+  });
 });

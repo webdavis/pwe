@@ -38,6 +38,7 @@ pub fn facts(event: &Event) -> Option<Vec<EnvironmentFact>> {
         }
         "agent_start" => vec![state(event, "working")],
         "agent_end" => vec![state(event, "done")],
+        "user_wait_start" => vec![state(event, "blocked"), wait(event)],
         "session_shutdown" => {
             vec![event.fact("session.state", FactValue::Text("ended".to_string()))]
         }
@@ -57,4 +58,23 @@ fn tool_call(event: &Event, state: &str) -> EnvironmentFact {
         }
     }
     event.fact("agent.tool_call", FactValue::Pieces(pieces))
+}
+
+fn wait(event: &Event) -> EnvironmentFact {
+    event.fact(
+        "agent.wait",
+        FactValue::Pieces(named(event, ["reason", "call", "tool"])),
+    )
+}
+
+fn named<const N: usize>(event: &Event, names: [&str; N]) -> BTreeMap<String, FactValue> {
+    names
+        .into_iter()
+        .filter_map(|name| {
+            Some((
+                name.to_string(),
+                FactValue::Text(event.text(name)?.to_string()),
+            ))
+        })
+        .collect()
 }

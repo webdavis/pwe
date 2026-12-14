@@ -6,9 +6,15 @@ use std::time::SystemTime;
 
 pub fn encode(inspection: &Inspection) -> String {
     let facts: Vec<String> = inspection.facts.iter().map(encode_fact).collect();
+    let failures: Vec<String> = inspection
+        .failures
+        .iter()
+        .map(|failure| format!(r#""{failure}""#))
+        .collect();
     format!(
-        r#"{{"version":1,"facts":[{}],"failures":[]}}"#,
-        facts.join(",")
+        r#"{{"version":1,"facts":[{}],"failures":[{}]}}"#,
+        facts.join(","),
+        failures.join(",")
     )
 }
 

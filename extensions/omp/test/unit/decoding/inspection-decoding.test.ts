@@ -26,4 +26,13 @@ describe("decodeInspection", () => {
 
     expect(inspection.facts.map((f) => f.value)).toEqual([8.5]);
   });
+
+  test("decodes a fact whose value is named pieces, each itself a value", () => {
+    const value = { total_bytes: 16, used: { bytes: 8.5, label: "half" } };
+    const text = answer([{ subject: folder, key: "machine.memory", value, observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.value)).toEqual([value]);
+  });
 });

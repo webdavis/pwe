@@ -55,3 +55,21 @@ fn a_session_that_started_is_idle_in_its_folder_when_the_harness_saw_it() {
 fn it_names_no_one_fact() {
     assert_eq!(OmpEventFactMapper.names(), None);
 }
+
+#[test]
+fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
+    let inspection = map(&line(
+        1,
+        5_000,
+        "01b7",
+        r#""event":"session_start","folder":"/work","agent":"EnvFixes","parent":"01a2""#,
+    ));
+
+    assert_eq!(
+        inspection.facts[2..],
+        [
+            fact("01b7", "agent.name", text("EnvFixes"), 5_000),
+            fact("01b7", "agent.parent", text("01a2"), 5_000),
+        ]
+    );
+}

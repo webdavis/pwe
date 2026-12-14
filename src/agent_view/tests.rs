@@ -13,13 +13,9 @@ fn ago(seconds: u64) -> SystemTime {
 }
 
 fn agent(harness: &str, folder: &str, state: State, since: SystemTime) -> Agent {
-    Agent::new(
-        harness.to_string(),
-        "01a2".to_string(),
-        PathBuf::from(folder),
-        state,
-        since,
-    )
+    let mut agent = Agent::new(harness.to_string(), "01a2".to_string(), state, since);
+    agent.folder = Some(PathBuf::from(folder));
+    agent
 }
 
 fn listing(agents: Vec<Agent>, failures: Vec<String>) -> Listing {

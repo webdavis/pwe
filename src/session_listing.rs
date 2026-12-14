@@ -33,14 +33,9 @@ fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
     }
     let state = find(facts, "agent.state")?;
     let state_word = text(state)?;
-    Some(Agent::new(
+    let mut agent = Agent::new(
         harness.to_string(),
         session.to_string(),
-        PathBuf::from(
-            find(facts, "agent.folder")
-                .and_then(text)
-                .unwrap_or_default(),
-        ),
         match state_word {
             "idle" => State::Idle,
             "working" => State::Working,
@@ -50,7 +45,13 @@ fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
             _ => return None,
         },
         state.since,
-    ))
+    );
+    agent.folder = Some(PathBuf::from(
+        find(facts, "agent.folder")
+            .and_then(text)
+            .unwrap_or_default(),
+    ));
+    Some(agent)
 }
 
 fn find<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a SavedFact> {

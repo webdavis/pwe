@@ -11,7 +11,9 @@ fn ago(seconds: u64) -> SystemTime {
 }
 
 fn agent(session: &str, state: State, since: SystemTime) -> Agent {
-    Agent::new("omp".to_string(), session.to_string(), state, since)
+    let mut agent = Agent::new("omp".to_string(), session.to_string(), since);
+    agent.state = Some(state);
+    agent
 }
 
 #[test]
@@ -21,7 +23,7 @@ fn a_done_agent_stays_done_however_long_ago_it_finished() {
         vec![],
         now(),
     );
-    assert_eq!(listing.agents[0].state, State::Done);
+    assert_eq!(listing.agents[0].state, Some(State::Done));
 }
 
 #[test]

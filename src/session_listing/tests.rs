@@ -40,12 +40,8 @@ fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     assert_eq!(
         listing.agents,
         [{
-            let mut agent = Agent::new(
-                "omp".to_string(),
-                "01a2".to_string(),
-                State::Working,
-                ago(30),
-            );
+            let mut agent = Agent::new("omp".to_string(), "01a2".to_string(), ago(30));
+            agent.state = Some(State::Working);
             agent.folder = Some(PathBuf::from("/work"));
             agent
         }]
@@ -63,7 +59,7 @@ fn state_of(word: &str) -> Option<State> {
     )
     .agents
     .first()
-    .map(|agent| agent.state.clone())
+    .and_then(|agent| agent.state.clone())
 }
 
 #[test]

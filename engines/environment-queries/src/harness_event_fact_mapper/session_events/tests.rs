@@ -206,3 +206,23 @@ fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wa
         ]
     );
 }
+
+#[test]
+fn an_agent_is_working_again_when_its_wait_on_the_user_ends() {
+    let lines = line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"question","call":"toolu_3","tool":"ask""#,
+    ) + &line(
+        3,
+        6_500,
+        "01a2",
+        r#""event":"user_wait_end","reason":"question","call":"toolu_3","tool":"ask""#,
+    );
+
+    assert_eq!(
+        map(&lines).facts[2..],
+        [fact("01a2", "agent.state", text("working"), 6_500)]
+    );
+}

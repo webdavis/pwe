@@ -69,3 +69,15 @@ fn list_prints_each_failure_as_an_error_line_beside_the_facts_and_exits_1() {
     assert_eq!(answer.error, "pwe: git: not found\npwe: gh: no token\n");
     assert_eq!(answer.exit_code, 1);
 }
+
+#[test]
+fn list_prints_a_failure_without_its_control_characters() {
+    let inspector = finding(vec![], &["git: \u{1b}[2Jgone"]);
+    let sut = EnvCommand {
+        inspector: &inspector,
+    };
+
+    let answer = sut.run(&["list", "--output", "json"]).unwrap();
+
+    assert_eq!(answer.error, "pwe: git: [2Jgone\n");
+}

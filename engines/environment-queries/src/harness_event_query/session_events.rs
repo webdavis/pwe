@@ -46,6 +46,7 @@ pub fn facts(event: &Event) -> Option<Vec<EnvironmentFact>> {
                         .map(|error| event.fact("agent.error", FactValue::Text(error.to_string()))),
                 )
                 .collect(),
+            Some("aborted") => vec![state(event, "idle")],
             _ => vec![state(event, "done")],
         },
         "user_wait_start" => vec![state(event, "blocked"), wait(event)],

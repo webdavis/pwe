@@ -56,6 +56,8 @@ fn encode_failure(failure: &InspectionFailure) -> String {
 pub fn encode_value(value: &FactValue) -> String {
     match value {
         FactValue::Text(raw) => text(raw),
+        FactValue::Number(number) if number.is_finite() => number.to_string(),
+        FactValue::Number(_) => "null".to_string(),
     }
 }
 

@@ -7,7 +7,7 @@ pub struct FactIdentity {
     pub key: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct EnvironmentFact {
     pub identity: FactIdentity,
     pub value: FactValue,

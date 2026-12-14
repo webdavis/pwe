@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::FactValue;
+use crate::{FactValue, Subject};
 use serde_json::Value;
 
 pub fn decode_value(raw: &str) -> Result<FactValue, String> {
@@ -18,6 +18,27 @@ fn value(json: Value) -> Option<FactValue> {
             .map(|(name, piece)| Some((name, value(piece)?)))
             .collect::<Option<_>>()
             .map(FactValue::Pieces),
+        _ => None,
+    }
+}
+
+pub fn decode_subject(raw: &str) -> Result<Subject, String> {
+    serde_json::from_str(raw)
+        .ok()
+        .and_then(|json: Value| subject(&json))
+        .ok_or_else(|| format!("unknown subject: {raw}"))
+}
+
+fn subject(json: &Value) -> Option<Subject> {
+    let part = |name: &str| json.get(name)?.as_str().map(str::to_string);
+    match json.get("type")?.as_str()? {
+        "folder" => Some(Subject::Folder {
+            path: part("path")?,
+        }),
+        "session" => Some(Subject::Session {
+            harness: part("harness")?,
+            session: part("session")?,
+        }),
         _ => None,
     }
 }

@@ -1,7 +1,7 @@
 use super::HarnessEventEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::time::{Duration, SystemTime};
 
@@ -29,9 +29,18 @@ fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFa
     }
 }
 
-fn failure(message: &str) -> InspectionFailure {
+fn unreadable(message: &str) -> InspectionFailure {
     InspectionFailure {
         identity: None,
+        kind: FailureKind::Unreadable,
+        message: message.to_string(),
+    }
+}
+
+fn lost(message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        kind: FailureKind::Lost,
         message: message.to_string(),
     }
 }
@@ -85,7 +94,7 @@ fn a_line_without_a_harness_is_reported_and_the_other_lines_are_still_read() {
     );
     assert_eq!(
         inspection.failures,
-        vec![failure(
+        vec![unreadable(
             r#"journal: unreadable line: {"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
         )]
     );
@@ -108,8 +117,8 @@ fn a_line_it_cannot_read_is_reported_and_the_other_lines_are_still_read() {
     assert_eq!(
         inspection.failures,
         vec![
-            failure(r#"journal: unreadable line: {"version":1,"sequ"#),
-            failure(
+            unreadable(r#"journal: unreadable line: {"version":1,"sequ"#),
+            unreadable(
                 r#"journal: unreadable line: {"version":1,"sequence":2,"at_ms":6100,"harness":"omp","event":"agent_end"}"#
             ),
         ]
@@ -128,8 +137,8 @@ fn an_event_or_a_version_it_does_not_know_is_reported_by_name() {
     assert_eq!(
         inspection.failures,
         vec![
-            failure("journal: unknown event \"mode_change\""),
-            failure("journal: unknown version 2"),
+            unreadable("journal: unknown event \"mode_change\""),
+            unreadable("journal: unknown version 2"),
         ]
     );
 }
@@ -146,7 +155,7 @@ fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_e
     assert_eq!(inspection.facts, vec![]);
     assert_eq!(
         inspection.failures,
-        vec![failure(
+        vec![unreadable(
             r#"journal: omp session 01a2 could not report "tool_execution_start": "no tool call id""#
         )]
     );
@@ -164,7 +173,7 @@ fn events_missing_from_a_session_are_reported_by_their_numbers() {
     assert_eq!(inspection.facts.len(), 4);
     assert_eq!(
         inspection.failures,
-        vec![failure("journal: session 01a2 lost events 2 to 3")]
+        vec![lost("journal: session 01a2 lost events 2 to 3")]
     );
 }
 
@@ -183,7 +192,7 @@ fn events_lost_between_two_reads_are_reported_by_their_numbers() {
 
     assert_eq!(
         inspection.failures,
-        vec![failure("journal: session 01a2 lost events 2 to 2")]
+        vec![lost("journal: session 01a2 lost events 2 to 2")]
     );
 }
 

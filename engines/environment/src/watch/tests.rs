@@ -1,5 +1,5 @@
 use super::{EnvironmentWatch, Pause, WatchLog};
-use crate::{EnvironmentInspector, Inspection, InspectionFailure};
+use crate::{EnvironmentInspector, FailureKind, Inspection, InspectionFailure};
 use std::cell::{Cell, RefCell};
 
 struct InspectorSpy {
@@ -49,6 +49,7 @@ impl WatchLog for LogSpy {
 fn failure(message: &str) -> InspectionFailure {
     InspectionFailure {
         identity: None,
+        kind: FailureKind::Unavailable,
         message: message.to_string(),
     }
 }

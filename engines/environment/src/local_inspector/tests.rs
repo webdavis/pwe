@@ -102,7 +102,7 @@ fn inspect_leaves_out_a_saved_fact_older_than_its_policy_allows() {
 fn inspect_reports_a_store_it_could_not_read_as_a_failure_that_names_no_fact() {
     let store = StoreStub {
         saved: Err(SourceFailure {
-            kind: FailureKind::Unavailable,
+            kind: FailureKind::Unreadable,
             message: "saved facts: disk gone".to_string(),
         }),
     };
@@ -115,6 +115,7 @@ fn inspect_reports_a_store_it_could_not_read_as_a_failure_that_names_no_fact() {
         inspection.failures,
         vec![InspectionFailure {
             identity: None,
+            kind: FailureKind::Unreadable,
             message: "saved facts: disk gone".to_string(),
         }]
     );

@@ -1,7 +1,7 @@
 use super::MachineSwapEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::SystemTime;
@@ -56,6 +56,7 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_swap_of_this_machine() {
             inspection.failures,
             vec![InspectionFailure {
                 identity: Some(swap()),
+                kind: FailureKind::Unreadable,
                 message: "sysctl vm.swapusage: unreadable answer".to_string(),
             }],
             "{answer}"

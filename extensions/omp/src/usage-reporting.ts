@@ -1,0 +1,17 @@
+import type { Clock } from "./clock.ts";
+import type { OmpSession } from "./harness-event-mapping.ts";
+import type { HarnessEventReporter } from "./harness-event-reporter.ts";
+import { toUsageEvents } from "./usage-event-mapping.ts";
+import type { UsageReader } from "./usage-reader.ts";
+
+export class UsageReporting {
+  constructor(
+    private readonly reporter: HarnessEventReporter,
+    private readonly clock: Clock,
+  ) {}
+
+  async notice(name: string, session: OmpSession, reader: UsageReader): Promise<void> {
+    const report = await reader.read();
+    for (const event of toUsageEvents(report!, session.id)) this.reporter.report(event);
+  }
+}

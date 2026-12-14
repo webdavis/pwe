@@ -1,6 +1,7 @@
 use super::GitHubPullRequestEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use serde_json::{Value, json};
 use std::time::SystemTime;
@@ -161,5 +162,29 @@ fn a_pull_request_where_my_review_is_requested_says_so() {
         inspection
             .facts
             .contains(&fact(&lantern(7), "pull_request.review_requested", "true"))
+    );
+}
+
+#[test]
+fn an_answer_that_carries_errors_is_refused_even_beside_data() {
+    let mut answer: Value = serde_json::from_str(&answer(vec![pull_request(25)], vec![])).unwrap();
+    answer["errors"] = json!([
+        {"message": "API rate limit exceeded"},
+        {"message": "Something went wrong"}
+    ]);
+
+    let inspection = mapped(&answer.to_string());
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                kind: FailureKind::Refused,
+                message: "gh api graphql: API rate limit exceeded; Something went wrong"
+                    .to_string(),
+            }],
+        }
     );
 }

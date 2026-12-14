@@ -1,0 +1,26 @@
+use super::LocalFileReader;
+use environment::FileReader;
+use std::path::PathBuf;
+
+fn scratch(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("pwe-reader-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+#[test]
+fn entries_are_the_names_of_the_files_in_a_folder_in_order() {
+    let folder = scratch("entries");
+    std::fs::write(folder.join("b.jsonl"), "").unwrap();
+    std::fs::write(folder.join("a.jsonl"), "").unwrap();
+    std::fs::create_dir(folder.join("nested")).unwrap();
+
+    let entries = LocalFileReader.entries(&folder);
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(
+        entries,
+        Ok(vec!["a.jsonl".to_string(), "b.jsonl".to_string()])
+    );
+}

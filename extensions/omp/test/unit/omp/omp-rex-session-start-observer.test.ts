@@ -25,4 +25,11 @@ describe("OmpRexSessionStartObserver", () => {
     expect(await start()).toBeUndefined();
     expect(sessionStart.asks).toBe(0);
   });
+
+  test("leaves the system prompt alone when pwe gives no text", async () => {
+    const { sessionStart, start } = makeSUT();
+    sessionStart.answer = { kind: "text", text: "" };
+
+    expect(await start()).toBeUndefined();
+  });
 });

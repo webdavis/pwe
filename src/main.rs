@@ -3,17 +3,24 @@ mod agent_view;
 mod command;
 mod env_command;
 mod printable;
+mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod system_clock;
 
 use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
-use environment::CompositeEnvironmentInspector;
+use environment::{
+    CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector,
+    git_branch_fact_mapper,
+};
+use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
 use std::process::ExitCode;
 use std::time::SystemTime;
+use system_clock::SystemClock;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -28,7 +35,20 @@ fn main() -> ExitCode {
         list: &list,
         home: home.as_deref(),
     };
-    let environment = CompositeEnvironmentInspector { inspectors: &[] };
+    let runner = ProcessCommandRunner;
+    let clock = SystemClock;
+    let branch_client = CommandEnvironmentClient {
+        runner: &runner,
+        command: git_branch_fact_mapper::COMMAND,
+    };
+    let branch = ExternalEnvironmentInspector {
+        client: &branch_client,
+        map: git_branch_fact_mapper::map,
+        clock: &clock,
+    };
+    let environment = CompositeEnvironmentInspector {
+        inspectors: &[&branch],
+    };
     let env = EnvCommand {
         inspector: &environment,
     };

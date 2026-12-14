@@ -125,6 +125,18 @@ impl Event {
             observed: self.observed,
         };
         let mut facts = vec![];
+        if self.json.get("in_use").and_then(Value::as_bool) == Some(true) {
+            let Subject::Account { provider, account } = &subject else {
+                return Err(unreadable());
+            };
+            facts.push(self.fact(
+                "agent.account",
+                FactValue::Pieces(BTreeMap::from([
+                    ("provider".to_string(), FactValue::Text(provider.clone())),
+                    ("account".to_string(), FactValue::Text(account.clone())),
+                ])),
+            ));
+        }
         if let Some(plan) = self.text("plan") {
             facts.push(about(
                 "quota.plan".to_string(),

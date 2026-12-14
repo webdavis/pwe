@@ -377,3 +377,23 @@ fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
         }
     );
 }
+
+#[test]
+fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
+    let inspection = map(&line(
+        4,
+        7_000,
+        "01a2",
+        r#""event":"usage","provider":"anthropic","account":"me@example.com","in_use":true,"windows":[]"#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact(
+            "01a2",
+            "agent.account",
+            pieces(&[("account", "me@example.com"), ("provider", "anthropic")]),
+            7_000
+        )]
+    );
+}

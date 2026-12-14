@@ -186,3 +186,21 @@ fn events_lost_between_two_reads_are_reported_by_their_numbers() {
         vec![failure("journal: session 01a2 lost events 2 to 2")]
     );
 }
+
+#[test]
+fn what_harnesses_report_is_about_sessions_and_accounts() {
+    let reports = HarnessEventEnvironmentQuery::reports;
+
+    assert!(reports(&Subject::Account {
+        provider: "anthropic".to_string(),
+        account: "me@example.com".to_string(),
+    }));
+    assert!(reports(&Subject::Session {
+        harness: "omp".to_string(),
+        session: "01a2".to_string(),
+    }));
+    assert!(!reports(&Subject::Folder {
+        path: "/work".to_string(),
+    }));
+    assert!(!reports(&Subject::Machine));
+}

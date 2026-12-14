@@ -17,6 +17,12 @@ pub struct HarnessEventEnvironmentQuery {
     numbered: RefCell<HashMap<(String, String), u64>>,
 }
 
+impl HarnessEventEnvironmentQuery {
+    pub fn reports(subject: &Subject) -> bool {
+        matches!(subject, Subject::Session { .. } | Subject::Account { .. })
+    }
+}
+
 impl EnvironmentQuery for HarnessEventEnvironmentQuery {
     fn sole_identity(&self) -> Option<FactIdentity> {
         None

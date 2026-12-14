@@ -122,7 +122,7 @@ fn main() -> ExitCode {
     };
     let sessions = ScopedEnvironmentInspector {
         inner: &remembered,
-        scope: Subject::is_reported,
+        scope: HarnessEventEnvironmentQuery::reports,
     };
     let listed = CompositeEnvironmentInspector {
         inspectors: &[&falling_back, &sessions],

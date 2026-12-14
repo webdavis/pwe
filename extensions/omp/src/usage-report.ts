@@ -1,5 +1,5 @@
 export interface UsageLimit {
-  window?: { id: string; durationMs: number; resetsAtMs?: number };
+  window?: { id: string; durationMs?: number; resetsAtMs?: number };
   tier?: string;
   usedFraction?: number;
 }

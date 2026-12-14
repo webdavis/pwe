@@ -34,7 +34,7 @@ function limitOf({ window, amount, scope }: OmpUsageLimit): UsageLimit {
       : {
           window: {
             id: window.id,
-            durationMs: window.durationMs ?? 0,
+            ...(window.durationMs === undefined ? {} : { durationMs: window.durationMs }),
             ...(window.resetsAt === undefined ? {} : { resetsAtMs: window.resetsAt }),
           },
         }),

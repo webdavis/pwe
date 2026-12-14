@@ -38,3 +38,11 @@ fn fetch_runs_its_command_once() {
 
     assert_eq!(*runner.runs.borrow(), vec![vec!["git", "status"]]);
 }
+
+#[test]
+fn fetch_returns_what_its_command_printed() {
+    let runner = runner_answering(Ok("main\n"));
+    let sut = make_sut(&runner);
+
+    assert_eq!(sut.fetch(), Ok("main\n".to_string()));
+}

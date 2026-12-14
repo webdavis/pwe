@@ -10,7 +10,6 @@ pub struct CommandEnvironmentClient<'a> {
 
 impl EnvironmentClient for CommandEnvironmentClient<'_> {
     fn fetch(&self) -> Result<String, String> {
-        let _ = self.runner.run(self.command);
-        Ok(String::new())
+        self.runner.run(self.command)
     }
 }

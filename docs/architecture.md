@@ -4,6 +4,8 @@
 
 The picture is drawn from `docs/architecture.json`. `<Name>` is a trait. `name()` is a plain function.
 
+The environment engine, not built yet, is planned in `docs/environment.md`.
+
 ## Packages
 
 | Package | Path | May use |

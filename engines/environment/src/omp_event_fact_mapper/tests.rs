@@ -397,3 +397,22 @@ fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
         )]
     );
 }
+
+#[test]
+fn a_usage_report_it_cannot_read_is_reported_whole() {
+    for rest in [
+        r#""event":"usage","account":"me@example.com","windows":[]"#,
+        r#""event":"usage","provider":"anthropic","account":"me@example.com""#,
+        r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"id":"5h"}]"#,
+        r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"used_percent":1}]"#,
+    ] {
+        let inspection = map(&line(4, 7_000, "01a2", rest));
+
+        assert_eq!(inspection.facts, vec![], "{rest}");
+        assert_eq!(
+            inspection.failures,
+            vec![failure("journal: unreadable usage report")],
+            "{rest}"
+        );
+    }
+}

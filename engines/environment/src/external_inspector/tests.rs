@@ -69,3 +69,17 @@ fn inspect_returns_the_facts_mapped_from_the_answer_and_the_time() {
 
     assert_eq!(inspection.facts, answer_as_fact("main", now()).unwrap());
 }
+
+#[test]
+fn inspect_reports_a_failure_of_its_client() {
+    let client = ClientSpy {
+        fetches: Cell::new(0),
+        answer: Err("git: not found".to_string()),
+    };
+    let sut = make_sut(&client);
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(inspection.failures, vec!["git: not found".to_string()]);
+}

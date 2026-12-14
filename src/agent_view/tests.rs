@@ -37,11 +37,27 @@ fn each_agent_is_a_row_with_its_columns_lined_up() {
     assert_eq!(
         agent_view(&listing(vec![waiting, working], vec![]), None),
         Answer::success(
-            "needs you  3m  omp     /Users/me/pwe\n\
-             working    5s  claude  /tmp/x\n"
+            "blocked  3m  omp     /Users/me/pwe\n\
+             working  5s  claude  /tmp/x\n"
                 .to_string()
         )
     );
+}
+
+#[test]
+fn each_state_is_shown_by_the_word_the_harness_facts_use() {
+    for (state, word) in [
+        (State::Idle, "idle"),
+        (State::Working, "working"),
+        (State::Blocked, "blocked"),
+        (State::Done, "done"),
+        (State::Error, "error"),
+    ] {
+        assert_eq!(
+            row_of(agent("omp", "/a", state, ago(1)), None),
+            format!("{word}  1s  omp  /a\n")
+        );
+    }
 }
 
 #[test]

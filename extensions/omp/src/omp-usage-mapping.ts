@@ -18,8 +18,9 @@ export function toUsageReport(
 
 function identityOf({ metadata }: OmpUsageReport): Pick<UsageAccount, "plan" | "account"> {
   const plan = textOf(metadata?.subscriptionPlan) ?? textOf(metadata?.planType);
-  const email = textOf(metadata?.email);
-  return { ...(plan === undefined ? {} : { plan }), ...(email === undefined ? {} : { account: email }) };
+  const credential = metadata?.credentialId;
+  const account = textOf(metadata?.email) ?? (typeof credential === "number" ? `credential ${credential}` : undefined);
+  return { ...(plan === undefined ? {} : { plan }), ...(account === undefined ? {} : { account }) };
 }
 
 function textOf(value: unknown): string | undefined {

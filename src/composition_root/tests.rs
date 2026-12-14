@@ -1,30 +1,41 @@
 use super::CompositionRoot;
 use crate::command::Answer;
-use environment::{Clock, CommandRunner, FileReader, InspectionFailure, Pause, WatchLog};
+use environment::{
+    Clock, CommandRunner, FailureKind, FileReader, InspectionFailure, Pause, SourceFailure,
+    WatchLog,
+};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 struct RunnerStub {
-    answers: Mutex<HashMap<&'static str, Result<String, String>>>,
+    answers: Mutex<HashMap<&'static str, Result<String, SourceFailure>>>,
 }
 
 impl RunnerStub {
     fn answers(&self, program: &'static str, answer: Result<&str, &str>) {
-        let answer = answer.map(str::to_string).map_err(str::to_string);
+        let answer = answer.map(str::to_string).map_err(|message| SourceFailure {
+            kind: FailureKind::Refused,
+            message: message.to_string(),
+        });
         self.answers.lock().unwrap().insert(program, answer);
     }
 }
 
 impl CommandRunner for RunnerStub {
-    fn run(&self, words: &[&str]) -> Result<String, String> {
+    fn run(&self, words: &[&str]) -> Result<String, SourceFailure> {
         self.answers
             .lock()
             .unwrap()
             .get(words[0])
             .cloned()
-            .unwrap_or_else(|| Err(format!("{}: not installed", words[0])))
+            .unwrap_or_else(|| {
+                Err(SourceFailure {
+                    kind: FailureKind::Unavailable,
+                    message: format!("{}: not installed", words[0]),
+                })
+            })
     }
 }
 

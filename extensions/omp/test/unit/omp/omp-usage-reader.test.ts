@@ -69,4 +69,14 @@ describe("OmpUsageReader", () => {
 
     expect(report?.accounts.find(({ inUse }) => inUse)?.limits[0]?.usedFraction).toBe(0.7);
   });
+
+  test("marks the only account in use before any request has used it", async () => {
+    const { sut, omp } = makeSUT();
+    omp.reports = [FIRST];
+    omp.accounts = [{ credentialId: 1, active: false }];
+
+    const report = await sut.read();
+
+    expect(report?.accounts.map(({ inUse }) => inUse)).toEqual([true]);
+  });
 });

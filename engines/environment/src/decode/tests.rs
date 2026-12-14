@@ -1,5 +1,5 @@
-use super::decode_value;
-use crate::{FactValue, encode_value};
+use super::{decode_subject, decode_value};
+use crate::{FactValue, Subject, encode_subject, encode_value};
 use std::collections::BTreeMap;
 
 #[test]
@@ -53,4 +53,25 @@ fn pieces_holding_a_shape_pwe_does_not_have_are_refused() {
     let raw = r#"{"used":true}"#;
 
     assert_eq!(decode_value(raw), Err(format!("unknown value: {raw}")));
+}
+
+#[test]
+fn a_folder_subject_is_read_back_from_what_encode_subject_wrote() {
+    let subject = Subject::Folder {
+        path: "/work/\"pwe\"".to_string(),
+    };
+
+    assert_eq!(decode_subject(&encode_subject(&subject)), Ok(subject));
+}
+
+#[test]
+fn a_subject_of_a_type_pwe_does_not_have_is_refused() {
+    for raw in [
+        r#"{"type":"planet","name":"mars"}"#,
+        r#"{"path":"/work"}"#,
+        "7",
+        "{",
+    ] {
+        assert_eq!(decode_subject(raw), Err(format!("unknown subject: {raw}")));
+    }
 }

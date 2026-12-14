@@ -68,7 +68,7 @@ pub fn encode_value(value: &FactValue) -> String {
     }
 }
 
-fn encode_subject(subject: &Subject) -> String {
+pub fn encode_subject(subject: &Subject) -> String {
     match subject {
         Subject::Folder { path } => format!(r#"{{"type":"folder","path":{}}}"#, text(path)),
     }

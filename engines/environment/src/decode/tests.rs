@@ -75,3 +75,15 @@ fn a_subject_of_a_type_pwe_does_not_have_is_refused() {
         assert_eq!(decode_subject(raw), Err(format!("unknown subject: {raw}")));
     }
 }
+
+#[test]
+fn a_session_subject_names_its_harness_and_its_session_and_is_read_back() {
+    let subject = Subject::Session {
+        harness: "omp".to_string(),
+        session: "01a2".to_string(),
+    };
+    let json = r#"{"type":"session","harness":"omp","session":"01a2"}"#;
+
+    assert_eq!(encode_subject(&subject), json);
+    assert_eq!(decode_subject(json), Ok(subject));
+}

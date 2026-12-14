@@ -82,4 +82,12 @@ describe("decodeInspection", () => {
       failures: [{ message: "pwe answered in version 2; only version 1 is read" }],
     });
   });
+
+  test("refuses text that is not JSON with one failure saying so", () => {
+    const inspection = decodeInspection("error: unexpected argument");
+
+    expect(inspection.facts).toEqual([]);
+    expect(inspection.failures).toHaveLength(1);
+    expect(inspection.failures[0]!.message).toStartWith("pwe's answer is not JSON: ");
+  });
 });

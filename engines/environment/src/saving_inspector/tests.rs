@@ -54,6 +54,15 @@ fn observed(value: &str, seconds: u64) -> EnvironmentFact {
     }
 }
 
+fn saved(value: &str, since: u64, observed: u64) -> SavedFact {
+    SavedFact {
+        identity: branch(),
+        value: value.to_string(),
+        since: at(since),
+        observed: at(observed),
+    }
+}
+
 fn finding(facts: Vec<EnvironmentFact>) -> InspectorStub {
     InspectorStub {
         inspection: Inspection {
@@ -109,4 +118,17 @@ fn inspect_saves_a_fact_it_has_not_saved_before() {
     let changes = changes_saved(vec![observed("main", 10)], vec![]);
 
     assert_eq!(changes, vec![FactChange::Began(observed("main", 10))]);
+}
+
+#[test]
+fn inspect_continues_a_saved_fact_whose_value_it_finds_again() {
+    let changes = changes_saved(vec![observed("main", 20)], vec![saved("main", 5, 10)]);
+
+    assert_eq!(
+        changes,
+        vec![FactChange::Continued {
+            identity: branch(),
+            observed: at(20),
+        }]
+    );
 }

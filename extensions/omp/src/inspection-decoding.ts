@@ -19,5 +19,6 @@ function factOf(fact: Json): EnvironmentFact {
 function subjectOf(subject: Json): Subject {
   if (subject.type === "session")
     return { type: "session", harness: subject.harness as string, session: subject.session as string };
-  return { type: "folder", path: subject.path as string };
+  if (subject.type === "folder") return { type: "folder", path: subject.path as string };
+  return { type: "unknown", name: String(subject.type) };
 }

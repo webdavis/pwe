@@ -2,14 +2,28 @@
 mod tests;
 
 use crate::machine;
-use environment::{EnvironmentFactMapper, FactIdentity, Inspection};
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, Inspection,
+};
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];
+const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];
 
 const KEY: &str = "machine.storage";
 
 pub struct MachineStorageEnvironmentFactMapper;
+
+impl MachineStorageEnvironmentFactMapper {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
 
 impl EnvironmentFactMapper for MachineStorageEnvironmentFactMapper {
     fn sole_identity(&self) -> Option<FactIdentity> {

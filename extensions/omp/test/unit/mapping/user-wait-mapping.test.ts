@@ -60,4 +60,10 @@ describe("toHarnessEvents for waits on the user", () => {
 
     expect(events).toEqual([{ session: "01a2", event: "user_wait_start", reason: "plan_review" }]);
   });
+
+  test("maps plan_review_resolved to the end of the wait for a review of the plan", () => {
+    const events = toHarnessEvents("plan_review_resolved", {}, session);
+
+    expect(events).toEqual([{ session: "01a2", event: "user_wait_end", reason: "plan_review" }]);
+  });
 });

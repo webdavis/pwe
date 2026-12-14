@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, Inspection, Subject};
+use crate::{
+    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, Inspection, InspectionFailure,
+    Subject,
+};
 use std::time::SystemTime;
 
 pub struct ExternalEnvironmentInspector<'a> {
@@ -22,9 +25,9 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
                 facts,
                 failures: vec![],
             },
-            Err(failure) => Inspection {
+            Err(message) => Inspection {
                 facts: vec![],
-                failures: vec![failure],
+                failures: vec![InspectionFailure { message }],
             },
         }
     }

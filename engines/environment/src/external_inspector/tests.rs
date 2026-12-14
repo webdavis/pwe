@@ -1,6 +1,7 @@
 use super::ExternalEnvironmentInspector;
 use crate::{
-    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity, Subject,
+    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity,
+    InspectionFailure, Subject,
 };
 use std::cell::Cell;
 use std::time::{Duration, SystemTime};
@@ -66,6 +67,12 @@ fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
     }
 }
 
+fn failure(message: &str) -> InspectionFailure {
+    InspectionFailure {
+        message: message.to_string(),
+    }
+}
+
 #[test]
 fn inspect_fetches_from_its_client_once() {
     let client = client_answering("");
@@ -100,7 +107,7 @@ fn inspect_reports_a_failure_of_its_client() {
     let inspection = sut.inspect();
 
     assert_eq!(inspection.facts, vec![]);
-    assert_eq!(inspection.failures, vec!["git: not found".to_string()]);
+    assert_eq!(inspection.failures, vec![failure("git: not found")]);
 }
 
 fn unreadable(
@@ -121,7 +128,7 @@ fn inspect_reports_an_answer_its_map_cannot_read() {
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.failures, vec!["unreadable answer".to_string()]);
+    assert_eq!(inspection.failures, vec![failure("unreadable answer")]);
 }
 
 fn subject_as_fact(

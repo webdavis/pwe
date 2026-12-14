@@ -41,7 +41,7 @@ impl Command for EnvCommand<'_> {
         let error: String = inspection
             .failures
             .iter()
-            .map(|failure| format!("pwe: {}\n", printable(failure)))
+            .map(|failure| format!("pwe: {}\n", printable(&failure.message)))
             .collect();
         Some(Answer {
             output: format!("{}\n", encode(&inspection)),

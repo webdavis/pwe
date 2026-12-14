@@ -1,5 +1,5 @@
 use super::encode;
-use crate::{EnvironmentFact, FactIdentity, Inspection, Subject};
+use crate::{EnvironmentFact, FactIdentity, Inspection, InspectionFailure, Subject};
 use std::time::{Duration, SystemTime};
 
 fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
@@ -12,6 +12,12 @@ fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
         },
         value: value.to_string(),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
+    }
+}
+
+fn failure(message: &str) -> InspectionFailure {
+    InspectionFailure {
+        message: message.to_string(),
     }
 }
 
@@ -45,7 +51,7 @@ fn each_fact_carries_its_subject_its_key_its_value_and_when_it_was_observed() {
 fn each_failure_is_listed() {
     let inspection = Inspection {
         facts: vec![],
-        failures: vec!["git: not found".to_string(), "gh: no token".to_string()],
+        failures: vec![failure("git: not found"), failure("gh: no token")],
     };
 
     assert_eq!(
@@ -58,7 +64,7 @@ fn each_failure_is_listed() {
 fn quotes_backslashes_and_control_characters_are_escaped() {
     let inspection = Inspection {
         facts: vec![fact("a\"b", "c\\d\n", 0)],
-        failures: vec!["tab\tand\u{1}".to_string()],
+        failures: vec![failure("tab\tand\u{1}")],
     };
 
     assert_eq!(
@@ -75,7 +81,7 @@ fn quotes_backslashes_and_control_characters_are_escaped() {
 fn the_saved_example_is_what_encode_writes() {
     let inspection = Inspection {
         facts: vec![fact("git.branch", "feat/\"quoted\"", 1_765_670_400_000)],
-        failures: vec!["git: not a repository\n".to_string()],
+        failures: vec![failure("git: not a repository\n")],
     };
 
     assert_eq!(

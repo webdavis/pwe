@@ -1,6 +1,8 @@
 use super::EnvCommand;
 use crate::command::Command;
-use environment::{EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection, Subject};
+use environment::{
+    EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection, InspectionFailure, Subject,
+};
 use std::time::SystemTime;
 
 struct InspectorStub {
@@ -17,7 +19,12 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> InspectorStub {
     InspectorStub {
         inspection: Inspection {
             facts,
-            failures: failures.iter().map(|failure| failure.to_string()).collect(),
+            failures: failures
+                .iter()
+                .map(|message| InspectionFailure {
+                    message: message.to_string(),
+                })
+                .collect(),
         },
     }
 }

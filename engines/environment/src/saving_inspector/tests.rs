@@ -148,3 +148,28 @@ fn inspect_saves_nothing_for_a_fact_no_newer_than_the_saved_one() {
         assert_eq!(changes, vec![], "{value} at {seconds}");
     }
 }
+
+#[test]
+fn inspect_compares_each_fact_with_the_one_found_before_it() {
+    let changes = changes_saved(
+        vec![
+            observed("main", 10),
+            observed("main", 20),
+            observed("feat", 30),
+            observed("feat", 30),
+        ],
+        vec![],
+    );
+
+    assert_eq!(
+        changes,
+        vec![
+            FactChange::Began(observed("main", 10)),
+            FactChange::Continued {
+                identity: branch(),
+                observed: at(20),
+            },
+            FactChange::Began(observed("feat", 30)),
+        ]
+    );
+}

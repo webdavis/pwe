@@ -1,7 +1,7 @@
 use crate::Subject;
 use std::time::SystemTime;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FactIdentity {
     pub subject: Subject,
     pub key: String,

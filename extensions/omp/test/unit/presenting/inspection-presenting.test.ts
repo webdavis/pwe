@@ -42,6 +42,12 @@ describe("presentInspection", () => {
     expect(lines).toEqual(["folder /work", "  machine.memory  total_bytes=16 used.bytes=8.5 used.label=half"]);
   });
 
+  test("names the machine subject machine", () => {
+    const lines = presentInspection({ facts: [fact("cpu.count", 8, { type: "machine" })], failures: [] });
+
+    expect(lines).toEqual(["machine", "  cpu.count  8"]);
+  });
+
   test("names a subject of an unknown type as unknown, with its type name", () => {
     const lines = presentInspection({
       facts: [fact("image", "alpine", { type: "unknown", name: "container" })],

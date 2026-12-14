@@ -45,6 +45,14 @@ describe("decodeInspection", () => {
     expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "session", harness: "omp", session: "01a2" }]);
   });
 
+  test("decodes a machine subject", () => {
+    const text = answer([{ subject: { type: "machine" }, key: "cpu.count", value: 8, observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "machine" }]);
+  });
+
   test("keeps a subject of a type it does not know as unknown, naming the type", () => {
     const subject = { type: "container", id: "c1" };
     const text = answer([{ subject, key: "image", value: "alpine", observed_ms: 1000 }]);

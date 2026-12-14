@@ -16,15 +16,13 @@ pub struct RexSessionStart<'a> {
 
 impl RexSessionStart<'_> {
     pub fn text(&self, agent: &str) -> Result<String, SourceFailure> {
-        let naming = self.runner.run(NAMES_SESSIONS)?.trim() == "1";
-        let naming = format!("--feature-session-naming={naming}");
-        self.runner.run(&[
-            "rex",
-            "__internal",
-            "session-start",
-            "--agent",
-            agent,
-            &naming,
-        ])
+        let mut words = vec!["rex", "__internal", "session-start", "--agent", agent];
+        let setting = self.runner.run(NAMES_SESSIONS);
+        match setting.as_deref().map(str::trim) {
+            Ok("1") => words.push("--feature-session-naming=true"),
+            Ok("0") => words.push("--feature-session-naming=false"),
+            _ => {}
+        }
+        self.runner.run(&words)
     }
 }

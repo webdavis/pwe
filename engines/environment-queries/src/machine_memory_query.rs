@@ -9,9 +9,9 @@ pub const COMMAND: &[&str] = &["memory_pressure"];
 
 const KEY: &str = "machine.memory";
 
-pub struct MachineMemoryQuery;
+pub struct MachineMemoryEnvironmentQuery;
 
-impl EnvironmentQuery for MachineMemoryQuery {
+impl EnvironmentQuery for MachineMemoryEnvironmentQuery {
     fn names(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }

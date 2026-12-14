@@ -25,11 +25,12 @@ use environment::{
     ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
-    git_branch_query, git_branch_query::GitBranchQuery, harness_event_query::HarnessEventQuery,
-    machine_load_query, machine_load_query::MachineLoadQuery, machine_memory_query,
-    machine_memory_query::MachineMemoryQuery, machine_storage_query,
-    machine_storage_query::MachineStorageQuery, machine_swap_query,
-    machine_swap_query::MachineSwapQuery,
+    git_branch_query, git_branch_query::GitBranchEnvironmentQuery,
+    harness_event_query::HarnessEventEnvironmentQuery, machine_load_query,
+    machine_load_query::MachineLoadEnvironmentQuery, machine_memory_query,
+    machine_memory_query::MachineMemoryEnvironmentQuery, machine_storage_query,
+    machine_storage_query::MachineStorageEnvironmentQuery, machine_swap_query,
+    machine_swap_query::MachineSwapEnvironmentQuery,
 };
 use interval_pause::IntervalPause;
 use local_file_reader::LocalFileReader;
@@ -63,7 +64,7 @@ fn main() -> ExitCode {
         runner: &runner,
         command: git_branch_query::COMMAND,
     };
-    let branch_query = GitBranchQuery {
+    let branch_query = GitBranchEnvironmentQuery {
         subject: Subject::Folder {
             path: std::env::current_dir()
                 .map(|folder| folder.to_string_lossy().into_owned())
@@ -81,7 +82,7 @@ fn main() -> ExitCode {
     };
     let memory = ExternalEnvironmentInspector {
         client: &memory_client,
-        query: &MachineMemoryQuery,
+        query: &MachineMemoryEnvironmentQuery,
         clock: &clock,
     };
     let swap_client = CommandEnvironmentClient {
@@ -90,7 +91,7 @@ fn main() -> ExitCode {
     };
     let swap = ExternalEnvironmentInspector {
         client: &swap_client,
-        query: &MachineSwapQuery,
+        query: &MachineSwapEnvironmentQuery,
         clock: &clock,
     };
     let load_client = CommandEnvironmentClient {
@@ -99,7 +100,7 @@ fn main() -> ExitCode {
     };
     let load = ExternalEnvironmentInspector {
         client: &load_client,
-        query: &MachineLoadQuery,
+        query: &MachineLoadEnvironmentQuery,
         clock: &clock,
     };
     let storage_client = CommandEnvironmentClient {
@@ -108,7 +109,7 @@ fn main() -> ExitCode {
     };
     let storage = ExternalEnvironmentInspector {
         client: &storage_client,
-        query: &MachineStorageQuery,
+        query: &MachineStorageEnvironmentQuery,
         clock: &clock,
     };
     let environment = CompositeEnvironmentInspector {
@@ -150,7 +151,7 @@ fn main() -> ExitCode {
     let reader = LocalFileReader;
     let journals =
         JournalEnvironmentClient::new(&reader, state.as_deref().map(|state| state.join("journal")));
-    let events = HarnessEventQuery::default();
+    let events = HarnessEventEnvironmentQuery::default();
     let harnesses = ExternalEnvironmentInspector {
         client: &journals,
         query: &events,

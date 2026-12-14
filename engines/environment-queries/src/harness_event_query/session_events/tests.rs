@@ -1,4 +1,4 @@
-use crate::harness_event_query::HarnessEventQuery;
+use crate::harness_event_query::HarnessEventEnvironmentQuery;
 use environment::{
     EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject,
 };
@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
-    HarnessEventQuery::default().map(lines, SystemTime::UNIX_EPOCH)
+    HarnessEventEnvironmentQuery::default().map(lines, SystemTime::UNIX_EPOCH)
 }
 
 fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {

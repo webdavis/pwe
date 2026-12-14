@@ -1,4 +1,4 @@
-use super::GitBranchQuery;
+use super::GitBranchEnvironmentQuery;
 use environment::{
     EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject,
 };
@@ -14,8 +14,8 @@ fn folder() -> Subject {
     }
 }
 
-fn make_sut() -> GitBranchQuery {
-    GitBranchQuery { subject: folder() }
+fn make_sut() -> GitBranchEnvironmentQuery {
+    GitBranchEnvironmentQuery { subject: folder() }
 }
 
 #[test]

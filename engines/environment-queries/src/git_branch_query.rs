@@ -8,11 +8,11 @@ use std::time::SystemTime;
 
 pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
-pub struct GitBranchQuery {
+pub struct GitBranchEnvironmentQuery {
     pub subject: Subject,
 }
 
-impl EnvironmentQuery for GitBranchQuery {
+impl EnvironmentQuery for GitBranchEnvironmentQuery {
     fn names(&self) -> Option<FactIdentity> {
         Some(FactIdentity {
             subject: self.subject.clone(),

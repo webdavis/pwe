@@ -13,11 +13,11 @@ use std::collections::HashMap;
 use std::time::{Duration, SystemTime};
 
 #[derive(Default)]
-pub struct HarnessEventQuery {
+pub struct HarnessEventEnvironmentQuery {
     numbered: RefCell<HashMap<(String, String), u64>>,
 }
 
-impl EnvironmentQuery for HarnessEventQuery {
+impl EnvironmentQuery for HarnessEventEnvironmentQuery {
     fn names(&self) -> Option<FactIdentity> {
         None
     }

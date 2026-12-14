@@ -9,9 +9,9 @@ pub const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];
 
 const KEY: &str = "machine.storage";
 
-pub struct MachineStorageQuery;
+pub struct MachineStorageEnvironmentQuery;
 
-impl EnvironmentQuery for MachineStorageQuery {
+impl EnvironmentQuery for MachineStorageEnvironmentQuery {
     fn names(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }

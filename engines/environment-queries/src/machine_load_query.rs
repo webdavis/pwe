@@ -9,9 +9,9 @@ pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.loadavg", "hw.logicalcpu"];
 
 const KEY: &str = "machine.load";
 
-pub struct MachineLoadQuery;
+pub struct MachineLoadEnvironmentQuery;
 
-impl EnvironmentQuery for MachineLoadQuery {
+impl EnvironmentQuery for MachineLoadEnvironmentQuery {
     fn names(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }

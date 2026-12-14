@@ -9,9 +9,9 @@ pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.swapusage"];
 
 const KEY: &str = "machine.swap";
 
-pub struct MachineSwapQuery;
+pub struct MachineSwapEnvironmentQuery;
 
-impl EnvironmentQuery for MachineSwapQuery {
+impl EnvironmentQuery for MachineSwapEnvironmentQuery {
     fn names(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }

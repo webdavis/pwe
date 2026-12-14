@@ -21,7 +21,10 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
                 facts,
                 failures: vec![],
             },
-            Err(_) => Inspection::default(),
+            Err(failure) => Inspection {
+                facts: vec![],
+                failures: vec![failure],
+            },
         }
     }
 }

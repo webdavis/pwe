@@ -1,6 +1,6 @@
 use super::session_listing;
 use agent::{Agent, State};
-use environment::{FactIdentity, FactValue, SavedFact, Subject};
+use environment::{FactIdentity, FactValue, FailureKind, SavedFact, SourceFailure, Subject};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -98,4 +98,16 @@ fn a_session_with_no_session_state_is_not_listed() {
         now(),
     );
     assert_eq!(listing.agents, []);
+}
+
+#[test]
+fn saved_facts_that_cannot_be_read_are_a_failure_of_the_listing() {
+    let listing = session_listing(
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk full".to_string(),
+        }),
+        now(),
+    );
+    assert_eq!(listing.failures, ["saved facts: disk full"]);
 }

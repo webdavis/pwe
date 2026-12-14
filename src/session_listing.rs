@@ -8,18 +8,23 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 pub fn session_listing(saved: Result<Vec<SavedFact>, SourceFailure>, now: SystemTime) -> Listing {
-    let saved = saved.unwrap_or_default();
+    match saved {
+        Ok(saved) => list(agents(&saved), vec![], now),
+        Err(failure) => list(vec![], vec![failure.message], now),
+    }
+}
+
+fn agents(saved: &[SavedFact]) -> Vec<Agent> {
     let mut sessions: BTreeMap<(&str, &str), Vec<&SavedFact>> = BTreeMap::new();
-    for fact in &saved {
+    for fact in saved {
         if let Subject::Session { harness, session } = &fact.identity.subject {
             sessions.entry((harness, session)).or_default().push(fact);
         }
     }
-    let agents = sessions
+    sessions
         .into_iter()
         .filter_map(|((harness, session), facts)| agent(harness, session, &facts))
-        .collect();
-    list(agents, vec![], now)
+        .collect()
 }
 
 fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {

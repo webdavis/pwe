@@ -77,3 +77,17 @@ fn inspect_adds_the_fallback_fact_for_a_fact_its_primary_could_not_read() {
     assert_eq!(inspection.facts, vec![fact("git.head"), fact("git.branch")]);
     assert_eq!(inspection.failures, vec![failure("git.branch")]);
 }
+
+#[test]
+fn inspect_adds_no_fallback_fact_that_no_failure_names() {
+    let primary = finding(vec![], vec![failure("git.branch")]);
+    let fallback = finding(vec![fact("git.branch"), fact("git.head")], vec![]);
+    let sut = FallbackEnvironmentInspector {
+        primary: &primary,
+        fallback: &fallback,
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![fact("git.branch")]);
+}

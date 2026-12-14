@@ -92,4 +92,17 @@ describe("OmpUsageReader", () => {
 
     expect(report?.accounts.map(({ inUse }) => inUse)).toEqual([false, false]);
   });
+
+  test("gives every logged-in account, and marks only this session's in use", async () => {
+    const { sut, omp } = makeSUT();
+    omp.reports = [FIRST, aReport({ provider: "openai-codex", metadata: { credentialId: 1 } })];
+    omp.accounts = [{ credentialId: 1, active: true }];
+
+    const report = await sut.read();
+
+    expect(report?.accounts.map(({ provider, inUse }) => ({ provider, inUse }))).toEqual([
+      { provider: "anthropic", inUse: true },
+      { provider: "openai-codex", inUse: false },
+    ]);
+  });
 });

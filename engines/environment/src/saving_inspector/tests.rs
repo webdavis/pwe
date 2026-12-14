@@ -132,3 +132,10 @@ fn inspect_continues_a_saved_fact_whose_value_it_finds_again() {
         }]
     );
 }
+
+#[test]
+fn inspect_saves_a_fact_whose_value_differs_from_the_saved_one() {
+    let changes = changes_saved(vec![observed("feat", 20)], vec![saved("main", 5, 10)]);
+
+    assert_eq!(changes, vec![FactChange::Began(observed("feat", 20))]);
+}

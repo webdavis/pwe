@@ -15,6 +15,8 @@ use environment::{
     FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
     SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
     git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
+    machine_memory_fact_mapper, machine_memory_fact_mapper::MachineMemoryFactMapper,
+    machine_swap_fact_mapper, machine_swap_fact_mapper::MachineSwapFactMapper,
     omp_event_fact_mapper::OmpEventFactMapper,
 };
 use std::ffi::OsString;
@@ -61,8 +63,26 @@ impl CompositionRoot<'_> {
             mapper: &branch_mapper,
             clock: self.clock,
         };
+        let memory_client = CommandEnvironmentClient {
+            runner,
+            command: machine_memory_fact_mapper::COMMAND,
+        };
+        let memory = ExternalEnvironmentInspector {
+            client: &memory_client,
+            mapper: &MachineMemoryFactMapper,
+            clock: self.clock,
+        };
+        let swap_client = CommandEnvironmentClient {
+            runner,
+            command: machine_swap_fact_mapper::COMMAND,
+        };
+        let swap = ExternalEnvironmentInspector {
+            client: &swap_client,
+            mapper: &MachineSwapFactMapper,
+            clock: self.clock,
+        };
         let environment = CompositeEnvironmentInspector {
-            inspectors: &[&branch],
+            inspectors: &[&branch, &memory, &swap],
         };
         let state = state_folder(self.xdg_state_home.as_deref(), home);
         let facts = SQLiteFactStore::at(

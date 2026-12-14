@@ -16,11 +16,12 @@ use environment::{
     SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
 };
 use environment_queries::{
-    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper, machine_load_fact_mapper,
+    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
+    harness_event_fact_mapper::HarnessEventFactMapper, machine_load_fact_mapper,
     machine_load_fact_mapper::MachineLoadFactMapper, machine_memory_fact_mapper,
     machine_memory_fact_mapper::MachineMemoryFactMapper, machine_storage_fact_mapper,
     machine_storage_fact_mapper::MachineStorageFactMapper, machine_swap_fact_mapper,
-    machine_swap_fact_mapper::MachineSwapFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
+    machine_swap_fact_mapper::MachineSwapFactMapper,
 };
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -139,14 +140,14 @@ impl CompositionRoot<'_> {
             self.reader,
             state.as_deref().map(|state| state.join("journal")),
         );
-        let events = OmpEventFactMapper::default();
-        let omp = ExternalEnvironmentInspector {
+        let events = HarnessEventFactMapper::default();
+        let harnesses = ExternalEnvironmentInspector {
             client: &journals,
             mapper: &events,
             clock: self.clock,
         };
         let reported = CompositeEnvironmentInspector {
-            inspectors: &[&omp],
+            inspectors: &[&harnesses],
         };
         let recording = SavingEnvironmentInspector {
             inner: &reported,

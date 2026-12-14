@@ -253,6 +253,17 @@ fn service_run_records_what_the_journals_report_for_env_list_to_show() {
 }
 
 #[test]
+fn service_run_logs_a_source_that_fails() {
+    let outside = Outside::new("service-logs");
+    outside.runner.answers("gh", Err("gh: no token"));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().join("\n");
+    assert!(written.contains("gh: no token"), "{written}");
+}
+
+#[test]
 fn rex_get_config_prints_the_config_rex_loads() {
     let outside = Outside::new("rex-config");
 

@@ -95,3 +95,15 @@ fn the_machine_subject_has_no_parts_and_is_read_back() {
     assert_eq!(encode_subject(&Subject::Machine), json);
     assert_eq!(decode_subject(json), Ok(Subject::Machine));
 }
+
+#[test]
+fn an_account_subject_names_its_provider_and_its_account_and_is_read_back() {
+    let subject = Subject::Account {
+        provider: "anthropic".to_string(),
+        account: "me@example.com".to_string(),
+    };
+    let json = r#"{"type":"account","provider":"anthropic","account":"me@example.com"}"#;
+
+    assert_eq!(encode_subject(&subject), json);
+    assert_eq!(decode_subject(json), Ok(subject));
+}

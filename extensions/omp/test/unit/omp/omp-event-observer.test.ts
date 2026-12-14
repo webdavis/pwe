@@ -103,4 +103,19 @@ describe("OmpEventObserver", () => {
 
     expect(reporter.reported.map((e) => e.event)).toEqual(["agent_end", "usage"]);
   });
+
+  test("reports a usage read that fails as a failed usage report", async () => {
+    const { omp, reporter, reader } = makeSUT();
+    reader.read = async () => {
+      throw new Error("usage endpoint down");
+    };
+
+    omp.emit("agent_end");
+    await settled();
+
+    expect(reporter.reported).toEqual([
+      { session: "01a2", event: "agent_end" },
+      { session: "01a2", event: "report_failed", failed_event: "usage", error: "usage endpoint down" },
+    ]);
+  });
 });

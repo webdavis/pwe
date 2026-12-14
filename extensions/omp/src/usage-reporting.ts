@@ -20,7 +20,7 @@ export class UsageReporting {
     const now = this.clock.now();
     if (now - this.lastReadMs < INTERVAL_MS) return;
     this.lastReadMs = now;
-    const report = await reader.read().catch(() => undefined);
+    const report = await reader.read();
     if (!report) return;
     for (const event of toUsageEvents(report, session.id)) this.reporter.report(event);
   }

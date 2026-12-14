@@ -12,7 +12,7 @@ const KEY: &str = "machine.load";
 pub struct MachineLoadEnvironmentFactMapper;
 
 impl EnvironmentFactMapper for MachineLoadEnvironmentFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

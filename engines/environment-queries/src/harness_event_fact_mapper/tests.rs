@@ -42,7 +42,10 @@ fn text(value: &str) -> FactValue {
 
 #[test]
 fn it_names_no_one_fact() {
-    assert_eq!(HarnessEventEnvironmentFactMapper::default().names(), None);
+    assert_eq!(
+        HarnessEventEnvironmentFactMapper::default().sole_identity(),
+        None
+    );
 }
 
 #[test]

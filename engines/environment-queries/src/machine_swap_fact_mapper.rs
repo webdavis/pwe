@@ -12,7 +12,7 @@ const KEY: &str = "machine.swap";
 pub struct MachineSwapEnvironmentFactMapper;
 
 impl EnvironmentFactMapper for MachineSwapEnvironmentFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

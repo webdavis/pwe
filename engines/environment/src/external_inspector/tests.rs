@@ -29,7 +29,7 @@ impl Clock for FixedClock {
 struct AnswerFactMapper;
 
 impl EnvironmentFactMapper for AnswerFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(answer())
     }
 

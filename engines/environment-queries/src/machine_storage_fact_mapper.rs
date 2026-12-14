@@ -1,7 +1,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFactMapper, FactIdentity, Inspection, machine};
+use crate::machine;
+use environment::{EnvironmentFactMapper, FactIdentity, Inspection};
 use std::time::SystemTime;
 
 pub const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];

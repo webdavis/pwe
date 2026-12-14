@@ -1,5 +1,5 @@
 use super::MachineMemoryFactMapper;
-use crate::{
+use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
 };

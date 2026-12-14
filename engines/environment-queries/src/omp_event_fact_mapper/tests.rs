@@ -1,5 +1,5 @@
 use super::OmpEventFactMapper;
-use crate::{
+use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
 };
@@ -296,7 +296,7 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
     let inspection = map(include_str!("../../../../contract/omp-events.jsonl"));
 
     assert_eq!(
-        format!("{}\n", crate::encode(&inspection)),
+        format!("{}\n", environment::encode(&inspection)),
         include_str!("../../../../contract/omp-events-facts.json")
     );
 }
@@ -422,7 +422,7 @@ fn the_saved_example_usage_reports_map_to_the_saved_example_facts() {
     let inspection = map(include_str!("../../../../contract/omp-usage-events.jsonl"));
 
     assert_eq!(
-        format!("{}\n", crate::encode(&inspection)),
+        format!("{}\n", environment::encode(&inspection)),
         include_str!("../../../../contract/omp-usage-facts.json")
     );
 }

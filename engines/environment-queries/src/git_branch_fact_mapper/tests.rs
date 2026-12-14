@@ -1,5 +1,7 @@
 use super::GitBranchFactMapper;
-use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
+use environment::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {

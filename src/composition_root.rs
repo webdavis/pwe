@@ -14,6 +14,8 @@ use environment::{
     EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
     SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
+};
+use environment_queries::{
     git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper, machine_load_fact_mapper,
     machine_load_fact_mapper::MachineLoadFactMapper, machine_memory_fact_mapper,
     machine_memory_fact_mapper::MachineMemoryFactMapper, machine_storage_fact_mapper,

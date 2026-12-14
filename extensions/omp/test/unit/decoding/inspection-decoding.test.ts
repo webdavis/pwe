@@ -90,4 +90,12 @@ describe("decodeInspection", () => {
     expect(inspection.failures).toHaveLength(1);
     expect(inspection.failures[0]!.message).toStartWith("pwe's answer is not JSON: ");
   });
+
+  test("refuses JSON that is not an answer with one failure saying so", () => {
+    const inspection = decodeInspection("null");
+
+    expect(inspection.facts).toEqual([]);
+    expect(inspection.failures).toHaveLength(1);
+    expect(inspection.failures[0]!.message).toStartWith("pwe's answer is not readable: ");
+  });
 });

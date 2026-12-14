@@ -9,8 +9,12 @@ export function decodeInspection(text: string): Inspection {
   } catch (error) {
     return refused(`pwe's answer is not JSON: ${(error as Error).message}`);
   }
-  if (answer.version !== 1) return refused(`pwe answered in version ${answer.version}; only version 1 is read`);
-  return { facts: (answer.facts as Json[]).map(factOf), failures: (answer.failures as Json[]).map(failureOf) };
+  try {
+    if (answer.version !== 1) return refused(`pwe answered in version ${answer.version}; only version 1 is read`);
+    return { facts: (answer.facts as Json[]).map(factOf), failures: (answer.failures as Json[]).map(failureOf) };
+  } catch (error) {
+    return refused(`pwe's answer is not readable: ${(error as Error).message}`);
+  }
 }
 
 function refused(message: string): Inspection {

@@ -2,7 +2,19 @@
 {"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","session":"01a2","event":"agent_start"}
 {"version":1,"sequence":3,"at_ms":1765670402000,"harness":"omp","session":"01a2","event":"tool_execution_start","call":"toolu_1","tool":"bash","command":"git commit -m \"first\""}
 {"version":1,"sequence":1,"at_ms":1765670402500,"harness":"omp","session":"01b7","event":"session_start","folder":"/work","agent":"EnvFixes","parent":"01a2"}
-{"version":1,"sequence":4,"at_ms":1765670403000,"harness":"omp","session":"01a2","event":"tool_execution_end","call":"toolu_1","tool":"bash","failed":false}
-{"version":1,"sequence":5,"at_ms":1765670404000,"harness":"omp","session":"01a2","event":"agent_end","outcome":"done"}
-{"version":1,"sequence":6,"at_ms":1765670405000,"harness":"omp","session":"01a2","event":"session_shutdown"}
+{"version":1,"sequence":4,"at_ms":1765670402600,"harness":"omp","session":"01a2","event":"user_wait_start","reason":"approval","call":"toolu_1","tool":"bash"}
+{"version":1,"sequence":5,"at_ms":1765670402700,"harness":"omp","session":"01a2","event":"user_wait_end","reason":"approval","call":"toolu_1","tool":"bash"}
+{"version":1,"sequence":6,"at_ms":1765670403000,"harness":"omp","session":"01a2","event":"tool_execution_end","call":"toolu_1","tool":"bash","failed":false}
+{"version":1,"sequence":7,"at_ms":1765670403100,"harness":"omp","session":"01a2","event":"tool_execution_start","call":"toolu_2","tool":"ask"}
+{"version":1,"sequence":8,"at_ms":1765670403101,"harness":"omp","session":"01a2","event":"user_wait_start","reason":"question","call":"toolu_2","tool":"ask"}
+{"version":1,"sequence":9,"at_ms":1765670403200,"harness":"omp","session":"01a2","event":"user_wait_end","reason":"question","call":"toolu_2","tool":"ask"}
+{"version":1,"sequence":10,"at_ms":1765670403201,"harness":"omp","session":"01a2","event":"tool_execution_end","call":"toolu_2","tool":"ask","failed":false}
+{"version":1,"sequence":11,"at_ms":1765670404000,"harness":"omp","session":"01a2","event":"agent_end","outcome":"done"}
+{"version":1,"sequence":12,"at_ms":1765670404100,"harness":"omp","session":"01a2","event":"agent_start"}
+{"version":1,"sequence":13,"at_ms":1765670404200,"harness":"omp","session":"01a2","event":"user_wait_start","reason":"plan_review"}
+{"version":1,"sequence":14,"at_ms":1765670404300,"harness":"omp","session":"01a2","event":"user_wait_end","reason":"plan_review"}
+{"version":1,"sequence":15,"at_ms":1765670404400,"harness":"omp","session":"01a2","event":"agent_end","outcome":"error","error":"529 overloaded"}
+{"version":1,"sequence":16,"at_ms":1765670404500,"harness":"omp","session":"01a2","event":"agent_start"}
+{"version":1,"sequence":17,"at_ms":1765670404600,"harness":"omp","session":"01a2","event":"agent_end","outcome":"aborted"}
+{"version":1,"sequence":18,"at_ms":1765670405000,"harness":"omp","session":"01a2","event":"session_shutdown"}
 {"version":1,"sequence":2,"at_ms":1765670406000,"harness":"omp","session":"01b7","event":"report_failed","failed_event":"tool_execution_start","error":"omp gave no tool call id or tool name"}

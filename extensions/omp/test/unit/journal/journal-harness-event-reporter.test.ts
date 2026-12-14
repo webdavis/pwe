@@ -74,4 +74,14 @@ describe("JournalHarnessEventReporter", () => {
 
     expect(() => reporter.report({ session: "01a2", event: "agent_start" })).toThrow("disk full");
   });
+
+  test("fails every report, appending nothing, when pwe has no state folder", () => {
+    const appender = new FileAppenderSpy();
+    const reporter = new JournalHarnessEventReporter(appender, new ClockStub(), undefined);
+
+    expect(() => reporter.report({ session: "01a2", event: "agent_start" })).toThrow(
+      "pwe has no state folder: XDG_STATE_HOME is not an absolute path and the home folder is unknown",
+    );
+    expect(appender.appended).toEqual([]);
+  });
 });

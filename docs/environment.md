@@ -23,7 +23,8 @@ The environment core and the agent core do not use each other.
 - A query is one file for one question, such as the current git branch: what to ask, and `map()`, a plain function from the raw answer to facts. Nothing else learns the shape of a tool's output.
 - `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads a harness's journal through `<FileReader>` and returns the entries it has not returned before.
 - `encode()` is a plain function from an `Inspection` to JSON.
-- `<FactStore>` keeps facts: `insert()` adds, `retrieve()` returns the newest fact for each key. `<FactHistory>` returns the facts observed since a given time. Nothing is overwritten.
+- `SavedFact` is a value a fact held: its identity, the value, since when, and when it was last observed.
+- `<FactStore>` keeps saved facts. `retrieve()` returns the newest for each identity. `insert()` takes changes: a value that began, or a saved value observed again. `<FactHistory>` returns the saved facts since a given time.
 - `FactCachePolicy` says whether a saved fact is still fresh enough to show.
 
 Five inspectors implement `<EnvironmentInspector>`:
@@ -33,7 +34,7 @@ Five inspectors implement `<EnvironmentInspector>`:
 | `ExternalEnvironmentInspector` | a client, a subject, a query's key and `map()`, a clock | Fetches, then maps. |
 | `LocalEnvironmentInspector` | a store, a policy | Returns the saved facts the policy allows. |
 | `CompositeEnvironmentInspector` | many inspectors | Asks each and returns every fact. One that fails does not hide the others. |
-| `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector and saves each fact whose value differs from the newest saved one. |
+| `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector. Saves a value that began, continues a saved value found again, and saves nothing for a fact no newer than the saved one. A fact it could not save is still returned, beside a failure that names it. |
 | `FallbackEnvironmentInspector` | two inspectors | Asks the first, and the second only when the first fails. |
 
 The last three hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
@@ -43,7 +44,7 @@ The core reads the time only through `<Clock>`, and reaches the machine only thr
 ## The program
 
 - **Machine**: `ProcessCommandRunner`, `SystemHTTPClient`, `LocalFileReader` and `SystemClock` implement the core's machine traits. They hold no rules.
-- **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table. It refuses a second fact with the same key and observed time.
+- **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`.
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>`. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` alone is a usage failure that names the flag.
 - **`main.rs`**: builds the real types and hands them to each other.
 - **The service**: a second program entry that asks a `SavingEnvironmentInspector` again and again, so facts are recorded while no one is asking. Its loop is a type with its own tests; the entry only builds and starts it.
@@ -61,7 +62,7 @@ An agent program is the only thing that knows what its agents are doing, so it s
 
 The newest saved fact for a key is what is true now. The earlier ones are the history.
 
-When the service starts it reads every journal from the top. A fact already saved has the same key and observed time, so the store refuses it. Nothing is saved twice, and nothing is lost while the service was not running. A missing running number means the harness lost an event, and pwe reports it.
+When the service starts it reads every journal from the top. A fact already saved is no newer than the saved one, so `SavingEnvironmentInspector` saves nothing for it. Nothing is saved twice, and nothing is lost while the service was not running. A missing running number means the harness lost an event, and pwe reports it.
 
 Adding an agent program is one query file and that program's hooks.
 
@@ -87,14 +88,13 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 | A separate model for sessions | An agent's activity is a fact about the environment. |
 | The same rules written again in the extension | Two copies drift apart. |
 | A second store for history | Two copies drift apart. The store that never overwrites is the history. |
-| Saving the journal position | A crash between reading and saving would lose events. Reading again is safe because the store refuses a repeat. |
+| Saving the journal position | A crash between reading and saving would lose events. Reading again is safe because a repeat is no newer than what is saved. |
 
 ## Not built yet
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-7. `<FactStore>`, `<FactHistory>`, `SQLiteFactStore`.
-8. `SavingEnvironmentInspector`.
+7. `SQLiteFactStore`, and saving in `pwe env list`.
 9. `LocalEnvironmentInspector`, `FactCachePolicy`, `FallbackEnvironmentInspector`.
 10. `pwe env history`.
 11. `<FileReader>`, `LocalFileReader`, `JournalEnvironmentClient`, the saved example journal lines.
@@ -106,5 +106,6 @@ Each line is one pull request, in this order. Delete a line when it is built.
 
 ## Undecided
 
+- Two facts with one identity and one observed time: the second is taken for a repeat and not saved. A harness that can report two states in one millisecond needs its running number in the comparison.
 - Whether an agent's state comes from the agent core, fed by the journal through `<StatusSource>`, or becomes an environment fact. It must be settled before the omp query.
 - `docs/architecture.md` names the shared readers `<Disk>` and `<Programs>`. This plan names them `<FileReader>` and `<CommandRunner>`. One pair of names should remain.

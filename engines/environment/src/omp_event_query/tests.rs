@@ -319,3 +319,61 @@ fn events_lost_between_two_reads_are_reported_by_their_numbers() {
         vec![failure("journal: session 01a2 lost events 2 to 2")]
     );
 }
+
+fn account_fact(key: &str, value: FactValue, at_ms: u64) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Account {
+                provider: "anthropic".to_string(),
+                account: "me@example.com".to_string(),
+            },
+            key: key.to_string(),
+        },
+        value,
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
+    }
+}
+
+fn numbers(named: &[(&str, f64)]) -> FactValue {
+    FactValue::Pieces(
+        named
+            .iter()
+            .map(|(name, number)| (name.to_string(), FactValue::Number(*number)))
+            .collect::<BTreeMap<_, _>>(),
+    )
+}
+
+const USAGE: &str = concat!(
+    r#""event":"usage","provider":"anthropic","account":"me@example.com","plan":"Max 20x","#,
+    r#""windows":[{"id":"5h","used_percent":42,"duration_ms":18000000,"resets_at_ms":9000},"#,
+    r#"{"id":"7d","tier":"fable","used_percent":5.5,"duration_ms":604800000}]"#
+);
+
+#[test]
+fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
+    let inspection = map(&line(4, 7_000, "01a2", USAGE));
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                account_fact("quota.plan", text("Max 20x"), 7_000),
+                account_fact(
+                    "quota.5h",
+                    numbers(&[
+                        ("used_percent", 42.0),
+                        ("duration_ms", 18_000_000.0),
+                        ("resets_at_ms", 9_000.0),
+                    ]),
+                    7_000
+                ),
+                account_fact(
+                    "quota.7d.fable",
+                    numbers(&[("used_percent", 5.5), ("duration_ms", 604_800_000.0)]),
+                    7_000
+                ),
+            ],
+            failures: vec![],
+        }
+    );
+}

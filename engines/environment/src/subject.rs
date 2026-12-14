@@ -7,7 +7,7 @@ pub enum Subject {
 }
 
 impl Subject {
-    pub fn is_session(&self) -> bool {
+    pub fn is_reported(&self) -> bool {
         matches!(self, Subject::Session { .. })
     }
 }

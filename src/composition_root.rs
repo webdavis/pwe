@@ -12,8 +12,9 @@ use environment::{
     Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
     EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
-    SavingEnvironmentInspector, Subject, WatchLog, git_branch_fact_mapper,
-    git_branch_fact_mapper::GitBranchFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
+    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
+    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
+    omp_event_fact_mapper::OmpEventFactMapper,
 };
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -85,8 +86,15 @@ impl CompositionRoot<'_> {
             primary: &saving,
             fallback: &remembered,
         };
+        let sessions = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: Subject::is_session,
+        };
+        let listed = CompositeEnvironmentInspector {
+            inspectors: &[&falling_back, &sessions],
+        };
         let env = EnvCommand {
-            inspector: &falling_back,
+            inspector: &listed,
             history: &facts,
         };
         let journals = JournalEnvironmentClient::new(

@@ -49,3 +49,29 @@ fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     );
     assert_eq!(listing.now, now());
 }
+
+fn state_of(word: &str) -> Option<State> {
+    session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", word, ago(30)),
+        ]),
+        now(),
+    )
+    .agents
+    .first()
+    .map(|agent| agent.state.clone())
+}
+
+#[test]
+fn each_state_a_harness_reports_is_the_agent_state() {
+    for (word, state) in [
+        ("idle", State::Idle),
+        ("working", State::Working),
+        ("blocked", State::Blocked),
+        ("done", State::Done),
+        ("error", State::Error),
+    ] {
+        assert_eq!(state_of(word), Some(state), "{word}");
+    }
+}

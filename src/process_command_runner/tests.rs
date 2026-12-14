@@ -7,3 +7,11 @@ fn a_command_that_succeeded_answers_with_what_it_printed() {
         Ok("main\n".to_string())
     );
 }
+
+#[test]
+fn a_command_that_failed_answers_with_its_program_and_its_error_text() {
+    assert_eq!(
+        answer("git", false, b"", b"fatal: not a git repository\n"),
+        Err("git: fatal: not a git repository".to_string())
+    );
+}

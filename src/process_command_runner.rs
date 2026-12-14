@@ -24,10 +24,17 @@ impl CommandRunner for ProcessCommandRunner {
 }
 
 fn answer(
-    _program: &str,
-    _succeeded: bool,
+    program: &str,
+    succeeded: bool,
     printed: &[u8],
-    _complaint: &[u8],
+    complaint: &[u8],
 ) -> Result<String, String> {
-    Ok(String::from_utf8_lossy(printed).into_owned())
+    if succeeded {
+        Ok(String::from_utf8_lossy(printed).into_owned())
+    } else {
+        Err(format!(
+            "{program}: {}",
+            String::from_utf8_lossy(complaint).trim()
+        ))
+    }
 }

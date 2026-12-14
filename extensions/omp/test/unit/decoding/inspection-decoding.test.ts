@@ -71,4 +71,15 @@ describe("decodeInspection", () => {
 
     expect(inspection.failures).toEqual([{ message: "saved facts: disk full" }]);
   });
+
+  test("refuses an answer of another version with one failure saying so", () => {
+    const text = JSON.stringify({ version: 2, facts: [{ anything: true }], failures: [] });
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection).toEqual({
+      facts: [],
+      failures: [{ message: "pwe answered in version 2; only version 1 is read" }],
+    });
+  });
 });

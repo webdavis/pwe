@@ -15,6 +15,18 @@ pub enum State {
     },
 }
 
+impl State {
+    pub fn word(&self) -> &'static str {
+        match self {
+            State::Idle => "idle",
+            State::Done => "done",
+            State::Working => "working",
+            State::Blocked { .. } => "blocked",
+            State::Error { .. } => "error",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Agent {

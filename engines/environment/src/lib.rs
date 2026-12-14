@@ -16,6 +16,7 @@ pub mod git_branch_query;
 mod inspector;
 mod journal_client;
 mod local_inspector;
+pub mod omp_event_query;
 mod query;
 mod saved_fact;
 mod saving_inspector;

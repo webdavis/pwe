@@ -1,0 +1,57 @@
+use super::OmpEventQuery;
+use crate::{EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject};
+use std::time::{Duration, SystemTime};
+
+fn map(lines: &str) -> Inspection {
+    OmpEventQuery.map(lines, SystemTime::UNIX_EPOCH)
+}
+
+fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
+    format!(
+        r#"{{"version":1,"sequence":{sequence},"at_ms":{at_ms},"harness":"omp","session":"{session}",{rest}}}"#
+    ) + "\n"
+}
+
+fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: session.to_string(),
+            },
+            key: key.to_string(),
+        },
+        value,
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
+    }
+}
+
+fn text(value: &str) -> FactValue {
+    FactValue::Text(value.to_string())
+}
+
+#[test]
+fn a_session_that_started_is_idle_in_its_folder_when_the_harness_saw_it() {
+    let inspection = map(&line(
+        1,
+        5_000,
+        "01a2",
+        r#""event":"session_start","folder":"/work""#,
+    ));
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                fact("01a2", "agent.state", text("idle"), 5_000),
+                fact("01a2", "agent.folder", text("/work"), 5_000),
+            ],
+            failures: vec![],
+        }
+    );
+}
+
+#[test]
+fn it_names_no_one_fact() {
+    assert_eq!(OmpEventQuery.names(), None);
+}

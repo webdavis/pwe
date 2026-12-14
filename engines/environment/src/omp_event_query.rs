@@ -1,0 +1,76 @@
+#[cfg(test)]
+mod tests;
+
+use crate::{EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject};
+use serde_json::Value;
+use std::time::{Duration, SystemTime};
+
+pub struct OmpEventQuery;
+
+impl EnvironmentQuery for OmpEventQuery {
+    fn names(&self) -> Option<FactIdentity> {
+        None
+    }
+
+    fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
+        let mut inspection = Inspection::default();
+        for line in answer.lines().filter(|line| !line.trim().is_empty()) {
+            if let Some(event) = Event::read(line) {
+                inspection.facts.extend(event.facts());
+            }
+        }
+        inspection
+    }
+}
+
+struct Event {
+    json: Value,
+    session: String,
+    observed: SystemTime,
+}
+
+impl Event {
+    fn read(line: &str) -> Option<Self> {
+        let json: Value = serde_json::from_str(line).ok()?;
+        Some(Self {
+            session: json.get("session")?.as_str()?.to_string(),
+            observed: SystemTime::UNIX_EPOCH + Duration::from_millis(json.get("at_ms")?.as_u64()?),
+            json,
+        })
+    }
+
+    fn text(&self, name: &str) -> Option<&str> {
+        self.json.get(name)?.as_str()
+    }
+
+    fn fact(&self, key: &str, value: FactValue) -> EnvironmentFact {
+        EnvironmentFact {
+            identity: FactIdentity {
+                subject: Subject::Session {
+                    harness: "omp".to_string(),
+                    session: self.session.clone(),
+                },
+                key: key.to_string(),
+            },
+            value,
+            observed: self.observed,
+        }
+    }
+
+    fn state(&self, state: &str) -> EnvironmentFact {
+        self.fact("agent.state", FactValue::Text(state.to_string()))
+    }
+
+    fn facts(&self) -> Vec<EnvironmentFact> {
+        match self.text("event") {
+            Some("session_start") => {
+                let mut facts = vec![self.state("idle")];
+                if let Some(folder) = self.text("folder") {
+                    facts.push(self.fact("agent.folder", FactValue::Text(folder.to_string())));
+                }
+                facts
+            }
+            _ => vec![],
+        }
+    }
+}

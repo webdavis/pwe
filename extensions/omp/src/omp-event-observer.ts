@@ -21,7 +21,7 @@ export class OmpEventObserver {
   }
 
   private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void {
-    const event = toHarnessEvent(name, payload, sessionOf(ctx));
+    const event = toHarnessEvent(name === "session_switch" ? "session_start" : name, payload, sessionOf(ctx));
     if (event) this.reporter.report(event);
   }
 }

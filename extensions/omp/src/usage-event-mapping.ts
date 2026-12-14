@@ -24,7 +24,7 @@ function windowOf({ window, tier, usedFraction }: UsageLimit): UsageEventWindow[
     {
       id: window.id,
       ...(tier === undefined ? {} : { tier }),
-      used_percent: usedFraction * 100,
+      used_percent: Math.round(usedFraction * 1e8) / 1e6,
       duration_ms: window.durationMs,
       ...(window.resetsAtMs === undefined ? {} : { resets_at_ms: window.resetsAtMs }),
     },

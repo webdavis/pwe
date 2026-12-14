@@ -84,7 +84,7 @@ fn a_line_without_a_harness_is_reported_and_the_other_lines_are_still_read() {
     let lines = r#"{"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
         .to_string()
         + "\n"
-        + &line(2, 6_100, "01a2", r#""event":"agent_end""#);
+        + &line(2, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#);
 
     let inspection = map(&lines);
 
@@ -165,7 +165,7 @@ fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_e
 fn events_missing_from_a_session_are_reported_by_their_numbers() {
     let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
         + &line(7, 6_050, "01b7", r#""event":"agent_start""#)
-        + &line(4, 6_100, "01a2", r#""event":"agent_end""#)
+        + &line(4, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#)
         + &line(5, 6_200, "01a2", r#""event":"agent_start""#);
 
     let inspection = map(&lines);
@@ -186,7 +186,7 @@ fn events_lost_between_two_reads_are_reported_by_their_numbers() {
     );
 
     let inspection = query.map(
-        &line(3, 6_100, "01a2", r#""event":"agent_end""#),
+        &line(3, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#),
         SystemTime::UNIX_EPOCH,
     );
 

@@ -1,6 +1,7 @@
 use crate::harness_event_query::HarnessEventEnvironmentQuery;
 use environment::{
-    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject,
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -85,7 +86,7 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
 #[test]
 fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at_shutdown() {
     let lines = line(2, 6_000, "01a2", r#""event":"agent_start""#)
-        + &line(3, 7_000, "01a2", r#""event":"agent_end""#)
+        + &line(3, 7_000, "01a2", r#""event":"agent_end","outcome":"done""#)
         + &line(4, 8_000, "01a2", r#""event":"session_shutdown""#);
 
     assert_eq!(
@@ -257,5 +258,35 @@ fn an_agent_whose_run_was_aborted_is_idle() {
     assert_eq!(
         inspection.facts,
         vec![fact("01a2", "agent.state", text("idle"), 7_000)]
+    );
+}
+
+#[test]
+fn an_agent_end_without_an_outcome_it_knows_is_reported_by_its_outcome() {
+    let lines = line(3, 7_000, "01a2", r#""event":"agent_end""#)
+        + &line(
+            4,
+            7_100,
+            "01a2",
+            r#""event":"agent_end","outcome":"paused""#,
+        );
+
+    let inspection = map(&lines);
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "journal: unknown outcome \"\" of agent_end".to_string(),
+            },
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "journal: unknown outcome \"paused\" of agent_end".to_string(),
+            },
+        ]
     );
 }

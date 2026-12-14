@@ -49,19 +49,26 @@ impl EnvironmentQuery for GitHubPullRequestEnvironmentQuery {
                 .iter()
                 .filter_map(|error| error.get("message")?.as_str())
                 .collect();
-            return Inspection {
-                facts: vec![],
-                failures: vec![InspectionFailure {
-                    identity: None,
-                    kind: FailureKind::Refused,
-                    message: format!("gh api graphql: {}", messages.join("; ")),
-                }],
-            };
+            return failed(FailureKind::Refused, &messages.join("; "));
         }
-        Inspection {
-            facts: facts(&json, observed).unwrap_or_default(),
-            failures: vec![],
+        match facts(&json, observed) {
+            Some(facts) => Inspection {
+                facts,
+                failures: vec![],
+            },
+            None => failed(FailureKind::Unreadable, "unreadable answer"),
         }
+    }
+}
+
+fn failed(kind: FailureKind, message: &str) -> Inspection {
+    Inspection {
+        facts: vec![],
+        failures: vec![InspectionFailure {
+            identity: None,
+            kind,
+            message: format!("gh api graphql: {message}"),
+        }],
     }
 }
 

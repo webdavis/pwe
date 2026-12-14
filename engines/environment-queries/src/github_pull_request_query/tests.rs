@@ -188,3 +188,27 @@ fn an_answer_that_carries_errors_is_refused_even_beside_data() {
         }
     );
 }
+
+#[test]
+fn an_answer_it_cannot_understand_is_unreadable() {
+    let mut nameless = pull_request(25);
+    nameless["repository"] = Value::Null;
+
+    for answer in [
+        "gh: not json".to_string(),
+        json!({"data": {"mine": {"nodes": []}}}).to_string(),
+        answer(vec![nameless], vec![]),
+    ] {
+        assert_eq!(
+            mapped(&answer),
+            Inspection {
+                facts: vec![],
+                failures: vec![InspectionFailure {
+                    identity: None,
+                    kind: FailureKind::Unreadable,
+                    message: "gh api graphql: unreadable answer".to_string(),
+                }],
+            }
+        );
+    }
+}

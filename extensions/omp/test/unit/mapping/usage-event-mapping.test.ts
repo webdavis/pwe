@@ -5,7 +5,7 @@ import { toUsageEvents } from "../../../src/usage-event-mapping.ts";
 function anAccount(overrides: Partial<UsageAccount> = {}): UsageAccount {
   return {
     provider: "anthropic",
-    email: "me@example.com",
+    account: "me@example.com",
     plan: "Max 20x",
     inUse: true,
     limits: [{ window: { id: "5h", durationMs: 18_000_000, resetsAtMs: 2_000 }, tier: "fable", usedFraction: 0.42 }],
@@ -74,8 +74,8 @@ describe("toUsageEvents", () => {
     expect(event!.event === "usage" && event!.windows.map((w) => w.id)).toEqual(["7d"]);
   });
 
-  test("leaves out an account that has no email", () => {
-    const accounts = [anAccount({ email: undefined }), anAccount({ provider: "openai-codex" })];
+  test("leaves out an account that has no name", () => {
+    const accounts = [anAccount({ account: undefined }), anAccount({ provider: "openai-codex" })];
 
     const events = toUsageEvents({ accounts }, "01a2");
 

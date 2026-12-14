@@ -16,10 +16,10 @@ export function toUsageReport(
   };
 }
 
-function identityOf({ metadata }: OmpUsageReport): Pick<UsageAccount, "plan" | "email"> {
+function identityOf({ metadata }: OmpUsageReport): Pick<UsageAccount, "plan" | "account"> {
   const plan = textOf(metadata?.subscriptionPlan) ?? textOf(metadata?.planType);
   const email = textOf(metadata?.email);
-  return { ...(plan === undefined ? {} : { plan }), ...(email === undefined ? {} : { email }) };
+  return { ...(plan === undefined ? {} : { plan }), ...(email === undefined ? {} : { account: email }) };
 }
 
 function textOf(value: unknown): string | undefined {

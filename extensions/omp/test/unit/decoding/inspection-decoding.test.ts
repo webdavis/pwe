@@ -53,6 +53,17 @@ describe("decodeInspection", () => {
     expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "machine" }]);
   });
 
+  test("decodes an account subject", () => {
+    const subject = { type: "account", provider: "anthropic", account: "me@example.com" };
+    const text = answer([{ subject, key: "usage.5h", value: 42, observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.subject)).toEqual([
+      { type: "account", provider: "anthropic", account: "me@example.com" },
+    ]);
+  });
+
   test("keeps a subject of a type it does not know as unknown, naming the type", () => {
     const subject = { type: "container", id: "c1" };
     const text = answer([{ subject, key: "image", value: "alpine", observed_ms: 1000 }]);

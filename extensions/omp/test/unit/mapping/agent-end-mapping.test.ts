@@ -33,4 +33,10 @@ describe("toHarnessEvents for agent_end", () => {
 
     expect(events).toEqual([{ session: "01a2", event: "agent_end", outcome: "aborted" }]);
   });
+
+  test("reports nothing for an agent_end that omp will continue", () => {
+    const events = toHarnessEvents("agent_end", { messages: [assistant("stop")], willContinue: true }, session);
+
+    expect(events).toEqual([]);
+  });
 });

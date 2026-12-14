@@ -20,7 +20,6 @@ use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
 use sqlite_fact_store::SQLiteFactStore;
-use std::path::Path;
 use std::process::ExitCode;
 use std::time::SystemTime;
 use system_clock::SystemClock;
@@ -60,8 +59,7 @@ fn main() -> ExitCode {
     };
     let facts = SQLiteFactStore::at(
         home.as_deref()
-            .unwrap_or(Path::new(""))
-            .join(".local/state/pwe/environment.sqlite"),
+            .map(|home| home.join(".local/state/pwe/environment.sqlite")),
     );
     let saving = SavingEnvironmentInspector {
         inner: &environment,

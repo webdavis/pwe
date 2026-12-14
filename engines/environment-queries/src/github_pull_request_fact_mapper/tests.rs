@@ -96,3 +96,59 @@ fn a_review_decision_or_checks_github_leaves_null_are_absent() {
         ]
     );
 }
+
+#[test]
+fn map_reads_the_saved_real_answer_from_github() {
+    let inspection = mapped(include_str!("pull_requests.json"));
+
+    let failing = lantern(25);
+    let passing = lantern(20);
+    let draft = Subject::PullRequest {
+        repository: "example-owner/harbor".to_string(),
+        number: 1,
+    };
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                fact(&failing, "pull_request.state", "open"),
+                fact(&failing, "pull_request.draft", "false"),
+                fact(&failing, "pull_request.merge_state", "unstable"),
+                fact(&failing, "pull_request.checks", "failure"),
+                fact(&failing, "pull_request.review_requested", "false"),
+                fact(&failing, "pull_request.title", "Add a lamp to the porch"),
+                fact(
+                    &failing,
+                    "pull_request.url",
+                    "https://github.com/example-owner/lantern/pull/25"
+                ),
+                fact(&passing, "pull_request.state", "open"),
+                fact(&passing, "pull_request.draft", "false"),
+                fact(&passing, "pull_request.merge_state", "clean"),
+                fact(&passing, "pull_request.checks", "success"),
+                fact(&passing, "pull_request.review_requested", "false"),
+                fact(
+                    &passing,
+                    "pull_request.title",
+                    "Keep the porch lamp on at night"
+                ),
+                fact(
+                    &passing,
+                    "pull_request.url",
+                    "https://github.com/example-owner/lantern/pull/20"
+                ),
+                fact(&draft, "pull_request.state", "open"),
+                fact(&draft, "pull_request.draft", "true"),
+                fact(&draft, "pull_request.merge_state", "unknown"),
+                fact(&draft, "pull_request.review_requested", "false"),
+                fact(&draft, "pull_request.title", "Paint the harbor wall"),
+                fact(
+                    &draft,
+                    "pull_request.url",
+                    "https://github.com/example-owner/harbor/pull/1"
+                ),
+            ],
+            failures: vec![],
+        }
+    );
+}

@@ -24,3 +24,10 @@ fn entries_are_the_names_of_the_files_in_a_folder_in_order() {
         Ok(vec!["a.jsonl".to_string(), "b.jsonl".to_string()])
     );
 }
+
+#[test]
+fn a_folder_that_is_not_there_has_no_entries() {
+    let folder = scratch("missing").join("never-made");
+
+    assert_eq!(LocalFileReader.entries(&folder), Ok(vec![]));
+}

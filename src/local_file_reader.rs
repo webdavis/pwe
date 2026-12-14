@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use environment::FileReader;
+use environment::{FailureKind, FileReader, SourceFailure};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -9,8 +9,9 @@ use std::path::Path;
 pub struct LocalFileReader;
 
 impl FileReader for LocalFileReader {
-    fn entries(&self, folder: &Path) -> Result<Vec<String>, String> {
-        let complaint = |error: std::io::Error| format!("{}: {error}", folder.display());
+    fn entries(&self, folder: &Path) -> Result<Vec<String>, SourceFailure> {
+        let complaint =
+            |error: std::io::Error| unavailable(format!("{}: {error}", folder.display()));
         let mut names = vec![];
         let listing = match std::fs::read_dir(folder) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
@@ -26,15 +27,19 @@ impl FileReader for LocalFileReader {
         Ok(names)
     }
 
-    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, String> {
-        let mut opened = File::open(file).map_err(|error| error.to_string())?;
-        opened
-            .seek(SeekFrom::Start(offset))
-            .map_err(|error| error.to_string())?;
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
+        let complaint = |error: std::io::Error| unavailable(error.to_string());
+        let mut opened = File::open(file).map_err(complaint)?;
+        opened.seek(SeekFrom::Start(offset)).map_err(complaint)?;
         let mut read = vec![];
-        opened
-            .read_to_end(&mut read)
-            .map_err(|error| error.to_string())?;
+        opened.read_to_end(&mut read).map_err(complaint)?;
         Ok(read)
+    }
+}
+
+fn unavailable(message: String) -> SourceFailure {
+    SourceFailure {
+        kind: FailureKind::Unavailable,
+        message,
     }
 }

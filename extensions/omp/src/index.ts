@@ -4,17 +4,20 @@ import { JournalHarnessEventReporter } from "./journal-harness-event-reporter.ts
 import { NodeFileAppender } from "./node-file-appender.ts";
 import { OmpCommandRunner } from "./omp-command-runner.ts";
 import { OmpEventObserver } from "./omp-event-observer.ts";
+import { OmpUsageReader } from "./omp-usage-reader.ts";
 import { PweEnvCommand } from "./pwe-env-command.ts";
 import { PweEnvironmentInspector } from "./pwe-environment-inspector.ts";
 import { stateFolder } from "./state-folder.ts";
 import { SystemClock } from "./system-clock.ts";
+import { UsageReporting } from "./usage-reporting.ts";
 
 export default function (omp: ExtensionAPI): void {
+  const clock = new SystemClock();
   const reporter = new JournalHarnessEventReporter(
     new NodeFileAppender(),
-    new SystemClock(),
+    clock,
     stateFolder(process.env.XDG_STATE_HOME, homedir()),
   );
-  new OmpEventObserver(reporter).observe(omp);
+  new OmpEventObserver(reporter, new UsageReporting(reporter, clock), (ctx) => new OmpUsageReader(ctx)).observe(omp);
   new PweEnvCommand(new PweEnvironmentInspector(new OmpCommandRunner(omp))).register(omp);
 }

@@ -1,13 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { OmpEventObserver } from "../../../src/omp-event-observer.ts";
 import { HarnessEventReporterSpy } from "../../helpers/harness-event-reporter-spy.ts";
+import { ClockStub } from "../../helpers/clock-stub.ts";
 import { OmpEventsSpy } from "../../helpers/omp-events-spy.ts";
+import { UsageReaderStub } from "../../helpers/usage-reader-stub.ts";
+import { UsageReporting } from "../../../src/usage-reporting.ts";
 
 function makeSUT() {
   const omp = new OmpEventsSpy();
   const reporter = new HarnessEventReporterSpy();
-  new OmpEventObserver(reporter).observe(omp);
-  return { omp, reporter };
+  const reader = new UsageReaderStub();
+  reader.report = { accounts: [] };
+  new OmpEventObserver(reporter, new UsageReporting(reporter, new ClockStub()), () => reader).observe(omp);
+  return { omp, reporter, reader };
+}
+
+function settled(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe("OmpEventObserver", () => {
@@ -83,5 +92,15 @@ describe("OmpEventObserver", () => {
     omp.emit("agent_end");
 
     expect(omp.notified).toEqual([{ message: "pwe cannot report omp events: disk full", type: "error" }]);
+  });
+
+  test("reports usage after the event that read it", async () => {
+    const { omp, reporter, reader } = makeSUT();
+    reader.report = { accounts: [{ provider: "anthropic", email: "me@example.com", inUse: true, limits: [] }] };
+
+    omp.emit("agent_end");
+    await settled();
+
+    expect(reporter.reported.map((e) => e.event)).toEqual(["agent_end", "usage"]);
   });
 });

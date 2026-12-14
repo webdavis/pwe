@@ -27,4 +27,39 @@ describe("toHarnessEvent", () => {
 
     expect(event).toEqual({ session: "01a2", event: "session_start", folder: "/work" });
   });
+
+  test("maps a subagent's session_start to an event naming the agent and its parent session", () => {
+    const subagent: OmpSession = {
+      id: "01b7",
+      folder: "/work",
+      agent: { kind: "sub", id: "EnvFixes" },
+      parentSessionFile: "/home/.omp/agent/sessions/-work/2026-12-14T01-03-22-562Z_01a2.jsonl",
+    };
+
+    const event = toHarnessEvent("session_start", {}, subagent);
+
+    expect(event).toEqual({
+      session: "01b7",
+      event: "session_start",
+      folder: "/work",
+      agent: "EnvFixes",
+      parent: "01a2",
+    });
+  });
+
+  test("leaves parent out when the subagent's parent session file names no session id", () => {
+    const subagent: OmpSession = { id: "01b7", folder: "/work", agent: { kind: "sub", id: "EnvFixes" } };
+
+    const event = toHarnessEvent("session_start", {}, subagent);
+
+    expect(event).toEqual({ session: "01b7", event: "session_start", folder: "/work", agent: "EnvFixes" });
+  });
+
+  test("leaves agent and parent out for a forked main session", () => {
+    const fork: OmpSession = { ...mainSession, parentSessionFile: "/s/2026-12-14T01-03-22-562Z_01a1.jsonl" };
+
+    const event = toHarnessEvent("session_start", {}, fork);
+
+    expect(event).toEqual({ session: "01a2", event: "session_start", folder: "/work" });
+  });
 });

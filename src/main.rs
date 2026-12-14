@@ -25,11 +25,11 @@ use environment::{
     ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
-    git_branch_query, git_branch_query::GitBranchQuery, machine_load_query,
-    machine_load_query::MachineLoadQuery, machine_memory_query,
+    git_branch_query, git_branch_query::GitBranchQuery, harness_event_query::HarnessEventQuery,
+    machine_load_query, machine_load_query::MachineLoadQuery, machine_memory_query,
     machine_memory_query::MachineMemoryQuery, machine_storage_query,
     machine_storage_query::MachineStorageQuery, machine_swap_query,
-    machine_swap_query::MachineSwapQuery, omp_event_query::OmpEventQuery,
+    machine_swap_query::MachineSwapQuery,
 };
 use interval_pause::IntervalPause;
 use local_file_reader::LocalFileReader;
@@ -150,14 +150,14 @@ fn main() -> ExitCode {
     let reader = LocalFileReader;
     let journals =
         JournalEnvironmentClient::new(&reader, state.as_deref().map(|state| state.join("journal")));
-    let events = OmpEventQuery::default();
-    let omp = ExternalEnvironmentInspector {
+    let events = HarnessEventQuery::default();
+    let harnesses = ExternalEnvironmentInspector {
         client: &journals,
         query: &events,
         clock: &clock,
     };
     let reported = CompositeEnvironmentInspector {
-        inspectors: &[&omp],
+        inspectors: &[&harnesses],
     };
     let recording = SavingEnvironmentInspector {
         inner: &reported,

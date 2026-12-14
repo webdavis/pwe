@@ -11,11 +11,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, SystemTime};
 
 #[derive(Default)]
-pub struct OmpEventQuery {
+pub struct HarnessEventQuery {
     numbered: RefCell<HashMap<(String, String), u64>>,
 }
 
-impl EnvironmentQuery for OmpEventQuery {
+impl EnvironmentQuery for HarnessEventQuery {
     fn names(&self) -> Option<FactIdentity> {
         None
     }

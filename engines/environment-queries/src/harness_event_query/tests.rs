@@ -1,4 +1,4 @@
-use super::OmpEventQuery;
+use super::HarnessEventQuery;
 use environment::{
     EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
-    OmpEventQuery::default().map(lines, SystemTime::UNIX_EPOCH)
+    HarnessEventQuery::default().map(lines, SystemTime::UNIX_EPOCH)
 }
 
 fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
@@ -74,7 +74,7 @@ fn a_session_that_started_is_live_with_an_idle_agent_in_its_folder_when_the_harn
 
 #[test]
 fn it_names_no_one_fact() {
-    assert_eq!(OmpEventQuery::default().names(), None);
+    assert_eq!(HarnessEventQuery::default().names(), None);
 }
 
 #[test]
@@ -303,7 +303,7 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
 
 #[test]
 fn events_lost_between_two_reads_are_reported_by_their_numbers() {
-    let query = OmpEventQuery::default();
+    let query = HarnessEventQuery::default();
     query.map(
         &line(1, 6_000, "01a2", r#""event":"agent_start""#),
         SystemTime::UNIX_EPOCH,

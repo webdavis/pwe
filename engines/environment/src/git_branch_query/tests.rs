@@ -19,3 +19,8 @@ fn map_reads_the_branch_git_printed() {
         }])
     );
 }
+
+#[test]
+fn map_reads_no_branch_when_git_printed_none() {
+    assert_eq!(map("\n", now()), Ok(vec![]));
+}

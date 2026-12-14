@@ -21,4 +21,10 @@ describe("toHarnessEvent", () => {
 
     expect(event).toEqual({ session: "01a2", event: "session_shutdown" });
   });
+
+  test("maps session_start to an event carrying the session's folder", () => {
+    const event = toHarnessEvent("session_start", {}, mainSession);
+
+    expect(event).toEqual({ session: "01a2", event: "session_start", folder: "/work" });
+  });
 });

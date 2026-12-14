@@ -32,4 +32,21 @@ describe("OmpRexSessionStartObserver", () => {
 
     expect(await start()).toBeUndefined();
   });
+
+  test("warns once that the text could not be sent, and leaves the system prompt alone", async () => {
+    const { omp, sessionStart, start } = makeSUT();
+    sessionStart.answer = { kind: "failure", message: "pwe rex session-start exited 1: pwe: rex: no server" };
+
+    const first = await start();
+    await start();
+
+    expect(first).toBeUndefined();
+    expect(omp.notified).toEqual([
+      {
+        message:
+          "rex-session-start: couldn't send Rex's session-start text: pwe rex session-start exited 1: pwe: rex: no server",
+        type: "warning",
+      },
+    ]);
+  });
 });

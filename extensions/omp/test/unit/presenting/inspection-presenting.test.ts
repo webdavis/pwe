@@ -56,6 +56,14 @@ describe("presentInspection", () => {
     expect(lines).toEqual(["account anthropic me@example.com", "  usage.5h  42"]);
   });
 
+  test("names a pull request subject by its repository and number", () => {
+    const pull = { type: "pull_request", repository: "example-owner/lantern", number: 25 } as const;
+
+    const lines = presentInspection({ facts: [fact("pull_request.state", "open", pull)], failures: [] });
+
+    expect(lines).toEqual(["pull request example-owner/lantern#25", "  pull_request.state  open"]);
+  });
+
   test("names a subject of an unknown type as unknown, with its type name and its whole subject", () => {
     const lines = presentInspection({
       facts: [fact("image", "alpine", { type: "unknown", name: "container", raw: '{"type":"container","id":"c1"}' })],

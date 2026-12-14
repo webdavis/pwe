@@ -114,3 +114,15 @@ fn saved_facts_that_cannot_be_read_are_a_failure_of_the_listing() {
     );
     assert_eq!(listing.failures, ["saved facts: disk full"]);
 }
+
+#[test]
+fn a_session_whose_folder_was_not_reported_is_listed_without_one() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "idle", ago(60)),
+        ]),
+        now(),
+    );
+    assert_eq!(listing.agents[0].folder, None);
+}

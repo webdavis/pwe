@@ -36,11 +36,10 @@ impl Command for EnvCommand<'_> {
         match words {
             ["list", "--output", "json"] => {}
             ["history", "--output", "json"] => return Some(self.history()),
-            ["list"] => {
-                return Some(Answer::usage_failure(
-                    "pwe: env list has no plain listing yet\nRun: pwe env list --output json\n"
-                        .to_string(),
-                ));
+            [verb @ ("list" | "history")] => {
+                return Some(Answer::usage_failure(format!(
+                    "pwe: env {verb} has no plain listing yet\nRun: pwe env {verb} --output json\n"
+                )));
             }
             _ => return None,
         }

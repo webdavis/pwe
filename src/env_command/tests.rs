@@ -226,3 +226,21 @@ fn history_that_could_not_be_read_is_a_failure_without_control_characters() {
     assert_eq!(answer.error, "pwe: saved facts: [2Jgone\n");
     assert_eq!(answer.exit_code, 1);
 }
+
+#[test]
+fn history_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is() {
+    let inspector = finding(vec![], &[]);
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history_of(Ok(vec![])),
+    };
+
+    let answer = sut.run(&["history"]).unwrap();
+
+    assert_eq!(answer.output, "");
+    assert_eq!(
+        answer.error,
+        "pwe: env history has no plain listing yet\nRun: pwe env history --output json\n"
+    );
+    assert_eq!(answer.exit_code, 2);
+}

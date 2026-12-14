@@ -224,3 +224,28 @@ fn the_history_since_a_time_is_every_saved_fact_last_observed_from_then_on_oldes
         ])
     );
 }
+
+#[test]
+fn a_store_reads_and_saves_while_another_program_is_saving() {
+    let folder = std::env::temp_dir().join(format!("pwe-two-programs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let path = folder.join("environment.sqlite");
+    let sut = SQLiteFactStore::at(Some(path.clone()));
+    let _ = inserting(&sut, &[began("git.branch", "main", 1_000)]);
+    let other = Connection::open(&path).expect("a second connection");
+    other
+        .execute_batch("BEGIN EXCLUSIVE")
+        .expect("the other program saving");
+
+    let read = sut.retrieve();
+    let other_saved = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        other.execute_batch("COMMIT")
+    });
+    let inserted = inserting(&sut, &[began("git.branch", "feat", 2_000)]);
+    let _ = other_saved.join();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(read, Ok(vec![saved("git.branch", "main", 1_000, 1_000)]));
+    assert_eq!(inserted, Ok(()));
+}

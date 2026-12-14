@@ -2,7 +2,7 @@ export interface UsageEventWindow {
   id: string;
   tier?: string;
   used_percent: number;
-  duration_ms: number;
+  duration_ms?: number;
   resets_at_ms?: number;
 }
 

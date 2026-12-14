@@ -142,7 +142,7 @@ impl Event {
                 })]
             }
             Some("agent_start") => vec![self.state("working")],
-            Some("agent_end") => vec![self.state("idle")],
+            Some("agent_end") => vec![self.state("done")],
             Some("session_shutdown") => vec![self.state("ended")],
             other => return Err(format!("unknown event \"{}\"", other.unwrap_or_default())),
         })

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
-    OmpEventFactMapper.map(lines, SystemTime::UNIX_EPOCH)
+    OmpEventFactMapper::default().map(lines, SystemTime::UNIX_EPOCH)
 }
 
 fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
@@ -73,7 +73,7 @@ fn a_session_that_started_is_idle_in_its_folder_when_the_harness_saw_it() {
 
 #[test]
 fn it_names_no_one_fact() {
-    assert_eq!(OmpEventFactMapper.names(), None);
+    assert_eq!(OmpEventFactMapper::default().names(), None);
 }
 
 #[test]
@@ -279,5 +279,24 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
     assert_eq!(
         format!("{}\n", crate::encode(&inspection)),
         include_str!("../../../../contract/omp-events-facts.json")
+    );
+}
+
+#[test]
+fn events_lost_between_two_reads_are_reported_by_their_numbers() {
+    let mapper = OmpEventFactMapper::default();
+    mapper.map(
+        &line(1, 6_000, "01a2", r#""event":"agent_start""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    let inspection = mapper.map(
+        &line(3, 6_100, "01a2", r#""event":"agent_end""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(
+        inspection.failures,
+        vec![failure("journal: session 01a2 lost events 2 to 2")]
     );
 }

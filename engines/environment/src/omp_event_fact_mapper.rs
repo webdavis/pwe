@@ -6,10 +6,14 @@ use crate::{
     Subject,
 };
 use serde_json::Value;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, SystemTime};
 
-pub struct OmpEventFactMapper;
+#[derive(Default)]
+pub struct OmpEventFactMapper {
+    numbered: RefCell<HashMap<(String, String), u64>>,
+}
 
 impl EnvironmentFactMapper for OmpEventFactMapper {
     fn names(&self) -> Option<FactIdentity> {
@@ -18,11 +22,14 @@ impl EnvironmentFactMapper for OmpEventFactMapper {
 
     fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
         let mut inspection = Inspection::default();
-        let mut numbered: HashMap<String, u64> = HashMap::new();
+        let mut numbered = self.numbered.borrow_mut();
         for line in answer.lines().filter(|line| !line.trim().is_empty()) {
             let event = Event::read(line);
             if let Some(event) = &event {
-                let last = numbered.insert(event.session.clone(), event.sequence);
+                let last = numbered.insert(
+                    (event.harness.clone(), event.session.clone()),
+                    event.sequence,
+                );
                 if let Some(last) = last.filter(|last| event.sequence > last + 1) {
                     inspection.failures.push(InspectionFailure {
                         identity: None,

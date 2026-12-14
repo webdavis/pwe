@@ -74,9 +74,7 @@ impl CompositionRoot<'_> {
         };
         let remembered = LocalEnvironmentInspector {
             store: &facts,
-            policy: FactCachePolicy {
-                max_age: Duration::from_secs(24 * 60 * 60),
-            },
+            policy: FactCachePolicy::ONE_DAY,
             clock: self.clock,
         };
         let falling_back = FallbackEnvironmentInspector {

@@ -50,4 +50,21 @@ describe("presentInspection", () => {
 
     expect(lines).toEqual(["unknown subject type container", "  image  alpine"]);
   });
+
+  test("shows each failure on its own line after the facts, naming its fact when it has one", () => {
+    const lines = presentInspection({
+      facts: [fact("cpu.count", 8)],
+      failures: [
+        { subject: work, key: "git.branch", message: "git: not a repository\n" },
+        { message: "saved facts: disk full" },
+      ],
+    });
+
+    expect(lines).toEqual([
+      "folder /work",
+      "  cpu.count  8",
+      "failed: folder /work git.branch: git: not a repository",
+      "failed: saved facts: disk full",
+    ]);
+  });
 });

@@ -187,3 +187,24 @@ fn a_session_heard_from_too_long_ago_is_unknown_since_it_was_last_heard_from() {
         (None, last_heard)
     );
 }
+
+#[test]
+fn a_subagent_is_listed_with_its_name_and_the_session_that_started_it() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01b7", "session.state", "live", ago(60)),
+            saved("01b7", "agent.state", "working", ago(60)),
+            saved("01b7", "agent.name", "EnvFixes", ago(60)),
+            saved("01b7", "agent.parent", "01a2", ago(60)),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        (
+            listing.agents[0].name.as_deref(),
+            listing.agents[0].parent.as_deref()
+        ),
+        (Some("EnvFixes"), Some("01a2"))
+    );
+}

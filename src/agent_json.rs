@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use agent::{Agent, Listing, State};
 use environment::{FactValue, to_milliseconds};
 use environment_json::encode_value;

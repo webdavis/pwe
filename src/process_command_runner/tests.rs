@@ -1,5 +1,5 @@
-use super::answer;
-use environment::{FailureKind, SourceFailure};
+use super::{ProcessCommandRunner, answer};
+use environment::{CommandRunner, FailureKind, SourceFailure};
 
 #[test]
 fn a_command_that_succeeded_answers_with_what_it_printed() {
@@ -18,4 +18,13 @@ fn a_command_that_failed_is_refused_with_its_program_and_its_error_text() {
             message: "git: fatal: not a git repository".to_string()
         })
     );
+}
+
+#[test]
+fn a_program_that_cannot_be_started_is_unavailable() {
+    let failure = ProcessCommandRunner
+        .run(&["pwe-no-such-program"])
+        .unwrap_err();
+
+    assert_eq!(failure.kind, FailureKind::Unavailable);
 }

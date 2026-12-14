@@ -6,18 +6,21 @@ mod printable;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod sqlite_fact_store;
 mod system_clock;
 
 use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector, Subject,
-    git_branch_query,
+    CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector,
+    SavingEnvironmentInspector, Subject, git_branch_query,
 };
 use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
+use sqlite_fact_store::SQLiteFactStore;
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::SystemTime;
 use system_clock::SystemClock;
@@ -55,9 +58,16 @@ fn main() -> ExitCode {
     let environment = CompositeEnvironmentInspector {
         inspectors: &[&branch],
     };
-    let env = EnvCommand {
-        inspector: &environment,
+    let facts = SQLiteFactStore::at(
+        home.as_deref()
+            .unwrap_or(Path::new(""))
+            .join(".local/state/pwe/environment.sqlite"),
+    );
+    let saving = SavingEnvironmentInspector {
+        inner: &environment,
+        store: &facts,
     };
+    let env = EnvCommand { inspector: &saving };
     let answer = Commands {
         nouns: &[&rex, &agents, &env],
     }

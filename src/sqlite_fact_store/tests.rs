@@ -1,0 +1,56 @@
+use super::{SQLiteFactStore, prepared};
+use environment::{EnvironmentFact, FactChange, FactIdentity, FactStore, SavedFact, Subject};
+use rusqlite::Connection;
+use std::cell::OnceCell;
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+fn make_sut() -> SQLiteFactStore {
+    SQLiteFactStore {
+        path: PathBuf::new(),
+        connection: OnceCell::from(prepared(Connection::open_in_memory())),
+    }
+}
+
+fn at(milliseconds: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_millis(milliseconds)
+}
+
+fn identity(key: &str) -> FactIdentity {
+    FactIdentity {
+        subject: Subject::Folder {
+            path: "/work".to_string(),
+        },
+        key: key.to_string(),
+    }
+}
+
+fn began(key: &str, value: &str, milliseconds: u64) -> FactChange {
+    FactChange::Began(EnvironmentFact {
+        identity: identity(key),
+        value: value.to_string(),
+        observed: at(milliseconds),
+    })
+}
+
+fn saved(key: &str, value: &str, since: u64, observed: u64) -> SavedFact {
+    SavedFact {
+        identity: identity(key),
+        value: value.to_string(),
+        since: at(since),
+        observed: at(observed),
+    }
+}
+
+#[test]
+fn a_fact_that_began_is_retrieved_as_held_since_it_was_observed() {
+    let sut = make_sut();
+
+    let inserted = sut.insert(&[began("git.branch", "main", 1_500)]);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        sut.retrieve(),
+        Ok(vec![saved("git.branch", "main", 1_500, 1_500)])
+    );
+}

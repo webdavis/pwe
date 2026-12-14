@@ -1,4 +1,4 @@
-use crate::Subject;
+use crate::{FactValue, Subject};
 use std::time::SystemTime;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -10,6 +10,6 @@ pub struct FactIdentity {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EnvironmentFact {
     pub identity: FactIdentity,
-    pub value: String,
+    pub value: FactValue,
     pub observed: SystemTime,
 }

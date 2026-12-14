@@ -1,5 +1,7 @@
 use super::{SQLiteFactStore, prepared};
-use environment::{EnvironmentFact, FactChange, FactIdentity, FactStore, SavedFact, Subject};
+use environment::{
+    EnvironmentFact, FactChange, FactIdentity, FactStore, FactValue, SavedFact, Subject,
+};
 use rusqlite::Connection;
 use std::cell::{OnceCell, RefCell};
 use std::time::{Duration, SystemTime};
@@ -27,7 +29,7 @@ fn identity(key: &str) -> FactIdentity {
 fn began(key: &str, value: &str, milliseconds: u64) -> FactChange {
     FactChange::Began(EnvironmentFact {
         identity: identity(key),
-        value: value.to_string(),
+        value: FactValue::Text(value.to_string()),
         observed: at(milliseconds),
     })
 }
@@ -35,7 +37,7 @@ fn began(key: &str, value: &str, milliseconds: u64) -> FactChange {
 fn saved(key: &str, value: &str, since: u64, observed: u64) -> SavedFact {
     SavedFact {
         identity: identity(key),
-        value: value.to_string(),
+        value: FactValue::Text(value.to_string()),
         since: at(since),
         observed: at(observed),
     }
@@ -94,7 +96,7 @@ fn only_the_newest_saved_fact_of_each_identity_is_retrieved() {
             },
             key: "git.branch".to_string(),
         },
-        value: "trunk".to_string(),
+        value: FactValue::Text("trunk".to_string()),
         observed: at(2_000),
     };
 

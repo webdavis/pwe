@@ -32,20 +32,28 @@ fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
         return None;
     }
     let state = find(facts, "agent.state")?;
-    let state_word = text(state)?;
-    let mut agent = Agent::new(harness.to_string(), session.to_string(), state.since);
-    agent.state = Some(match state_word {
-        "idle" => State::Idle,
-        "working" => State::Working,
-        "blocked" => State::Blocked,
-        "done" => State::Done,
-        "error" => State::Error,
-        _ => return None,
-    });
+    let heard = facts.iter().map(|fact| fact.observed).max()?;
+    let (known, since) = match text(state).and_then(known_state) {
+        Some(known) => (Some(known), state.since),
+        None => (None, heard),
+    };
+    let mut agent = Agent::new(harness.to_string(), session.to_string(), since);
+    agent.state = known;
     agent.folder = find(facts, "agent.folder")
         .and_then(text)
         .map(PathBuf::from);
     Some(agent)
+}
+
+fn known_state(word: &str) -> Option<State> {
+    match word {
+        "idle" => Some(State::Idle),
+        "working" => Some(State::Working),
+        "blocked" => Some(State::Blocked),
+        "done" => Some(State::Done),
+        "error" => Some(State::Error),
+        _ => None,
+    }
 }
 
 fn find<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a SavedFact> {

@@ -66,10 +66,9 @@ impl Command for EnvCommand<'_> {
 
 impl EnvCommand<'_> {
     fn history(&self) -> Answer {
-        let history = self
-            .history
-            .retrieve(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default();
-        Answer::success(format!("{}\n", encode_history(&history)))
+        match self.history.retrieve(SystemTime::UNIX_EPOCH) {
+            Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
+            Err(error) => Answer::runtime_failure(format!("pwe: {}\n", printable(&error))),
+        }
     }
 }

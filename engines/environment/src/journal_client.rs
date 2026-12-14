@@ -8,12 +8,12 @@ use std::path::PathBuf;
 
 pub struct JournalEnvironmentClient<'a> {
     reader: &'a dyn FileReader,
-    folder: PathBuf,
+    folder: Option<PathBuf>,
     read: RefCell<HashMap<String, u64>>,
 }
 
 impl<'a> JournalEnvironmentClient<'a> {
-    pub fn new(reader: &'a dyn FileReader, folder: PathBuf) -> Self {
+    pub fn new(reader: &'a dyn FileReader, folder: Option<PathBuf>) -> Self {
         Self {
             reader,
             folder,
@@ -24,10 +24,14 @@ impl<'a> JournalEnvironmentClient<'a> {
 
 impl EnvironmentClient for JournalEnvironmentClient<'_> {
     fn fetch(&self) -> Result<String, String> {
+        let folder = self
+            .folder
+            .as_deref()
+            .ok_or("journals: no folder to read them from")?;
         let mut read = self.read.borrow().clone();
         let mut lines = String::new();
-        for name in self.reader.entries(&self.folder)? {
-            let file = self.folder.join(&name);
+        for name in self.reader.entries(folder)? {
+            let file = folder.join(&name);
             let offset = read.get(&name).copied().unwrap_or(0);
             let added = self
                 .reader

@@ -88,7 +88,7 @@ fn inspect_returns_what_its_inspector_found() {
         inspection: Inspection {
             facts: vec![observed("main", 10)],
             failures: vec![InspectionFailure {
-                identity: branch(),
+                identity: Some(branch()),
                 message: "gh: no token".to_string(),
             }],
         },
@@ -200,7 +200,7 @@ fn inspect_reports_each_fact_its_store_could_not_save_and_still_returns_it() {
         assert_eq!(
             inspection.failures,
             vec![InspectionFailure {
-                identity: branch(),
+                identity: Some(branch()),
                 message: "not saved: disk full".to_string(),
             }]
         );

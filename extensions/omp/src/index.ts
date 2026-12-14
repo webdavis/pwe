@@ -8,10 +8,6 @@ import { SystemClock } from "./system-clock.ts";
 
 export default function (omp: ExtensionAPI): void {
   const state = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
-  const reporter = new JournalHarnessEventReporter(
-    new NodeFileAppender(),
-    new SystemClock(),
-    join(state, "pwe", "journal"),
-  );
+  const reporter = new JournalHarnessEventReporter(new NodeFileAppender(), new SystemClock(), join(state, "pwe"));
   new OmpEventObserver(reporter).observe(omp);
 }

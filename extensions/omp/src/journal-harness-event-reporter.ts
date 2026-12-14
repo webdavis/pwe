@@ -9,7 +9,7 @@ export class JournalHarnessEventReporter implements HarnessEventReporter {
   constructor(
     private readonly appender: FileAppender,
     private readonly clock: Clock,
-    private readonly folder: string,
+    private readonly stateFolder: string,
   ) {}
 
   report(event: HarnessEvent): void {
@@ -17,6 +17,6 @@ export class JournalHarnessEventReporter implements HarnessEventReporter {
     const next = { sequence: last.sequence + 1, at: Math.max(this.clock.now(), last.at + 1) };
     this.journals.set(event.session, next);
     const line = { version: 1, sequence: next.sequence, at_ms: next.at, harness: "omp", ...event };
-    this.appender.append(`${this.folder}/omp-${event.session}.jsonl`, `${JSON.stringify(line)}\n`);
+    this.appender.append(`${this.stateFolder}/journal/omp-${event.session}.jsonl`, `${JSON.stringify(line)}\n`);
   }
 }

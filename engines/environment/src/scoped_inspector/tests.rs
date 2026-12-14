@@ -46,7 +46,7 @@ fn inspect(inspection: Inspection) -> Inspection {
     let inner = InspectorStub { inspection };
     let sut = ScopedEnvironmentInspector {
         inner: &inner,
-        scope: Subject::is_session,
+        scope: Subject::is_reported,
     };
 
     sut.inspect()

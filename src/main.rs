@@ -135,7 +135,7 @@ fn main() -> ExitCode {
     };
     let sessions = ScopedEnvironmentInspector {
         inner: &remembered,
-        scope: Subject::is_session,
+        scope: Subject::is_reported,
     };
     let listed = CompositeEnvironmentInspector {
         inspectors: &[&falling_back, &sessions],

@@ -127,8 +127,7 @@ impl Event {
                 self.json.get("failed_event").unwrap_or(&Value::Null),
                 self.json.get("error").unwrap_or(&Value::Null)
             )),
-            other => session_events::facts(self)
-                .ok_or_else(|| format!("unknown event \"{}\"", other.unwrap_or_default())),
+            _ => session_events::facts(self),
         }
     }
 }

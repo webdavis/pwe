@@ -19,4 +19,17 @@ describe("toHarnessEvents for waits on the user", () => {
       { session: "01a2", event: "user_wait_end", reason: "approval", call: "toolu_2", tool: "bash" },
     ]);
   });
+
+  test("maps an approval without a call id or tool name to a failed report", () => {
+    const events = toHarnessEvents("tool_approval_requested", { toolName: "bash" }, session);
+
+    expect(events).toEqual([
+      {
+        session: "01a2",
+        event: "report_failed",
+        failed_event: "tool_approval_requested",
+        error: "omp gave no tool call id or tool name",
+      },
+    ]);
+  });
 });

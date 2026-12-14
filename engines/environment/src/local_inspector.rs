@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactStore, Inspection};
+use crate::{
+    Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactStore, Inspection,
+    InspectionFailure,
+};
 
 pub struct LocalEnvironmentInspector<'a> {
     pub store: &'a dyn FactStore,
@@ -12,21 +15,26 @@ pub struct LocalEnvironmentInspector<'a> {
 impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
         let now = self.clock.now();
-        let facts = self
-            .store
-            .retrieve()
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|saved| self.policy.allows(saved.observed, now))
-            .map(|saved| EnvironmentFact {
-                identity: saved.identity,
-                value: saved.value,
-                observed: saved.observed,
-            })
-            .collect();
-        Inspection {
-            facts,
-            failures: vec![],
+        match self.store.retrieve() {
+            Ok(saved) => Inspection {
+                facts: saved
+                    .into_iter()
+                    .filter(|saved| self.policy.allows(saved.observed, now))
+                    .map(|saved| EnvironmentFact {
+                        identity: saved.identity,
+                        value: saved.value,
+                        observed: saved.observed,
+                    })
+                    .collect(),
+                failures: vec![],
+            },
+            Err(message) => Inspection {
+                facts: vec![],
+                failures: vec![InspectionFailure {
+                    identity: None,
+                    message,
+                }],
+            },
         }
     }
 }

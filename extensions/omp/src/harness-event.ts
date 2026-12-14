@@ -21,6 +21,7 @@ export type HarnessEvent =
       call: string;
       tool: string;
     }
+  | { session: string; event: "user_wait_start" | "user_wait_end"; reason: "plan_review" }
   | {
       session: string;
       event: "usage";

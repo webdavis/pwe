@@ -134,3 +134,23 @@ fn list_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is(
     );
     assert_eq!(answer.exit_code, 2);
 }
+
+#[test]
+fn list_prints_a_failure_that_names_no_fact_as_its_message_alone() {
+    let inspector = InspectorStub {
+        inspection: Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                message: "saved facts: disk full".to_string(),
+            }],
+        },
+    };
+    let sut = EnvCommand {
+        inspector: &inspector,
+    };
+
+    let answer = sut.run(&["list", "--output", "json"]).unwrap();
+
+    assert_eq!(answer.error, "pwe: saved facts: disk full\n");
+}

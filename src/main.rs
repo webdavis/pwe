@@ -2,6 +2,7 @@ mod agent_command;
 mod agent_view;
 mod command;
 mod env_command;
+mod failure_line;
 mod printable;
 mod process_command_runner;
 mod rex_command;

@@ -15,7 +15,7 @@ const example: UsageReport = {
   accounts: [
     {
       provider: "anthropic",
-      email: "me@example.com",
+      account: "me@example.com",
       plan: "Max 20x",
       inUse: true,
       limits: [
@@ -26,7 +26,7 @@ const example: UsageReport = {
     },
     {
       provider: "openai-codex",
-      email: "me@example.com",
+      account: "me@example.com",
       plan: "pro",
       inUse: false,
       limits: [{ window: { id: "5h", durationMs: 18_000_000, resetsAtMs: 1765674000000 }, usedFraction: 0.31 }],

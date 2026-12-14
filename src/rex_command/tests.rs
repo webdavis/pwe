@@ -83,3 +83,18 @@ fn words_rex_does_not_have_are_left_to_the_caller() {
 fn answers_to_the_word_rex() {
     assert_eq!(rex(None).noun(), "rex");
 }
+
+#[test]
+fn session_start_prints_the_text_for_the_agent_it_names() {
+    let session_start = |agent: &str| Ok(format!("text for {agent}"));
+    let rex = RexCommand {
+        config: &FakeConfig,
+        pwe: None,
+        session_start: &session_start,
+    };
+
+    assert_eq!(
+        rex.run(&["session-start", "--agent", "omp"]),
+        Some(Answer::success("text for omp".to_string()))
+    );
+}

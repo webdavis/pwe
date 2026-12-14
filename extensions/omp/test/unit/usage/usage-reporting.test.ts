@@ -81,4 +81,20 @@ describe("UsageReporting", () => {
 
     expect(reporter.reported).toEqual([]);
   });
+
+  test("waits 60 seconds after a read that failed", async () => {
+    const { sut, clock, reader } = makeSUT();
+    let reads = 0;
+    reader.read = async () => {
+      reads += 1;
+      throw new Error("usage endpoint down");
+    };
+
+    for (const time of [1_000, 30_000, 61_000]) {
+      clock.time = time;
+      await sut.notice("agent_end", main, reader);
+    }
+
+    expect(reads).toBe(2);
+  });
 });

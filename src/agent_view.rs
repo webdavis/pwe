@@ -49,11 +49,26 @@ fn detail(agent: &Agent) -> String {
             .parent
             .as_ref()
             .map(|parent| format!("started by {parent}")),
+        state_detail(agent.state.as_ref()),
     ]
     .into_iter()
     .flatten()
     .collect();
     parts.join(", ")
+}
+
+fn state_detail(state: Option<&State>) -> Option<String> {
+    match state? {
+        State::Blocked {
+            reason: Some(reason),
+            tool: Some(tool),
+        } => Some(format!("waits for {reason} of {tool}")),
+        State::Blocked {
+            reason: Some(reason),
+            tool: None,
+        } => Some(format!("waits for {reason}")),
+        _ => None,
+    }
 }
 
 fn table(rows: &[[String; COLUMNS]]) -> String {

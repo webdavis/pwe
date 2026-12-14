@@ -1,5 +1,8 @@
 use super::OmpEventQuery;
-use crate::{EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject};
+use crate::{
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
+};
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
@@ -34,6 +37,13 @@ fn pieces(named: &[(&str, &str)]) -> FactValue {
             .map(|(name, piece)| (name.to_string(), text(piece)))
             .collect::<BTreeMap<_, _>>(),
     )
+}
+
+fn failure(message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        message: message.to_string(),
+    }
 }
 
 fn text(value: &str) -> FactValue {
@@ -155,6 +165,31 @@ fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
                 "agent.tool_call",
                 pieces(&[("call", "toolu_2"), ("state", "failed"), ("tool", "read")]),
                 6_700
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_line_it_cannot_read_is_reported_and_the_other_lines_are_still_read() {
+    let lines = "{\"version\":1,\"sequ\n".to_string()
+        + &line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + "\n"
+        + r#"{"version":1,"sequence":2,"at_ms":6100,"harness":"omp","event":"agent_end"}"#
+        + "\n";
+
+    let inspection = map(&lines);
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact("01a2", "agent.state", text("working"), 6_000)]
+    );
+    assert_eq!(
+        inspection.failures,
+        vec![
+            failure(r#"omp journal: unreadable line: {"version":1,"sequ"#),
+            failure(
+                r#"omp journal: unreadable line: {"version":1,"sequence":2,"at_ms":6100,"harness":"omp","event":"agent_end"}"#
             ),
         ]
     );

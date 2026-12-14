@@ -1,5 +1,5 @@
 use super::map;
-use crate::EnvironmentFact;
+use crate::{EnvironmentFact, FactIdentity};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -13,7 +13,9 @@ fn map_reads_the_branch_git_printed() {
     assert_eq!(
         facts,
         Ok(vec![EnvironmentFact {
-            key: "git.branch".to_string(),
+            identity: FactIdentity {
+                key: "git.branch".to_string()
+            },
             value: "feat/environment".to_string(),
             observed: now(),
         }])

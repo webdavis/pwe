@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::EnvironmentFact;
+use crate::{EnvironmentFact, FactIdentity};
 use std::time::SystemTime;
 
 pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
@@ -12,7 +12,9 @@ pub fn map(answer: &str, observed: SystemTime) -> Result<Vec<EnvironmentFact>, S
         return Ok(vec![]);
     }
     Ok(vec![EnvironmentFact {
-        key: "git.branch".to_string(),
+        identity: FactIdentity {
+            key: "git.branch".to_string(),
+        },
         value: branch.to_string(),
         observed,
     }])

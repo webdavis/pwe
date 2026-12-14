@@ -33,6 +33,14 @@ const BEGIN: &str = "
     VALUES (?1, ?2, ?3, ?4, ?5, ?5)
 ";
 
+const CONTINUE: &str = "
+    UPDATE saved_facts SET observed_ms = ?4
+    WHERE id = (
+        SELECT MAX(id) FROM saved_facts
+        WHERE subject_type = ?1 AND subject_path = ?2 AND key = ?3
+    )
+";
+
 pub struct SQLiteFactStore {
     path: PathBuf,
     connection: OnceCell<Result<Connection, String>>,
@@ -95,7 +103,20 @@ impl FactStore for SQLiteFactStore {
                         )
                         .map_err(complaint)?;
                 }
-                FactChange::Continued { .. } => {}
+                FactChange::Continued { identity, observed } => {
+                    let (subject_type, subject_path) = subject_columns(&identity.subject);
+                    transaction
+                        .execute(
+                            CONTINUE,
+                            params![
+                                subject_type,
+                                subject_path,
+                                identity.key,
+                                milliseconds(*observed)
+                            ],
+                        )
+                        .map_err(complaint)?;
+                }
             }
         }
         transaction.commit().map_err(complaint)

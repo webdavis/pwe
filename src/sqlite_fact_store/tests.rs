@@ -54,3 +54,30 @@ fn a_fact_that_began_is_retrieved_as_held_since_it_was_observed() {
         Ok(vec![saved("git.branch", "main", 1_500, 1_500)])
     );
 }
+
+fn continued(key: &str, milliseconds: u64) -> FactChange {
+    FactChange::Continued {
+        identity: identity(key),
+        observed: at(milliseconds),
+    }
+}
+
+#[test]
+fn a_continued_fact_keeps_since_when_it_held_and_moves_when_it_was_observed() {
+    let sut = make_sut();
+
+    let inserted = sut.insert(&[
+        began("git.branch", "main", 1_500),
+        began("git.head", "abc", 1_500),
+        continued("git.branch", 9_000),
+    ]);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        sut.retrieve(),
+        Ok(vec![
+            saved("git.branch", "main", 1_500, 9_000),
+            saved("git.head", "abc", 1_500, 1_500),
+        ])
+    );
+}

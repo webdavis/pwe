@@ -592,3 +592,25 @@ fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
 
     assert!(listed.output.contains("unknown"), "{}", listed.output);
 }
+
+#[test]
+fn env_list_lists_the_pull_requests_the_service_saved() {
+    let outside = Outside::new("pull-requests");
+    outside.runner.answers(
+        "gh",
+        Ok(include_str!(
+            "../../engines/environment-queries/src/github_pull_request_fact_mapper/pull_requests.json"
+        )),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed.output.contains(
+            r#"{"subject":{"type":"pull_request","repository":"example-owner/lantern","number":25},"#
+        ),
+        "{}",
+        listed.output
+    );
+}

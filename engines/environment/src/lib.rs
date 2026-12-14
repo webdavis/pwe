@@ -18,5 +18,5 @@ pub use composite_inspector::CompositeEnvironmentInspector;
 pub use encode::encode;
 pub use external_inspector::ExternalEnvironmentInspector;
 pub use fact::{EnvironmentFact, FactIdentity};
-pub use inspector::{EnvironmentInspector, Inspection};
+pub use inspector::{EnvironmentInspector, Inspection, InspectionFailure};
 pub use subject::Subject;

@@ -9,7 +9,7 @@ pub fn encode(inspection: &Inspection) -> String {
     let failures: Vec<String> = inspection
         .failures
         .iter()
-        .map(|failure| text(failure))
+        .map(|failure| text(&failure.message))
         .collect();
     format!(
         r#"{{"version":1,"facts":[{}],"failures":[{}]}}"#,

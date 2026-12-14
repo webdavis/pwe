@@ -1,0 +1,63 @@
+use super::RexSessionStart;
+use environment::{CommandRunner, SourceFailure};
+use std::cell::RefCell;
+
+struct RunnerSpy {
+    runs: RefCell<Vec<Vec<String>>>,
+    setting: Result<String, SourceFailure>,
+    rex: Result<String, SourceFailure>,
+}
+
+impl CommandRunner for RunnerSpy {
+    fn run(&self, words: &[&str]) -> Result<String, SourceFailure> {
+        self.runs
+            .borrow_mut()
+            .push(words.iter().map(|word| word.to_string()).collect());
+        if words[0] == "defaults" {
+            self.setting.clone()
+        } else {
+            self.rex.clone()
+        }
+    }
+}
+
+fn runner(setting: &str, rex: &str) -> RunnerSpy {
+    RunnerSpy {
+        runs: RefCell::new(vec![]),
+        setting: Ok(setting.to_string()),
+        rex: Ok(rex.to_string()),
+    }
+}
+
+fn make_sut(runner: &RunnerSpy) -> RexSessionStart<'_> {
+    RexSessionStart { runner }
+}
+
+#[test]
+fn asks_rex_for_the_agents_text_with_session_naming_on() {
+    let runner = runner("1\n", "You are in Rex.\n");
+    let sut = make_sut(&runner);
+
+    let text = sut.text("omp");
+
+    assert_eq!(text, Ok("You are in Rex.\n".to_string()));
+    assert_eq!(
+        *runner.runs.borrow(),
+        vec![
+            vec![
+                "defaults",
+                "read",
+                "com.superlogical.rex",
+                "rex.agents.names-sessions"
+            ],
+            vec![
+                "rex",
+                "__internal",
+                "session-start",
+                "--agent",
+                "omp",
+                "--feature-session-naming=true"
+            ],
+        ]
+    );
+}

@@ -25,7 +25,7 @@ pub use encode::{encode, encode_history};
 pub use external_inspector::ExternalEnvironmentInspector;
 pub use fact::{EnvironmentFact, FactIdentity};
 pub use fact_cache_policy::FactCachePolicy;
-pub use fact_store::FactStore;
+pub use fact_store::{FactHistory, FactStore};
 pub use fallback_inspector::FallbackEnvironmentInspector;
 pub use inspector::{EnvironmentInspector, Inspection, InspectionFailure};
 pub use local_inspector::LocalEnvironmentInspector;

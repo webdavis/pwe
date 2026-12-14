@@ -1,7 +1,8 @@
-use crate::EnvironmentFact;
+use crate::{EnvironmentFact, FactIdentity};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InspectionFailure {
+    pub identity: FactIdentity,
     pub message: String,
 }
 

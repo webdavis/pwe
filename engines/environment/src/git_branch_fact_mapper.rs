@@ -4,6 +4,8 @@ mod tests;
 use crate::{EnvironmentFact, FactIdentity, Subject};
 use std::time::SystemTime;
 
+pub const KEY: &str = "git.branch";
+
 pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
 pub fn map(
@@ -18,7 +20,7 @@ pub fn map(
     Ok(vec![EnvironmentFact {
         identity: FactIdentity {
             subject: subject.clone(),
-            key: "git.branch".to_string(),
+            key: KEY.to_string(),
         },
         value: branch.to_string(),
         observed,

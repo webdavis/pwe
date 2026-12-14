@@ -13,7 +13,8 @@ fn ago(seconds: u64) -> SystemTime {
 }
 
 fn agent(harness: &str, folder: &str, state: State, since: SystemTime) -> Agent {
-    let mut agent = Agent::new(harness.to_string(), "01a2".to_string(), state, since);
+    let mut agent = Agent::new(harness.to_string(), "01a2".to_string(), since);
+    agent.state = Some(state);
     agent.folder = Some(PathBuf::from(folder));
     agent
 }

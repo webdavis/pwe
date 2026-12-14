@@ -16,17 +16,17 @@ pub struct Agent {
     pub harness: String,
     pub session: String,
     pub folder: Option<PathBuf>,
-    pub state: State,
+    pub state: Option<State>,
     pub since: SystemTime,
 }
 
 impl Agent {
-    pub fn new(harness: String, session: String, state: State, since: SystemTime) -> Self {
+    pub fn new(harness: String, session: String, since: SystemTime) -> Self {
         Self {
             harness,
             session,
             folder: None,
-            state,
+            state: None,
             since,
         }
     }

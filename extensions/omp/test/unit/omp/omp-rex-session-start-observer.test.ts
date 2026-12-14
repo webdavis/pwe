@@ -1,0 +1,20 @@
+import { describe, expect, test } from "bun:test";
+import { OmpRexSessionStartObserver } from "../../../src/omp-rex-session-start-observer.ts";
+import { OmpEventsSpy } from "../../helpers/omp-events-spy.ts";
+import { RexSessionStartStub } from "../../helpers/rex-session-start-stub.ts";
+
+function makeSUT() {
+  const omp = new OmpEventsSpy();
+  const sessionStart = new RexSessionStartStub();
+  new OmpRexSessionStartObserver(sessionStart).observe(omp);
+  const start = () => omp.emit("before_agent_start", { systemPrompt: ["You are omp."] });
+  return { omp, sessionStart, start };
+}
+
+describe("OmpRexSessionStartObserver", () => {
+  test("adds rex's session-start text after the main agent's system prompt", async () => {
+    const { start } = makeSUT();
+
+    expect(await start()).toEqual({ systemPrompt: ["You are omp.", "You're running in a Rex terminal.\n"] });
+  });
+});

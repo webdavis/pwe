@@ -1,10 +1,10 @@
-import type { EnvironmentFact, FactValue, Inspection, Subject } from "./inspection.ts";
+import type { EnvironmentFact, FactValue, Inspection, InspectionFailure, Subject } from "./inspection.ts";
 
 type Json = Record<string, unknown>;
 
 export function decodeInspection(text: string): Inspection {
   const answer = JSON.parse(text) as Json;
-  return { facts: (answer.facts as Json[]).map(factOf), failures: [] };
+  return { facts: (answer.facts as Json[]).map(factOf), failures: (answer.failures as Json[]).map(failureOf) };
 }
 
 function factOf(fact: Json): EnvironmentFact {
@@ -13,6 +13,14 @@ function factOf(fact: Json): EnvironmentFact {
     key: fact.key as string,
     value: fact.value as FactValue,
     observedMs: fact.observed_ms as number,
+  };
+}
+
+function failureOf(failure: Json): InspectionFailure {
+  return {
+    subject: subjectOf(failure.subject as Json),
+    key: failure.key as string,
+    message: failure.message as string,
   };
 }
 

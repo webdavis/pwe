@@ -49,7 +49,7 @@ describe("OmpUsageReader", () => {
           inUse: true,
           limits: [
             { window: { id: "7d", durationMs: 604_800_000, resetsAtMs: 1_000 }, usedFraction: 0.45 },
-            { window: { id: "5h", durationMs: 0 }, tier: "fable", usedFraction: 0.45 },
+            { window: { id: "5h" }, tier: "fable", usedFraction: 0.45 },
             {},
           ],
         },

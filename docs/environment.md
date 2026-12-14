@@ -18,7 +18,7 @@ The environment core and the agent core do not use each other.
 
 - `EnvironmentFact` is one thing that is true about the environment: its identity, its value, and when it was observed.
 - `FactValue` is text, a number, or named pieces that are each a value, such as the bytes of memory used and in all. pwe reports the plain numbers; how to show them is the choice of whatever shows them.
-- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, or one session of a harness. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
+- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, this machine, or one session of a harness. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
 - `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. A failure carries the identity of the fact it could not read, so a reader can show that fact as unknown instead of showing nothing. A failure that is about no one fact, such as saved facts that could not be read, carries only its message. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
 - `<EnvironmentQuery>` is one question, such as the current git branch, in one file: what to ask, `names()`, the one fact it answers with if there is one, and `map()`, from the raw answer to an `Inspection`. Nothing else learns the shape of a tool's output.
@@ -42,6 +42,17 @@ Six inspectors implement `<EnvironmentInspector>`:
 The last four hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
 
 The core reads the time only through `<Clock>`, and reaches the machine only through `<CommandRunner>`, `<HTTPClient>` and `<FileReader>`.
+
+## Machine facts
+
+Each is one query over one command, about `Subject::Machine`, read each time it is asked for and never saved: it changes with every reading, so its history would be all noise. A number is in bytes unless its name says otherwise.
+
+| Key | Command | Pieces |
+| --- | --- | --- |
+| `machine.memory` | `memory_pressure` | `total_bytes`, `used_bytes` (active, wired and compressed together), `active_bytes`, `wired_bytes`, `compressed_bytes`, `free_percent` (the system's own figure) |
+| `machine.swap` | `sysctl -n vm.swapusage` | `total_bytes`, `used_bytes` |
+
+The commands are macOS's. On another system each is reported as a failure that names its fact.
 
 ## The program
 

@@ -70,4 +70,15 @@ describe("UsageReporting", () => {
 
     expect(reporter.reported).toEqual([]);
   });
+
+  test("writes nothing and does not throw when the read fails", async () => {
+    const { sut, reporter, reader } = makeSUT();
+    reader.read = async () => {
+      throw new Error("usage endpoint down");
+    };
+
+    await sut.notice("session_start", main, reader);
+
+    expect(reporter.reported).toEqual([]);
+  });
 });

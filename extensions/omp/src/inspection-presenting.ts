@@ -1,14 +1,15 @@
 import type { Inspection, Subject } from "./inspection.ts";
 
 export function presentInspection(inspection: Inspection): string[] {
-  const lines: string[] = [];
+  const groups = new Map<string, string[]>();
   for (const fact of inspection.facts) {
-    if (lines.length === 0) lines.push(subjectLine(fact.subject));
-    lines.push(`  ${fact.key}  ${fact.value}`);
+    const heading = subjectLine(fact.subject);
+    groups.set(heading, [...(groups.get(heading) ?? []), `  ${fact.key}  ${fact.value}`]);
   }
-  return lines;
+  return [...groups].flatMap(([heading, lines]) => [heading, ...lines]);
 }
 
 function subjectLine(subject: Subject): string {
+  if (subject.type === "session") return `session ${subject.harness} ${subject.session}`;
   return subject.type === "folder" ? `folder ${subject.path}` : "";
 }

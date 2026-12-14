@@ -76,6 +76,9 @@ impl Event {
                 }
                 facts
             }
+            Some("agent_start") => vec![self.state("working")],
+            Some("agent_end") => vec![self.state("idle")],
+            Some("session_shutdown") => vec![self.state("ended")],
             _ => vec![],
         }
     }

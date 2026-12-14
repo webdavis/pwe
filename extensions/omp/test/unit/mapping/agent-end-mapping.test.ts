@@ -27,4 +27,10 @@ describe("toHarnessEvents for agent_end", () => {
 
     expect(events).toEqual([{ session: "01a2", event: "agent_end", outcome: "error", error: "529 overloaded" }]);
   });
+
+  test("reports an agent whose last answer was aborted as aborted, not as an error", () => {
+    const events = toHarnessEvents("agent_end", { messages: [assistant("aborted", "Interrupted by user")] }, session);
+
+    expect(events).toEqual([{ session: "01a2", event: "agent_end", outcome: "aborted" }]);
+  });
 });

@@ -2,7 +2,7 @@
 
 failed=false
 
-git grep --untracked -nE '^[[:space:]]*(//|/\*)' -- '*.rs' && failed=true
+git grep --untracked -nE '^[[:space:]]*(//|/\*)' -- '*.rs' '*.ts' && failed=true
 git grep --untracked -nE '^[[:space:]]*#' -- justfile '*.toml' && failed=true
 git grep --untracked -nE '^[[:space:]]*--' -- '*.lua' && failed=true
 

@@ -40,11 +40,18 @@ function sessionStart(session: OmpSession): HarnessEvent {
 }
 
 function toolStart(payload: OmpPayload, session: OmpSession): HarnessEvent {
+  if (typeof payload.toolCallId !== "string" || typeof payload.toolName !== "string")
+    return {
+      session: session.id,
+      event: "report_failed",
+      failed_event: "tool_execution_start",
+      error: "omp gave no tool call id or tool name",
+    };
   const event: HarnessEvent = {
     session: session.id,
     event: "tool_execution_start",
-    call: String(payload.toolCallId),
-    tool: String(payload.toolName),
+    call: payload.toolCallId,
+    tool: payload.toolName,
   };
   const command = (payload.args as { command?: unknown } | undefined)?.command;
   if (payload.toolName === "bash" && typeof command === "string") event.command = command;

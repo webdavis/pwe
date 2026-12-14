@@ -17,4 +17,12 @@ describe("OmpRexSessionStartObserver", () => {
 
     expect(await start()).toEqual({ systemPrompt: ["You are omp.", "You're running in a Rex terminal.\n"] });
   });
+
+  test("leaves a subagent's system prompt alone without asking", async () => {
+    const { omp, sessionStart, start } = makeSUT();
+    omp.agent = { kind: "sub", id: "EnvFixes", name: "task", depth: 1 };
+
+    expect(await start()).toBeUndefined();
+    expect(sessionStart.asks).toBe(0);
+  });
 });

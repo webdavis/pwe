@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::printable::printable;
 use environment::{EnvironmentInspector, encode};
 
 const USAGE: &str = "  pwe env list --output json\n                       Print the facts of this environment as JSON\n";
@@ -30,7 +31,7 @@ impl Command for EnvCommand<'_> {
         let error: String = inspection
             .failures
             .iter()
-            .map(|failure| format!("pwe: {failure}\n"))
+            .map(|failure| format!("pwe: {}\n", printable(failure)))
             .collect();
         Some(Answer {
             output: format!("{}\n", encode(&inspection)),

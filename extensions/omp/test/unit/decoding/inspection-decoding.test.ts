@@ -53,4 +53,14 @@ describe("decodeInspection", () => {
 
     expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "unknown", name: "container" }]);
   });
+
+  test("decodes a failure naming the fact that could not be read", () => {
+    const text = answer([], [{ subject: folder, key: "git.branch", message: "git: not a repository" }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.failures).toEqual([
+      { subject: { type: "folder", path: "/work" }, key: "git.branch", message: "git: not a repository" },
+    ]);
+  });
 });

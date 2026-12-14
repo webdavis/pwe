@@ -64,13 +64,15 @@ describe("decodeInspection", () => {
     ]);
   });
 
-  test("keeps a subject of a type it does not know as unknown, naming the type", () => {
+  test("keeps a subject of a type it does not know as unknown, naming the type and keeping it whole", () => {
     const subject = { type: "container", id: "c1" };
     const text = answer([{ subject, key: "image", value: "alpine", observed_ms: 1000 }]);
 
     const inspection = decodeInspection(text);
 
-    expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "unknown", name: "container" }]);
+    expect(inspection.facts.map((f) => f.subject)).toEqual([
+      { type: "unknown", name: "container", raw: '{"type":"container","id":"c1"}' },
+    ]);
   });
 
   test("decodes a failure naming the fact that could not be read", () => {

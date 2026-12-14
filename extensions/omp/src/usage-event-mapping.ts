@@ -7,7 +7,7 @@ export function toUsageEvents(report: UsageReport, session: string): HarnessEven
     event: "usage",
     provider: account.provider,
     account: account.email!,
-    plan: account.plan,
+    ...(account.plan === undefined ? {} : { plan: account.plan }),
     in_use: true,
     windows: account.limits.map((limit) => ({
       id: limit.window!.id,

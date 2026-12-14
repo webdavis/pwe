@@ -13,6 +13,8 @@ const EVENTS = [
 ] as const;
 
 export class OmpEventObserver {
+  private told = false;
+
   constructor(private readonly reporter: HarnessEventReporter) {}
 
   observe(omp: Pick<ExtensionAPI, "on">): void {
@@ -37,7 +39,14 @@ export class OmpEventObserver {
         failed_event: name,
         error: error instanceof Error ? error.message : String(error),
       });
-    } catch {}
+    } catch (failure) {
+      if (!this.told)
+        ctx.ui.notify(
+          `pwe cannot report omp events: ${failure instanceof Error ? failure.message : String(failure)}`,
+          "error",
+        );
+      this.told = true;
+    }
   }
 }
 

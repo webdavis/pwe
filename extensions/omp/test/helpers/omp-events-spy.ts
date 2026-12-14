@@ -5,6 +5,7 @@ export class OmpEventsSpy {
   cwd = "/work";
   agent = { kind: "main" as "main" | "sub", id: "Main", name: "main", depth: 0 };
   parentSession: string | undefined;
+  readonly notified: { message: string; type?: string }[] = [];
   readonly handlers = new Map<string, Handler>();
 
   on = (event: string, handler: Handler): void => {
@@ -19,6 +20,7 @@ export class OmpEventsSpy {
     return {
       cwd: this.cwd,
       agent: this.agent,
+      ui: { notify: (message: string, type?: string) => this.notified.push({ message, type }) },
       sessionManager: {
         getSessionId: () => this.sessionId,
         getHeader: () => ({ type: "session", id: this.sessionId, parentSession: this.parentSession }),

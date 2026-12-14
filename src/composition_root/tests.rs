@@ -422,3 +422,25 @@ fn env_list_lists_this_machines_load() {
         listed.output
     );
 }
+
+#[test]
+fn env_list_lists_this_machines_storage() {
+    let outside = Outside::new("storage");
+    outside.runner.answers(
+        "df",
+        Ok(concat!(
+            "Filesystem     1K-blocks      Used Available Use% Mounted on\n",
+            "/dev/disk3s5   971298980 452333836 518965144  47% /System/Volumes/Data\n"
+        )),
+    );
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed
+            .output
+            .contains(r#"{"subject":{"type":"machine"},"key":"machine.storage","value":{"#),
+        "{}",
+        listed.output
+    );
+}

@@ -4,10 +4,10 @@ use std::time::SystemTime;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Idle,
-    Finished,
+    Done,
     Working,
-    NeedsYou,
-    Failed,
+    Blocked,
+    Error,
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -17,6 +17,7 @@ pub mod git_branch_fact_mapper;
 mod inspector;
 mod journal_client;
 mod local_inspector;
+pub mod omp_event_fact_mapper;
 mod saved_fact;
 mod saving_inspector;
 mod subject;

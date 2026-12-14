@@ -60,10 +60,10 @@ fn table(rows: &[[String; COLUMNS]]) -> String {
 fn state_word(state: &State) -> &'static str {
     match state {
         State::Idle => "idle",
-        State::Done => "finished",
+        State::Done => "done",
         State::Working => "working",
-        State::Blocked => "needs you",
-        State::Error => "failed",
+        State::Blocked => "blocked",
+        State::Error => "error",
     }
 }
 

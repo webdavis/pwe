@@ -1,0 +1,102 @@
+use super::ExternalEnvironmentInspector;
+use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector};
+use std::cell::Cell;
+use std::time::{Duration, SystemTime};
+
+struct ClientSpy {
+    fetches: Cell<u32>,
+    answer: Result<String, String>,
+}
+
+impl EnvironmentClient for ClientSpy {
+    fn fetch(&self) -> Result<String, String> {
+        self.fetches.set(self.fetches.get() + 1);
+        self.answer.clone()
+    }
+}
+
+struct FixedClock;
+
+impl Clock for FixedClock {
+    fn now(&self) -> SystemTime {
+        now()
+    }
+}
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000)
+}
+
+fn client_answering(answer: &str) -> ClientSpy {
+    ClientSpy {
+        fetches: Cell::new(0),
+        answer: Ok(answer.to_string()),
+    }
+}
+
+fn answer_as_fact(answer: &str, observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
+    Ok(vec![EnvironmentFact {
+        key: "answer".to_string(),
+        value: answer.to_string(),
+        observed,
+    }])
+}
+
+fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
+    ExternalEnvironmentInspector {
+        client,
+        map: answer_as_fact,
+        clock: &FixedClock,
+    }
+}
+
+#[test]
+fn inspect_fetches_from_its_client_once() {
+    let client = client_answering("");
+    let sut = make_sut(&client);
+
+    sut.inspect();
+
+    assert_eq!(client.fetches.get(), 1);
+}
+
+#[test]
+fn inspect_returns_the_facts_mapped_from_the_answer_and_the_time() {
+    let client = client_answering("main");
+    let sut = make_sut(&client);
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, answer_as_fact("main", now()).unwrap());
+}
+
+#[test]
+fn inspect_reports_a_failure_of_its_client() {
+    let client = ClientSpy {
+        fetches: Cell::new(0),
+        answer: Err("git: not found".to_string()),
+    };
+    let sut = make_sut(&client);
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(inspection.failures, vec!["git: not found".to_string()]);
+}
+
+fn unreadable(_answer: &str, _observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
+    Err("unreadable answer".to_string())
+}
+
+#[test]
+fn inspect_reports_an_answer_its_map_cannot_read() {
+    let client = client_answering("???");
+    let sut = ExternalEnvironmentInspector {
+        map: unreadable,
+        ..make_sut(&client)
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.failures, vec!["unreadable answer".to_string()]);
+}

@@ -27,6 +27,8 @@ export function toHarnessEvents(name: string, payload: OmpPayload, session: OmpS
   if (name === "agent_start" || name === "session_shutdown") return [{ session: session.id, event: name }];
   if (name === "agent_end") return agentEnd(session.id, payload);
   if (name === "session_start") return [sessionStart(session)];
+  if (name === "plan_review_requested")
+    return [{ session: session.id, event: "user_wait_start", reason: "plan_review" }];
   if (!CALL_EVENTS.includes(name)) return [];
   const call = payload.toolCallId;
   const tool = payload.toolName;

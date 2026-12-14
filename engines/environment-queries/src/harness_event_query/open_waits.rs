@@ -17,11 +17,12 @@ impl OpenWaits {
             Some("user_wait_end") => {
                 let ended = session_events::wait(event).value;
                 let open = self.of(event);
+                let shown = open.last() == Some(&ended);
                 open.retain(|wait| *wait != ended);
-                if open.is_empty() {
-                    vec![session_events::state(event, "working")]
-                } else {
-                    Vec::new()
+                match open.last() {
+                    None => vec![session_events::state(event, "working")],
+                    Some(wait) if shown => vec![event.fact("agent.wait", wait.clone())],
+                    Some(_) => Vec::new(),
                 }
             }
             _ => Vec::new(),

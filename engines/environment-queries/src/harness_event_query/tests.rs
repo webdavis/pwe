@@ -243,3 +243,41 @@ fn an_agent_waiting_on_the_user_twice_at_once_is_blocked_until_both_waits_end() 
         [fact("01a2", "agent.state", text("working"), 6_300)]
     );
 }
+
+#[test]
+fn when_the_newest_of_two_waits_ends_the_agent_is_waiting_for_the_other() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_1","tool":"bash""#,
+    ) + &line(
+        2,
+        6_100,
+        "01a2",
+        r#""event":"user_wait_start","reason":"question","call":"toolu_2","tool":"ask""#,
+    ) + &line(
+        3,
+        6_200,
+        "01a2",
+        r#""event":"user_wait_end","reason":"question","call":"toolu_2","tool":"ask""#,
+    );
+
+    assert_eq!(
+        map(&lines).facts[4..],
+        [fact(
+            "01a2",
+            "agent.wait",
+            FactValue::Pieces(
+                [
+                    ("call", "toolu_1"),
+                    ("reason", "approval"),
+                    ("tool", "bash")
+                ]
+                .map(|(name, piece)| (name.to_string(), text(piece)))
+                .into()
+            ),
+            6_200
+        )]
+    );
+}

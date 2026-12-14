@@ -87,9 +87,7 @@ fn main() -> ExitCode {
     };
     let remembered = LocalEnvironmentInspector {
         store: &facts,
-        policy: FactCachePolicy {
-            max_age: Duration::from_secs(24 * 60 * 60),
-        },
+        policy: FactCachePolicy::ONE_DAY,
         clock: &clock,
     };
     let falling_back = FallbackEnvironmentInspector {

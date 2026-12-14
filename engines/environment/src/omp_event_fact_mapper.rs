@@ -110,6 +110,51 @@ impl Event {
         self.fact("agent.tool_call", FactValue::Pieces(pieces))
     }
 
+    fn usage(&self) -> Result<Vec<EnvironmentFact>, String> {
+        let unreadable = || "unreadable usage report".to_string();
+        let subject = Subject::Account {
+            provider: self.text("provider").ok_or_else(unreadable)?.to_string(),
+            account: self.text("account").ok_or_else(unreadable)?.to_string(),
+        };
+        let about = |key: String, value: FactValue| EnvironmentFact {
+            identity: FactIdentity {
+                subject: subject.clone(),
+                key,
+            },
+            value,
+            observed: self.observed,
+        };
+        let mut facts = vec![];
+        if let Some(plan) = self.text("plan") {
+            facts.push(about(
+                "quota.plan".to_string(),
+                FactValue::Text(plan.to_string()),
+            ));
+        }
+        let windows = self.json.get("windows").and_then(Value::as_array);
+        for window in windows.ok_or_else(unreadable)? {
+            let id = window
+                .get("id")
+                .and_then(Value::as_str)
+                .ok_or_else(unreadable)?;
+            let key = match window.get("tier").and_then(Value::as_str) {
+                Some(tier) => format!("quota.{id}.{tier}"),
+                None => format!("quota.{id}"),
+            };
+            let mut pieces = BTreeMap::new();
+            for name in ["used_percent", "duration_ms", "resets_at_ms"] {
+                if let Some(number) = window.get(name).and_then(Value::as_f64) {
+                    pieces.insert(name.to_string(), FactValue::Number(number));
+                }
+            }
+            if !pieces.contains_key("used_percent") {
+                return Err(unreadable());
+            }
+            facts.push(about(key, FactValue::Pieces(pieces)));
+        }
+        Ok(facts)
+    }
+
     fn facts(&self) -> Result<Vec<EnvironmentFact>, String> {
         let version = self.json.get("version").unwrap_or(&Value::Null);
         if version.as_u64() != Some(1) {
@@ -141,6 +186,7 @@ impl Event {
                     "finished"
                 })]
             }
+            Some("usage") => self.usage()?,
             Some("agent_start") => vec![self.state("working")],
             Some("agent_end") => vec![self.state("done")],
             Some("session_shutdown") => {

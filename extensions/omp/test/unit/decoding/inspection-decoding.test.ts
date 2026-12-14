@@ -18,4 +18,12 @@ describe("decodeInspection", () => {
       failures: [],
     });
   });
+
+  test("decodes a fact whose value is a number", () => {
+    const text = answer([{ subject: folder, key: "cpu.count", value: 8.5, observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.value)).toEqual([8.5]);
+  });
 });

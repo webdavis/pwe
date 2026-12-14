@@ -74,12 +74,15 @@ describe("toUsageEvents", () => {
     expect(event!.event === "usage" && event!.windows.map((w) => w.id)).toEqual(["7d"]);
   });
 
-  test("leaves out an account that has no name", () => {
+  test("reports an account that has no name as a failed usage report", () => {
     const accounts = [anAccount({ account: undefined }), anAccount({ provider: "openai-codex" })];
 
     const events = toUsageEvents({ accounts }, "01a2");
 
-    expect(events.map((e) => e.event === "usage" && e.provider)).toEqual(["openai-codex"]);
+    expect(events.map((e) => (e.event === "usage" ? e.provider : e))).toEqual([
+      { session: "01a2", event: "report_failed", failed_event: "usage", error: "the anthropic account has no name" },
+      "openai-codex",
+    ]);
   });
 
   test("says whether each account is the one in use", () => {

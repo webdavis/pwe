@@ -3,6 +3,7 @@ mod tests;
 
 use crate::{EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 pub struct OmpEventQuery;
@@ -61,6 +62,17 @@ impl Event {
         self.fact("agent.state", FactValue::Text(state.to_string()))
     }
 
+    fn tool_call(&self, state: &str) -> EnvironmentFact {
+        let mut pieces =
+            BTreeMap::from([("state".to_string(), FactValue::Text(state.to_string()))]);
+        for name in ["call", "tool", "command"] {
+            if let Some(text) = self.text(name) {
+                pieces.insert(name.to_string(), FactValue::Text(text.to_string()));
+            }
+        }
+        self.fact("agent.tool_call", FactValue::Pieces(pieces))
+    }
+
     fn facts(&self) -> Vec<EnvironmentFact> {
         match self.text("event") {
             Some("session_start") => {
@@ -75,6 +87,15 @@ impl Event {
                     }
                 }
                 facts
+            }
+            Some("tool_execution_start") => vec![self.tool_call("running")],
+            Some("tool_execution_end") => {
+                let failed = self.json.get("failed").and_then(Value::as_bool);
+                vec![self.tool_call(if failed == Some(true) {
+                    "failed"
+                } else {
+                    "finished"
+                })]
             }
             Some("agent_start") => vec![self.state("working")],
             Some("agent_end") => vec![self.state("idle")],

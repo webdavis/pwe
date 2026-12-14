@@ -1,5 +1,6 @@
 use super::OmpEventQuery;
 use crate::{EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject};
+use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
@@ -24,6 +25,15 @@ fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFa
         value,
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
     }
+}
+
+fn pieces(named: &[(&str, &str)]) -> FactValue {
+    FactValue::Pieces(
+        named
+            .iter()
+            .map(|(name, piece)| (name.to_string(), text(piece)))
+            .collect::<BTreeMap<_, _>>(),
+    )
 }
 
 fn text(value: &str) -> FactValue {
@@ -86,6 +96,66 @@ fn an_agent_is_working_while_it_runs_idle_when_it_stops_and_ended_at_shutdown() 
             fact("01a2", "agent.state", text("working"), 6_000),
             fact("01a2", "agent.state", text("idle"), 7_000),
             fact("01a2", "agent.state", text("ended"), 8_000),
+        ]
+    );
+}
+
+#[test]
+fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
+    let lines = line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"tool_execution_start","call":"toolu_1","tool":"bash","command":"git status""#,
+    ) + &line(
+        3,
+        6_500,
+        "01a2",
+        r#""event":"tool_execution_end","call":"toolu_1","tool":"bash","failed":false"#,
+    ) + &line(
+        4,
+        6_600,
+        "01a2",
+        r#""event":"tool_execution_start","call":"toolu_2","tool":"read""#,
+    ) + &line(
+        5,
+        6_700,
+        "01a2",
+        r#""event":"tool_execution_end","call":"toolu_2","tool":"read","failed":true"#,
+    );
+
+    assert_eq!(
+        map(&lines).facts,
+        vec![
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[
+                    ("call", "toolu_1"),
+                    ("command", "git status"),
+                    ("state", "running"),
+                    ("tool", "bash"),
+                ]),
+                6_000
+            ),
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[("call", "toolu_1"), ("state", "finished"), ("tool", "bash")]),
+                6_500
+            ),
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[("call", "toolu_2"), ("state", "running"), ("tool", "read")]),
+                6_600
+            ),
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[("call", "toolu_2"), ("state", "failed"), ("tool", "read")]),
+                6_700
+            ),
         ]
     );
 }

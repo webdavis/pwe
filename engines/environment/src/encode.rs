@@ -14,8 +14,21 @@ pub fn encode(inspection: &Inspection) -> String {
     )
 }
 
-pub fn encode_history(_history: &[SavedFact]) -> String {
-    r#"{"version":1,"history":[]}"#.to_string()
+pub fn encode_history(history: &[SavedFact]) -> String {
+    let saved: Vec<String> = history
+        .iter()
+        .map(|saved| {
+            format!(
+                r#"{{"subject":{},"key":{},"value":{},"since_ms":{},"observed_ms":{}}}"#,
+                encode_subject(&saved.identity.subject),
+                text(&saved.identity.key),
+                text(&saved.value),
+                milliseconds(saved.since),
+                milliseconds(saved.observed)
+            )
+        })
+        .collect();
+    format!(r#"{{"version":1,"history":[{}]}}"#, saved.join(","))
 }
 
 fn encode_fact(fact: &EnvironmentFact) -> String {

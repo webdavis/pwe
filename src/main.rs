@@ -2,6 +2,7 @@ mod agent_command;
 mod agent_view;
 mod command;
 mod env_command;
+mod printable;
 mod rex_command;
 mod rex_config;
 

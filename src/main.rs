@@ -34,7 +34,7 @@ use service_command::ServiceCommand;
 use sqlite_fact_store::SQLiteFactStore;
 use state_folder::state_folder;
 use std::process::ExitCode;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 use stderr_watch_log::StderrWatchLog;
 use system_clock::SystemClock;
 
@@ -121,9 +121,7 @@ fn main() -> ExitCode {
         inner: &reported,
         store: &facts,
     };
-    let pause = IntervalPause {
-        interval: Duration::from_secs(1),
-    };
+    let pause = IntervalPause::EVERY_SECOND;
     let watch = EnvironmentWatch {
         inspector: &recording,
         pause: &pause,

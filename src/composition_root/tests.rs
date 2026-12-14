@@ -404,3 +404,21 @@ fn env_list_lists_this_machines_memory_and_swap() {
         listed.output
     );
 }
+
+#[test]
+fn env_list_lists_this_machines_load() {
+    let outside = Outside::new("load");
+    outside
+        .runner
+        .answers("sysctl", Ok("{ 6.66 10.09 24.89 }\n10\n"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed
+            .output
+            .contains(r#"{"subject":{"type":"machine"},"key":"machine.load","value":{"#),
+        "{}",
+        listed.output
+    );
+}

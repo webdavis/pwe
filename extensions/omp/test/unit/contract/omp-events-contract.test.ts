@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { toHarnessEvent, type OmpPayload, type OmpSession } from "../../../src/harness-event-mapping.ts";
+import { toHarnessEvents, type OmpPayload, type OmpSession } from "../../../src/harness-event-mapping.ts";
 import { JournalHarnessEventReporter } from "../../../src/journal-harness-event-reporter.ts";
 import { ClockStub } from "../../helpers/clock-stub.ts";
 import { FileAppenderSpy } from "../../helpers/file-appender-spy.ts";
@@ -42,7 +42,7 @@ describe("the pinned omp events contract", () => {
 
     for (const [time, name, payload, session] of examples) {
       clock.time = time;
-      reporter.report(toHarnessEvent(name, payload, session)!);
+      for (const event of toHarnessEvents(name, payload, session)) reporter.report(event);
     }
 
     const lines = appender.appended.map((a) => JSON.parse(a.text) as Record<string, unknown>);

@@ -21,6 +21,7 @@ pub mod omp_event_fact_mapper;
 mod saved_fact;
 mod saving_inspector;
 mod subject;
+mod watch;
 
 pub use client::EnvironmentClient;
 pub use clock::Clock;
@@ -43,3 +44,4 @@ pub use local_inspector::LocalEnvironmentInspector;
 pub use saved_fact::{FactChange, SavedFact};
 pub use saving_inspector::SavingEnvironmentInspector;
 pub use subject::Subject;
+pub use watch::{EnvironmentWatch, Pause, WatchLog};

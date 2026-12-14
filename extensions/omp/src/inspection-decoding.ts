@@ -3,10 +3,18 @@ import type { EnvironmentFact, FactValue, Inspection, InspectionFailure, Subject
 type Json = Record<string, unknown>;
 
 export function decodeInspection(text: string): Inspection {
-  const answer = JSON.parse(text) as Json;
-  if (answer.version !== 1)
-    return { facts: [], failures: [{ message: `pwe answered in version ${answer.version}; only version 1 is read` }] };
+  let answer: Json;
+  try {
+    answer = JSON.parse(text) as Json;
+  } catch (error) {
+    return refused(`pwe's answer is not JSON: ${(error as Error).message}`);
+  }
+  if (answer.version !== 1) return refused(`pwe answered in version ${answer.version}; only version 1 is read`);
   return { facts: (answer.facts as Json[]).map(factOf), failures: (answer.failures as Json[]).map(failureOf) };
+}
+
+function refused(message: string): Inspection {
+  return { facts: [], failures: [{ message }] };
 }
 
 function factOf(fact: Json): EnvironmentFact {

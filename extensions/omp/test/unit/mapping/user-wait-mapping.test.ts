@@ -54,4 +54,10 @@ describe("toHarnessEvents for waits on the user", () => {
       { session: "01a2", event: "tool_execution_end", call: "toolu_3", tool: "ask", failed: false },
     ]);
   });
+
+  test("maps plan_review_requested to the start of a wait for a review of the plan", () => {
+    const events = toHarnessEvents("plan_review_requested", {}, session);
+
+    expect(events).toEqual([{ session: "01a2", event: "user_wait_start", reason: "plan_review" }]);
+  });
 });

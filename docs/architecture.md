@@ -4,16 +4,19 @@
 
 The picture is drawn from `docs/architecture.json`. `<Name>` is a trait. `name()` is a plain function.
 
-The environment engine, not built yet, is planned in `docs/environment.md`.
+The environment engine, which reports facts about the owner's development environment for `pwe env list`, is described in `docs/environment.md`. The picture does not show it yet.
 
 ## Packages
 
 | Package | Path | May use |
 | --- | --- | --- |
-| program | repo root | the core, `serde_json` |
+| program | repo root | the cores, the environment queries and JSON, `rusqlite`; `serde_json` in its tests |
 | agent core | `engines/agent` | the standard library |
+| environment core | `engines/environment` | the standard library |
+| environment queries | `engines/environment-queries` | the environment core, `serde_json` |
+| environment JSON | `engines/environment-json` | the environment core, `serde_json` |
 
-A second engine gets its own package under `engines/`. The workspace lists `members = ["engines/*"]` and `default-members = [".", "engines/*"]`, so a plain `cargo test` covers every engine; `cargo test -p pwe` does not. The compiler does not report unused public parts of a core, so delete what the program stops using.
+An engine gets its own package under `engines/`, and so does each part of an engine that needs a library its core must not have. The workspace lists `members = ["engines/*"]` and `default-members = [".", "engines/*"]`, so a plain `cargo test` covers every engine; `cargo test -p pwe` does not. The compiler does not report unused public parts of a core, so delete what the program stops using.
 
 ## The core
 
@@ -31,7 +34,7 @@ The core takes every fact as a value, the current time included.
 ## The program
 
 - **Harness module**: one per agent program (`OmpHarness`, `ClaudeCodeHarness`, `CodexHarness`). It holds that program's paths, commands and rules, and reaches the machine only through the readers. A fact only one program has stays inside its module. It uses what the program reports before working a state out from its files.
-- **Readers**: `<Disk>` and `<Programs>`, shared by every harness. `LocalDisk` reads and `LocalPrograms` runs. They hold no rules.
+- **Readers**: `<FileReader>` and `<CommandRunner>`, from the environment core, shared by every harness and every environment query. `LocalFileReader` reads and `ProcessCommandRunner` runs. They hold no rules.
 - **Rex source**: runs the `rex` program. Rex's socket waits until a view needs live updates.
 - **Presentation**: a plain function per view, from a `Listing` to what is shown. Each row shows how long its agent has been in its state, such as `finished 2m`. Text read from an agent program's files is printed with its control characters removed, so it cannot steer the terminal.
 - **Command line**: each noun implements `<Command>` (`RexCommand`, `AgentCommand`) and gives its words and its lines of help. `Commands` hands the words to the noun and is not itself a `<Command>`. An answer carries the output, the error text and the exit code. `AgentCommand` holds a function that returns a `Listing`, so a list fed later by a background process changes only `main.rs`; its tests hand it a made-up one.

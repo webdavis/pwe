@@ -1,8 +1,8 @@
 use super::EnvCommand;
 use crate::command::Command;
 use environment::{
-    EnvironmentFact, EnvironmentInspector, FactHistory, FactIdentity, FactValue, Inspection,
-    InspectionFailure, SavedFact, Subject,
+    EnvironmentFact, EnvironmentInspector, FactHistory, FactIdentity, FactValue, FailureKind,
+    Inspection, InspectionFailure, SavedFact, SourceFailure, Subject,
 };
 use std::cell::Cell;
 use std::time::SystemTime;
@@ -19,17 +19,17 @@ impl EnvironmentInspector for InspectorStub {
 
 struct HistorySpy {
     asked_since: Cell<Option<SystemTime>>,
-    history: Result<Vec<SavedFact>, String>,
+    history: Result<Vec<SavedFact>, SourceFailure>,
 }
 
 impl FactHistory for HistorySpy {
-    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, String> {
+    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, SourceFailure> {
         self.asked_since.set(Some(since));
         self.history.clone()
     }
 }
 
-fn history_of(history: Result<Vec<SavedFact>, String>) -> HistorySpy {
+fn history_of(history: Result<Vec<SavedFact>, SourceFailure>) -> HistorySpy {
     HistorySpy {
         asked_since: Cell::new(None),
         history,
@@ -214,7 +214,10 @@ fn history_prints_every_saved_fact_since_the_beginning_as_one_line_of_json() {
 #[test]
 fn history_that_could_not_be_read_is_a_failure_without_control_characters() {
     let inspector = finding(vec![], &[]);
-    let history = history_of(Err("saved facts: \u{1b}[2Jgone".to_string()));
+    let history = history_of(Err(SourceFailure {
+        kind: FailureKind::Unavailable,
+        message: "saved facts: \u{1b}[2Jgone".to_string(),
+    }));
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history,

@@ -2,7 +2,8 @@
 mod tests;
 
 use environment::{
-    FactChange, FactHistory, FactStore, SavedFact, from_milliseconds, to_milliseconds,
+    FactChange, FactHistory, FactStore, FailureKind, SavedFact, SourceFailure, from_milliseconds,
+    to_milliseconds,
 };
 use environment_json::{decode_subject, decode_value, encode_subject, encode_value};
 use rusqlite::{Connection, Params, Row, params};
@@ -52,7 +53,7 @@ const CONTINUE: &str = "
 
 pub struct SQLiteFactStore {
     path: Option<PathBuf>,
-    connection: OnceCell<Result<Connection, String>>,
+    connection: OnceCell<Result<Connection, SourceFailure>>,
 }
 
 impl SQLiteFactStore {
@@ -63,24 +64,26 @@ impl SQLiteFactStore {
         }
     }
 
-    fn connection(&self) -> Result<&Connection, String> {
+    fn connection(&self) -> Result<&Connection, SourceFailure> {
         self.connection
             .get_or_init(|| match &self.path {
                 Some(path) => {
                     if let Some(folder) = path.parent() {
                         std::fs::create_dir_all(folder)
-                            .map_err(|error| format!("saved facts: {error}"))?;
+                            .map_err(|error| unavailable(format!("saved facts: {error}")))?;
                     }
                     prepared(Connection::open(path))
                 }
-                None => Err("saved facts: no folder to keep them in".to_string()),
+                None => Err(unavailable(
+                    "saved facts: no folder to keep them in".to_string(),
+                )),
             })
             .as_ref()
-            .map_err(String::clone)
+            .map_err(SourceFailure::clone)
     }
 }
 
-fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, String> {
+fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, SourceFailure> {
     opened
         .and_then(|connection| {
             connection.busy_timeout(Duration::from_secs(5))?;
@@ -92,17 +95,20 @@ fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, String> 
 }
 
 impl FactHistory for SQLiteFactStore {
-    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, String> {
+    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, SourceFailure> {
         saved(self.connection()?, SINCE, [to_milliseconds(since) as i64])
     }
 }
 
 impl FactStore for SQLiteFactStore {
-    fn retrieve(&self) -> Result<Vec<SavedFact>, String> {
+    fn retrieve(&self) -> Result<Vec<SavedFact>, SourceFailure> {
         saved(self.connection()?, NEWEST, [])
     }
 
-    fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
+    fn insert(
+        &self,
+        changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>,
+    ) -> Result<(), SourceFailure> {
         let connection = self.connection()?;
         let transaction = rusqlite::Transaction::new_unchecked(
             connection,
@@ -146,7 +152,7 @@ fn saved(
     connection: &Connection,
     query: &str,
     parameters: impl Params,
-) -> Result<Vec<SavedFact>, String> {
+) -> Result<Vec<SavedFact>, SourceFailure> {
     let mut statement = connection.prepare(query).map_err(complaint)?;
     let rows = statement
         .query_map(parameters, columns)
@@ -170,9 +176,9 @@ fn columns(row: &Row) -> rusqlite::Result<Columns> {
     ))
 }
 
-fn saved_fact(columns: Columns) -> Result<SavedFact, String> {
+fn saved_fact(columns: Columns) -> Result<SavedFact, SourceFailure> {
     let (subject, key, value, since_ms, observed_ms) = columns;
-    let unreadable = |error: String| format!("saved facts: {error}");
+    let unreadable = |error: String| unavailable(format!("saved facts: {error}"));
     Ok(SavedFact {
         identity: environment::FactIdentity {
             subject: decode_subject(&subject).map_err(unreadable)?,
@@ -184,6 +190,13 @@ fn saved_fact(columns: Columns) -> Result<SavedFact, String> {
     })
 }
 
-fn complaint(error: rusqlite::Error) -> String {
-    format!("saved facts: {error}")
+fn complaint(error: rusqlite::Error) -> SourceFailure {
+    unavailable(format!("saved facts: {error}"))
+}
+
+fn unavailable(message: String) -> SourceFailure {
+    SourceFailure {
+        kind: FailureKind::Unavailable,
+        message,
+    }
 }

@@ -1,8 +1,8 @@
 use super::CompositionRoot;
 use crate::command::Answer;
-use environment::{Clock, CommandRunner, InspectionFailure, Pause, WatchLog};
+use environment::{Clock, CommandRunner, FileReader, InspectionFailure, Pause, WatchLog};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
@@ -25,6 +25,29 @@ impl CommandRunner for RunnerStub {
             .get(words[0])
             .cloned()
             .unwrap_or_else(|| Err(format!("{}: not installed", words[0])))
+    }
+}
+
+struct ReaderStub {
+    files: Mutex<HashMap<PathBuf, Vec<u8>>>,
+}
+
+impl FileReader for ReaderStub {
+    fn entries(&self, folder: &Path) -> Result<Vec<String>, String> {
+        let mut names: Vec<String> = self
+            .files
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|file| file.parent() == Some(folder))
+            .filter_map(|file| Some(file.file_name()?.to_string_lossy().into_owned()))
+            .collect();
+        names.sort();
+        Ok(names)
+    }
+
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, String> {
+        Ok(self.files.lock().unwrap()[file][offset as usize..].to_vec())
     }
 }
 
@@ -59,6 +82,7 @@ impl Pause for TriggerThatNeverFires {
 
 struct Outside {
     runner: RunnerStub,
+    reader: ReaderStub,
     log: LogSpy,
     state: Option<PathBuf>,
 }
@@ -71,6 +95,9 @@ impl Outside {
             runner: RunnerStub {
                 answers: Mutex::new(HashMap::new()),
             },
+            reader: ReaderStub {
+                files: Mutex::new(HashMap::new()),
+            },
             log: LogSpy {
                 written: Mutex::new(vec![]),
             },
@@ -82,12 +109,14 @@ impl Outside {
         let arguments: Vec<String> = words.iter().map(|word| word.to_string()).collect();
         CompositionRoot {
             runner: &self.runner,
+            reader: &self.reader,
             clock: &ClockStub,
             log: &self.log,
             interval_pause: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
-            home: self.state.clone(),
+            home: None,
             folder: "/work".to_string(),
+            xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
         }
         .run(&arguments)
     }
@@ -215,4 +244,30 @@ fn service_run_records_until_stopped() {
     let ran = outside.run(&["service", "run"]);
 
     assert_eq!(ran, Answer::success(String::new()));
+}
+
+#[test]
+fn service_run_saves_what_the_journals_report() {
+    let outside = Outside::new("service-saves");
+    let journal = outside
+        .state
+        .as_deref()
+        .unwrap()
+        .join("pwe/journal/omp-01a2.jsonl");
+    outside.reader.files.lock().unwrap().insert(
+        journal,
+        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+    );
+
+    outside.run(&["service", "run"]);
+    let history = outside.run(&["env", "history", "--output", "json"]);
+
+    assert!(
+        history.output.contains(concat!(
+            r#"{"subject":{"type":"session","harness":"omp","session":"01a2"},"#,
+            r#""key":"session.state","#
+        )),
+        "{}",
+        history.output
+    );
 }

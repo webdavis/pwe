@@ -11,9 +11,11 @@ use crate::sqlite_fact_store::SQLiteFactStore;
 use environment::{
     Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
     EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
-    LocalEnvironmentInspector, Pause, SavingEnvironmentInspector, Subject, WatchLog,
-    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
+    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
+    SavingEnvironmentInspector, Subject, WatchLog, git_branch_fact_mapper,
+    git_branch_fact_mapper::GitBranchFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
 };
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -21,12 +23,14 @@ pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause>;
 
 pub struct CompositionRoot<'a> {
     pub runner: &'a dyn CommandRunner,
+    pub reader: &'a dyn FileReader,
     pub clock: &'a dyn Clock,
     pub log: &'a dyn WatchLog,
     pub interval_pause: &'a StartIntervalPause,
     pub pwe: Option<PathBuf>,
     pub home: Option<PathBuf>,
     pub folder: String,
+    pub xdg_state_home: Option<OsString>,
 }
 
 impl CompositionRoot<'_> {
@@ -56,8 +60,16 @@ impl CompositionRoot<'_> {
         let environment = CompositeEnvironmentInspector {
             inspectors: &[&branch],
         };
-        let facts =
-            SQLiteFactStore::at(home.map(|home| home.join(".local/state/pwe/environment.sqlite")));
+        let state = self
+            .xdg_state_home
+            .as_ref()
+            .map(PathBuf::from)
+            .or_else(|| home.map(|home| home.join(".local/state")));
+        let facts = SQLiteFactStore::at(
+            state
+                .as_deref()
+                .map(|state| state.join("pwe/environment.sqlite")),
+        );
         let saving = SavingEnvironmentInspector {
             inner: &environment,
             store: &facts,
@@ -77,7 +89,19 @@ impl CompositionRoot<'_> {
             inspector: &falling_back,
             history: &facts,
         };
-        let reported = CompositeEnvironmentInspector { inspectors: &[] };
+        let journals = JournalEnvironmentClient::new(
+            self.reader,
+            state.as_deref().map(|state| state.join("pwe/journal")),
+        );
+        let events = OmpEventFactMapper::default();
+        let omp = ExternalEnvironmentInspector {
+            client: &journals,
+            mapper: &events,
+            clock: self.clock,
+        };
+        let reported = CompositeEnvironmentInspector {
+            inspectors: &[&omp],
+        };
         let recording = SavingEnvironmentInspector {
             inner: &reported,
             store: &facts,

@@ -18,6 +18,12 @@ describe("the pinned environment facts contract", () => {
           value: { total_bytes: 16, used_bytes: 8.5 },
           observedMs: 1765670400000,
         },
+        {
+          subject: { type: "pull_request", repository: "example-owner/lantern", number: 25 },
+          key: "pull_request.checks",
+          value: "failure",
+          observedMs: 1765670400000,
+        },
       ],
       failures: [
         { subject: work, key: "git.branch", kind: "refused", message: "git: not a repository\n" },

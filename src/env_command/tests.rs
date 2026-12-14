@@ -80,7 +80,10 @@ fn list_prints_each_failure_as_an_error_line_beside_the_facts_and_exits_1() {
     assert_eq!(
         answer.output,
         concat!(
-            r#"{"version":1,"facts":[],"failures":["git: not found","gh: no token"]}"#,
+            r#"{"version":1,"facts":[],"failures":["#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"git: not found"},"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"gh: no token"}"#,
+            r#"]}"#,
             "\n"
         )
     );

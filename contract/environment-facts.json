@@ -1,1 +1,1 @@
-{"version":1,"facts":[{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"feat/\"quoted\"","observed_ms":1765670400000}],"failures":["git: not a repository\u000a"]}
+{"version":1,"facts":[{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"feat/\"quoted\"","observed_ms":1765670400000}],"failures":[{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"git: not a repository\u000a"}]}

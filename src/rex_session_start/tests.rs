@@ -33,6 +33,7 @@ fn runner(setting: &str, rex: &str) -> RunnerSpy {
 fn make_sut(runner: &RunnerSpy) -> RexSessionStart<'_> {
     RexSessionStart {
         runner,
+        block: Some(OsStr::new("block:01a2")),
         bin_dir: None,
     }
 }
@@ -137,4 +138,20 @@ fn fails_unavailable_without_running_rex_when_rex_bin_dir_is_not_text() {
     assert_eq!(failure.kind, FailureKind::Unavailable);
     assert!(failure.message.contains("REX_BIN_DIR"), "{failure:?}");
     assert_eq!(runner.runs.borrow().len(), 0);
+}
+
+#[test]
+fn outside_rex_gives_no_text_and_runs_nothing() {
+    for block in [None, Some(OsStr::new(""))] {
+        let runner = runner("1\n", "You are in Rex.\n");
+        let sut = RexSessionStart {
+            block,
+            ..make_sut(&runner)
+        };
+
+        let text = sut.text("omp");
+
+        assert_eq!(text, Ok(String::new()));
+        assert_eq!(runner.runs.borrow().len(), 0);
+    }
 }

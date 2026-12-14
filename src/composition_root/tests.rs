@@ -128,6 +128,7 @@ impl Outside {
             home: None,
             folder: "/work".to_string(),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
+            rex_block: None,
             rex_bin_dir: None,
         }
         .run(&arguments)
@@ -323,6 +324,7 @@ impl Outside {
             home: None,
             folder: "/work".to_string(),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
+            rex_block: None,
             rex_bin_dir: None,
         }
     }
@@ -463,8 +465,17 @@ fn rex_session_start_prints_the_text_rex_gives_the_agent() {
     let outside = Outside::new("rex-session-start");
     outside.runner.answers("defaults", Ok("0\n"));
     outside.runner.answers("rex", Ok("Be kind.\n"));
+    let root = CompositionRoot {
+        rex_block: Some("block-1".into()),
+        ..outside.root()
+    };
 
-    let printed = outside.run(&["rex", "session-start", "--agent", "omp"]);
+    let printed = root.run(&[
+        "rex".to_string(),
+        "session-start".to_string(),
+        "--agent".to_string(),
+        "omp".to_string(),
+    ]);
 
     assert_eq!(printed, Answer::success("Be kind.\n".to_string()));
 }
@@ -477,6 +488,7 @@ fn rex_session_start_runs_the_rex_in_rex_bin_dir() {
         .runner
         .answers("/opt/rex/bin/rex", Ok("From the bin dir.\n"));
     let root = CompositionRoot {
+        rex_block: Some("block-1".into()),
         rex_bin_dir: Some("/opt/rex/bin".into()),
         ..outside.root()
     };
@@ -489,4 +501,15 @@ fn rex_session_start_runs_the_rex_in_rex_bin_dir() {
     ]);
 
     assert_eq!(printed, Answer::success("From the bin dir.\n".to_string()));
+}
+
+#[test]
+fn rex_session_start_gives_no_text_outside_rex() {
+    let outside = Outside::new("rex-outside");
+    outside.runner.answers("defaults", Ok("0\n"));
+    outside.runner.answers("rex", Ok("Be kind.\n"));
+
+    let printed = outside.run(&["rex", "session-start", "--agent", "omp"]);
+
+    assert_eq!(printed, Answer::success(String::new()));
 }

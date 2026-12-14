@@ -42,6 +42,7 @@ pub struct CompositionRoot<'a> {
     pub home: Option<PathBuf>,
     pub folder: String,
     pub xdg_state_home: Option<OsString>,
+    pub rex_block: Option<OsString>,
     pub rex_bin_dir: Option<OsString>,
 }
 
@@ -152,6 +153,7 @@ impl CompositionRoot<'_> {
         };
         let session_start = RexSessionStart {
             runner,
+            block: self.rex_block.as_deref(),
             bin_dir: self.rex_bin_dir.as_deref(),
         };
         let session_start = |agent: &str| session_start.text(agent);

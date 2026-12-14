@@ -14,7 +14,7 @@ export class PweEnvironmentInspector implements EnvironmentInspector {
       return failed("unavailable", `could not run pwe env list: ${(error as Error).message}`);
     }
     if (outcome.code !== 0 && outcome.code !== 1)
-      return failed("unknown", `pwe env list exited ${outcome.code}: ${outcome.stderr.trim()}`);
+      return failed("refused", `pwe env list exited ${outcome.code}: ${outcome.stderr.trim()}`);
     return decodeInspection(outcome.stdout);
   }
 }

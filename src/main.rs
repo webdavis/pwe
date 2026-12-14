@@ -23,7 +23,8 @@ use environment::{
     ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
     ScopedEnvironmentInspector, Subject, git_branch_fact_mapper,
-    git_branch_fact_mapper::GitBranchFactMapper, machine_memory_fact_mapper,
+    git_branch_fact_mapper::GitBranchFactMapper, machine_load_fact_mapper,
+    machine_load_fact_mapper::MachineLoadFactMapper, machine_memory_fact_mapper,
     machine_memory_fact_mapper::MachineMemoryFactMapper, machine_swap_fact_mapper,
     machine_swap_fact_mapper::MachineSwapFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
 };
@@ -89,8 +90,17 @@ fn main() -> ExitCode {
         mapper: &MachineSwapFactMapper,
         clock: &clock,
     };
+    let load_client = CommandEnvironmentClient {
+        runner: &runner,
+        command: machine_load_fact_mapper::COMMAND,
+    };
+    let load = ExternalEnvironmentInspector {
+        client: &load_client,
+        mapper: &MachineLoadFactMapper,
+        clock: &clock,
+    };
     let environment = CompositeEnvironmentInspector {
-        inspectors: &[&branch, &memory, &swap],
+        inspectors: &[&branch, &memory, &swap, &load],
     };
     let state = state_folder(
         std::env::var_os("XDG_STATE_HOME").as_deref(),

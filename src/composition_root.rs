@@ -114,7 +114,7 @@ impl CompositionRoot<'_> {
         };
         let sessions = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: Subject::is_reported,
+            scope: HarnessEventEnvironmentFactMapper::reports,
         };
         let listed = CompositeEnvironmentInspector {
             inspectors: &[&falling_back, &sessions],

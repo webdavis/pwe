@@ -127,7 +127,7 @@ describe("toHarnessEvents", () => {
     ]);
   });
 
-  test("ignores events outside the journal's six", () => {
+  test("ignores events it does not journal", () => {
     expect(toHarnessEvents("turn_end", {}, mainSession)).toEqual([]);
   });
 });

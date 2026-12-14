@@ -128,6 +128,7 @@ impl Outside {
             home: None,
             folder: "/work".to_string(),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
+            rex_bin_dir: None,
         }
         .run(&arguments)
     }
@@ -322,6 +323,7 @@ impl Outside {
             home: None,
             folder: "/work".to_string(),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
+            rex_bin_dir: None,
         }
     }
 }
@@ -465,4 +467,26 @@ fn rex_session_start_prints_the_text_rex_gives_the_agent() {
     let printed = outside.run(&["rex", "session-start", "--agent", "omp"]);
 
     assert_eq!(printed, Answer::success("Be kind.\n".to_string()));
+}
+
+#[test]
+fn rex_session_start_runs_the_rex_in_rex_bin_dir() {
+    let outside = Outside::new("rex-bin-dir");
+    outside.runner.answers("defaults", Ok("0\n"));
+    outside
+        .runner
+        .answers("/opt/rex/bin/rex", Ok("From the bin dir.\n"));
+    let root = CompositionRoot {
+        rex_bin_dir: Some("/opt/rex/bin".into()),
+        ..outside.root()
+    };
+
+    let printed = root.run(&[
+        "rex".to_string(),
+        "session-start".to_string(),
+        "--agent".to_string(),
+        "omp".to_string(),
+    ]);
+
+    assert_eq!(printed, Answer::success("From the bin dir.\n".to_string()));
 }

@@ -29,4 +29,10 @@ describe("toUsageEvents", () => {
       },
     ]);
   });
+
+  test("leaves plan out when the account has none", () => {
+    const [event] = toUsageEvents({ accounts: [anAccount({ plan: undefined })] }, "01a2");
+
+    expect(Object.keys(event!)).not.toContain("plan");
+  });
 });

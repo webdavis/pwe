@@ -51,6 +51,7 @@ Each is one fact mapper over one command, about `Subject::Machine`, read each ti
 | --- | --- | --- |
 | `machine.memory` | `memory_pressure` | `total_bytes`, `used_bytes` (active, wired and compressed together), `active_bytes`, `wired_bytes`, `compressed_bytes`, `free_percent` (the system's own figure) |
 | `machine.swap` | `sysctl -n vm.swapusage` | `total_bytes`, `used_bytes` |
+| `machine.load` | `sysctl -n vm.loadavg hw.logicalcpu` | `one_minute`, `five_minutes`, `fifteen_minutes` (load averages, not bytes), `cores` |
 
 The commands are macOS's. On another system each is reported as a failure that names its fact.
 

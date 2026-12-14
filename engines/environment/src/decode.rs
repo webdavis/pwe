@@ -32,6 +32,10 @@ pub fn decode_subject(raw: &str) -> Result<Subject, String> {
 fn subject(json: &Value) -> Option<Subject> {
     let part = |name: &str| json.get(name)?.as_str().map(str::to_string);
     match json.get("type")?.as_str()? {
+        "account" => Some(Subject::Account {
+            provider: part("provider")?,
+            account: part("account")?,
+        }),
         "folder" => Some(Subject::Folder {
             path: part("path")?,
         }),

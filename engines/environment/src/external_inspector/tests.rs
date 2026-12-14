@@ -62,6 +62,7 @@ fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
     ExternalEnvironmentInspector {
         client,
         subject: folder(),
+        key: "answer",
         map: answer_as_fact,
         clock: &FixedClock,
     }
@@ -69,6 +70,10 @@ fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
 
 fn failure(message: &str) -> InspectionFailure {
     InspectionFailure {
+        identity: FactIdentity {
+            subject: folder(),
+            key: "answer".to_string(),
+        },
         message: message.to_string(),
     }
 }
@@ -97,7 +102,7 @@ fn inspect_returns_the_facts_mapped_from_the_answer_and_the_time() {
 }
 
 #[test]
-fn inspect_reports_a_failure_of_its_client() {
+fn inspect_reports_a_failure_of_its_client_with_the_fact_it_could_not_read() {
     let client = ClientSpy {
         fetches: Cell::new(0),
         answer: Err("git: not found".to_string()),

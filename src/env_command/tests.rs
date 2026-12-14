@@ -22,6 +22,12 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> InspectorStub {
             failures: failures
                 .iter()
                 .map(|message| InspectionFailure {
+                    identity: FactIdentity {
+                        subject: Subject::Folder {
+                            path: "/work".to_string(),
+                        },
+                        key: "git.branch".to_string(),
+                    },
                     message: message.to_string(),
                 })
                 .collect(),

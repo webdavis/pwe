@@ -48,6 +48,7 @@ fn main() -> ExitCode {
                 .map(|folder| folder.to_string_lossy().into_owned())
                 .unwrap_or_default(),
         },
+        key: git_branch_query::KEY,
         map: git_branch_query::map,
         clock: &clock,
     };

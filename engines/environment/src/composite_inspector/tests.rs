@@ -38,6 +38,12 @@ fn finding(keys: &[&str]) -> InspectorStub {
 
 fn failure(message: &str) -> InspectionFailure {
     InspectionFailure {
+        identity: FactIdentity {
+            subject: Subject::Folder {
+                path: "/work".to_string(),
+            },
+            key: "git.branch".to_string(),
+        },
         message: message.to_string(),
     }
 }

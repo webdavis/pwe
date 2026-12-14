@@ -1,0 +1,20 @@
+import { describe, expect, test } from "bun:test";
+import { toHarnessEvents, type OmpSession } from "../../../src/harness-event-mapping.ts";
+
+const session: OmpSession = { id: "01a2", folder: "/work", agent: { kind: "main", id: "Main" } };
+
+function assistant(stopReason: string, errorMessage?: string) {
+  return { role: "assistant", content: [{ type: "text", text: "All set." }], stopReason, errorMessage };
+}
+
+describe("toHarnessEvents for agent_end", () => {
+  test("reports an agent whose last answer completed as done", () => {
+    const events = toHarnessEvents(
+      "agent_end",
+      { messages: [{ role: "user", content: "hi" }, assistant("stop")] },
+      session,
+    );
+
+    expect(events).toEqual([{ session: "01a2", event: "agent_end", outcome: "done" }]);
+  });
+});

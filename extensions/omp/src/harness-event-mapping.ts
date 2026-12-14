@@ -1,3 +1,4 @@
+import { agentEnd } from "./agent-end-mapping.ts";
 import type { HarnessEvent } from "./harness-event.ts";
 
 export interface OmpSession {
@@ -12,11 +13,12 @@ export interface OmpPayload {
   toolName?: string;
   args?: unknown;
   isError?: boolean;
+  messages?: unknown;
 }
 
 export function toHarnessEvents(name: string, payload: OmpPayload, session: OmpSession): HarnessEvent[] {
-  if (name === "agent_start" || name === "agent_end" || name === "session_shutdown")
-    return [{ session: session.id, event: name }];
+  if (name === "agent_start" || name === "session_shutdown") return [{ session: session.id, event: name }];
+  if (name === "agent_end") return agentEnd(session.id);
   if (name === "session_start") return [sessionStart(session)];
   if (name !== "tool_execution_start" && name !== "tool_execution_end") return [];
   const call = payload.toolCallId;

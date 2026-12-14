@@ -28,7 +28,7 @@ describe("JournalHarnessEventReporter", () => {
   test("numbers each line one more than the last", () => {
     const { reporter, appender, clock } = makeSUT();
 
-    for (const event of ["agent_start", "agent_end", "session_shutdown"] as const) {
+    for (const event of ["agent_start", "agent_start", "session_shutdown"] as const) {
       clock.time += 10;
       reporter.report({ session: "01a2", event });
     }
@@ -52,7 +52,7 @@ describe("JournalHarnessEventReporter", () => {
     clock.time = 1000;
 
     reporter.report({ session: "01a2", event: "agent_start" });
-    reporter.report({ session: "01a2", event: "agent_end" });
+    reporter.report({ session: "01a2", event: "agent_end", outcome: "done" });
     clock.time = 500;
     reporter.report({ session: "01b7", event: "session_start", folder: "/work" });
     reporter.report({ session: "01a2", event: "session_shutdown" });

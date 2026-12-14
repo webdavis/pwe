@@ -3,6 +3,6 @@
 {"version":1,"sequence":3,"at_ms":1765670402000,"harness":"omp","session":"01a2","event":"tool_execution_start","call":"toolu_1","tool":"bash","command":"git commit -m \"first\""}
 {"version":1,"sequence":1,"at_ms":1765670402500,"harness":"omp","session":"01b7","event":"session_start","folder":"/work","agent":"EnvFixes","parent":"01a2"}
 {"version":1,"sequence":4,"at_ms":1765670403000,"harness":"omp","session":"01a2","event":"tool_execution_end","call":"toolu_1","tool":"bash","failed":false}
-{"version":1,"sequence":5,"at_ms":1765670404000,"harness":"omp","session":"01a2","event":"agent_end"}
+{"version":1,"sequence":5,"at_ms":1765670404000,"harness":"omp","session":"01a2","event":"agent_end","outcome":"done"}
 {"version":1,"sequence":6,"at_ms":1765670405000,"harness":"omp","session":"01a2","event":"session_shutdown"}
 {"version":1,"sequence":2,"at_ms":1765670406000,"harness":"omp","session":"01b7","event":"report_failed","failed_event":"tool_execution_start","error":"omp gave no tool call id or tool name"}

@@ -10,12 +10,6 @@ describe("toHarnessEvents", () => {
     expect(events).toEqual([{ session: "01a2", event: "agent_start" }]);
   });
 
-  test("maps agent_end to an event with no extra fields", () => {
-    const events = toHarnessEvents("agent_end", {}, mainSession);
-
-    expect(events).toEqual([{ session: "01a2", event: "agent_end" }]);
-  });
-
   test("maps session_shutdown to an event with no extra fields", () => {
     const events = toHarnessEvents("session_shutdown", {}, mainSession);
 

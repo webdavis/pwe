@@ -29,7 +29,12 @@ const examples: [number, string, OmpPayload, OmpSession][] = [
   ],
   [1765670402500, "session_start", {}, subagent],
   [1765670403000, "tool_execution_end", { toolCallId: "toolu_1", toolName: "bash", isError: false }, main],
-  [1765670404000, "agent_end", {}, main],
+  [
+    1765670404000,
+    "agent_end",
+    { messages: [{ role: "assistant", content: [{ type: "text", text: "Committed." }], stopReason: "stop" }] },
+    main,
+  ],
   [1765670405000, "session_shutdown", {}, main],
   [1765670406000, "tool_execution_start", { toolName: "read" }, subagent],
 ];

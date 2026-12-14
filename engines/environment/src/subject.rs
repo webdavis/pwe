@@ -8,6 +8,6 @@ pub enum Subject {
 
 impl Subject {
     pub fn is_reported(&self) -> bool {
-        matches!(self, Subject::Session { .. })
+        matches!(self, Subject::Session { .. } | Subject::Account { .. })
     }
 }

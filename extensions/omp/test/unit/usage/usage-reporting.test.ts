@@ -71,14 +71,13 @@ describe("UsageReporting", () => {
     expect(reporter.reported).toEqual([]);
   });
 
-  test("writes nothing and does not throw when the read fails", async () => {
+  test("writes nothing and lets a read that fails reach its caller", async () => {
     const { sut, reporter, reader } = makeSUT();
     reader.read = async () => {
       throw new Error("usage endpoint down");
     };
 
-    await sut.notice("session_start", main, reader);
-
+    await expect(sut.notice("session_start", main, reader)).rejects.toThrow("usage endpoint down");
     expect(reporter.reported).toEqual([]);
   });
 
@@ -92,7 +91,7 @@ describe("UsageReporting", () => {
 
     for (const time of [1_000, 30_000, 61_000]) {
       clock.time = time;
-      await sut.notice("agent_end", main, reader);
+      await sut.notice("agent_end", main, reader).catch(() => undefined);
     }
 
     expect(reads).toBe(2);

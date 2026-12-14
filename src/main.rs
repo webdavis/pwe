@@ -23,7 +23,9 @@ use environment::{
     ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
     ScopedEnvironmentInspector, Subject, git_branch_fact_mapper,
-    git_branch_fact_mapper::GitBranchFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
+    git_branch_fact_mapper::GitBranchFactMapper, machine_memory_fact_mapper,
+    machine_memory_fact_mapper::MachineMemoryFactMapper, machine_swap_fact_mapper,
+    machine_swap_fact_mapper::MachineSwapFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
 };
 use interval_pause::IntervalPause;
 use local_file_reader::LocalFileReader;
@@ -69,8 +71,26 @@ fn main() -> ExitCode {
         mapper: &branch_mapper,
         clock: &clock,
     };
+    let memory_client = CommandEnvironmentClient {
+        runner: &runner,
+        command: machine_memory_fact_mapper::COMMAND,
+    };
+    let memory = ExternalEnvironmentInspector {
+        client: &memory_client,
+        mapper: &MachineMemoryFactMapper,
+        clock: &clock,
+    };
+    let swap_client = CommandEnvironmentClient {
+        runner: &runner,
+        command: machine_swap_fact_mapper::COMMAND,
+    };
+    let swap = ExternalEnvironmentInspector {
+        client: &swap_client,
+        mapper: &MachineSwapFactMapper,
+        clock: &clock,
+    };
     let environment = CompositeEnvironmentInspector {
-        inspectors: &[&branch],
+        inspectors: &[&branch, &memory, &swap],
     };
     let state = state_folder(
         std::env::var_os("XDG_STATE_HOME").as_deref(),

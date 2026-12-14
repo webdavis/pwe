@@ -8,7 +8,7 @@ export class OmpRexSessionStartObserver {
     omp.on("before_agent_start", async (event, ctx) => {
       if (ctx.agent.kind !== "main") return;
       const answer = await this.sessionStart.text();
-      if (answer.kind === "text") return { systemPrompt: [...event.systemPrompt, answer.text] };
+      if (answer.kind === "text" && answer.text) return { systemPrompt: [...event.systemPrompt, answer.text] };
     });
   }
 }

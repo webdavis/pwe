@@ -45,7 +45,7 @@ fn agent(
     let mut agent = Agent::new(harness.to_string(), session.to_string(), heard);
     if policy.allows(heard, now)
         && let Some(fact) = find(facts, "agent.state")
-        && let Some(state) = text(fact).and_then(known_state)
+        && let Some(state) = text(fact).and_then(|word| known_state(word, facts))
     {
         agent.state = Some(state);
         agent.since = fact.since;
@@ -56,11 +56,14 @@ fn agent(
     Some(agent)
 }
 
-fn known_state(word: &str) -> Option<State> {
+fn known_state(word: &str, facts: &[&SavedFact]) -> Option<State> {
     match word {
         "idle" => Some(State::Idle),
         "working" => Some(State::Working),
-        "blocked" => Some(State::Blocked),
+        "blocked" => Some(State::Blocked {
+            reason: piece_of(facts, "agent.wait", "reason"),
+            tool: piece_of(facts, "agent.wait", "tool"),
+        }),
         "done" => Some(State::Done),
         "error" => Some(State::Error),
         _ => None,
@@ -69,6 +72,16 @@ fn known_state(word: &str) -> Option<State> {
 
 fn text_of<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a str> {
     find(facts, key).and_then(text)
+}
+
+fn piece_of(facts: &[&SavedFact], key: &str, name: &str) -> Option<String> {
+    match &find(facts, key)?.value {
+        FactValue::Pieces(pieces) => match pieces.get(name)? {
+            FactValue::Text(text) => Some(text.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 fn find<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a SavedFact> {

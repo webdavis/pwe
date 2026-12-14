@@ -35,7 +35,14 @@ fn agents_are_listed_by_need_and_newest_first_within_a_state() {
             agent("done", State::Done, ago(1)),
             agent("idle", State::Idle, ago(1)),
             agent("error", State::Error, ago(1)),
-            agent("blocked", State::Blocked, ago(1)),
+            agent(
+                "blocked",
+                State::Blocked {
+                    reason: None,
+                    tool: None,
+                },
+                ago(1),
+            ),
         ],
         vec![],
         now(),

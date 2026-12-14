@@ -66,7 +66,7 @@ fn state_word(state: Option<&State>) -> &'static str {
         Some(State::Idle) => "idle",
         Some(State::Done) => "done",
         Some(State::Working) => "working",
-        Some(State::Blocked) => "blocked",
+        Some(State::Blocked { .. }) => "blocked",
         Some(State::Error) => "error",
         None => "unknown",
     }

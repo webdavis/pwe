@@ -416,3 +416,13 @@ fn a_usage_report_it_cannot_read_is_reported_whole() {
         );
     }
 }
+
+#[test]
+fn the_saved_example_usage_reports_map_to_the_saved_example_facts() {
+    let inspection = map(include_str!("../../../../contract/omp-usage-events.jsonl"));
+
+    assert_eq!(
+        format!("{}\n", crate::encode(&inspection)),
+        include_str!("../../../../contract/omp-usage-facts.json")
+    );
+}

@@ -35,6 +35,10 @@ impl GitHubPullRequestEnvironmentQuery {
             Self,
         )
     }
+
+    pub fn reports(subject: &Subject) -> bool {
+        matches!(subject, Subject::PullRequest { .. })
+    }
 }
 
 impl EnvironmentQuery for GitHubPullRequestEnvironmentQuery {

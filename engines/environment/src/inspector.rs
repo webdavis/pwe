@@ -1,6 +1,6 @@
 use crate::EnvironmentFact;
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Inspection {
     pub facts: Vec<EnvironmentFact>,
     pub failures: Vec<String>,

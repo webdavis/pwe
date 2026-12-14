@@ -32,21 +32,12 @@ fn row_of(agent: Agent, home: Option<&Path>) -> String {
 
 #[test]
 fn each_agent_is_a_row_with_its_columns_lined_up() {
-    let mut waiting = agent(
-        "omp",
-        "/Users/me/pwe",
-        State::NeedsYou {
-            kind: None,
-            text: None,
-        },
-        ago(180),
-    );
-    waiting.title = Some("Fix the login bug".to_string());
+    let waiting = agent("omp", "/Users/me/pwe", State::NeedsYou, ago(180));
     let working = agent("claude", "/tmp/x", State::Working, ago(5));
     assert_eq!(
         agent_view(&listing(vec![waiting, working], vec![]), None),
         Answer::success(
-            "needs you  3m  omp     /Users/me/pwe  Fix the login bug\n\
+            "needs you  3m  omp     /Users/me/pwe\n\
              working    5s  claude  /tmp/x\n"
                 .to_string()
         )
@@ -87,8 +78,7 @@ fn a_folder_inside_home_starts_with_a_tilde() {
 
 #[test]
 fn control_characters_from_agent_programs_are_not_printed() {
-    let mut odd = agent("omp", "/a\u{7}b", State::Working, ago(1));
-    odd.title = Some("red \u{1b}[31mtext".to_string());
+    let odd = agent("omp", "/a\u{7}b", State::Working, ago(1));
     let answer = agent_view(
         &listing(
             vec![odd],
@@ -96,7 +86,7 @@ fn control_characters_from_agent_programs_are_not_printed() {
         ),
         None,
     );
-    assert_eq!(answer.output, "working  1s  omp  /ab  red [31mtext\n");
+    assert_eq!(answer.output, "working  1s  omp  /ab\n");
     assert_eq!(answer.error, "pwe: codex: bad ]0;titlefile\n");
 }
 

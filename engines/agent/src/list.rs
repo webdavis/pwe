@@ -29,7 +29,7 @@ pub fn list(mut agents: Vec<Agent>, failures: Vec<String>, now: SystemTime) -> L
 }
 
 fn has_gone_idle(agent: &Agent, now: SystemTime) -> bool {
-    matches!(agent.state, State::Finished | State::Stopped)
+    agent.state == State::Finished
         && now
             .duration_since(agent.since)
             .is_ok_and(|age| age >= IDLE_AFTER)
@@ -37,14 +37,10 @@ fn has_gone_idle(agent: &Agent, now: SystemTime) -> bool {
 
 fn need(state: &State) -> u8 {
     match state {
-        State::NeedsYou { .. } => 0,
+        State::NeedsYou => 0,
         State::Failed => 1,
         State::Finished => 2,
-        State::Stopped => 3,
-        State::Retrying => 4,
-        State::Working => 5,
-        State::Busy => 6,
-        State::Idle => 7,
-        State::Ended => 8,
+        State::Working => 3,
+        State::Idle => 4,
     }
 }

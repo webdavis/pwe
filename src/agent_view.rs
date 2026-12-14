@@ -7,7 +7,7 @@ use agent::{Agent, Listing, State};
 use std::path::Path;
 use std::time::SystemTime;
 
-const COLUMNS: usize = 5;
+const COLUMNS: usize = 4;
 
 pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
     let rows: Vec<[String; COLUMNS]> = listing
@@ -33,7 +33,6 @@ fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS]
         age(now, agent.since),
         agent.program.to_string(),
         printable(&shown_folder(&agent.folder, home)),
-        agent.title.as_deref().map(printable).unwrap_or_default(),
     ]
 }
 
@@ -62,13 +61,9 @@ fn state_word(state: &State) -> &'static str {
     match state {
         State::Idle => "idle",
         State::Finished => "finished",
-        State::Stopped => "stopped",
         State::Working => "working",
-        State::NeedsYou { .. } => "needs you",
-        State::Busy => "busy",
-        State::Retrying => "retrying",
+        State::NeedsYou => "needs you",
         State::Failed => "failed",
-        State::Ended => "ended",
     }
 }
 

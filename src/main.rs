@@ -50,7 +50,7 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let pwe = std::env::current_exe().ok();
     let home = std::env::home_dir();
-    let list = || agent::list(&[], &[], SystemTime::now());
+    let list = || agent::list(vec![], vec![], SystemTime::now());
     let agents = AgentCommand {
         list: &list,
         home: home.as_deref(),

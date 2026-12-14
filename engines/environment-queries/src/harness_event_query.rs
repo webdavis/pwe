@@ -1,3 +1,4 @@
+mod open_waits;
 mod session_events;
 #[cfg(test)]
 mod tests;
@@ -7,6 +8,7 @@ use environment::{
     EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, FailureKind, Inspection,
     InspectionFailure, Subject, from_milliseconds,
 };
+use open_waits::OpenWaits;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -15,6 +17,7 @@ use std::time::SystemTime;
 #[derive(Default)]
 pub struct HarnessEventEnvironmentQuery {
     numbered: RefCell<HashMap<(String, String), u64>>,
+    waits: RefCell<OpenWaits>,
 }
 
 impl HarnessEventEnvironmentQuery {
@@ -31,6 +34,7 @@ impl EnvironmentQuery for HarnessEventEnvironmentQuery {
     fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
         let mut inspection = Inspection::default();
         let mut numbered = self.numbered.borrow_mut();
+        let mut waits = self.waits.borrow_mut();
         for line in answer.lines().filter(|line| !line.trim().is_empty()) {
             let event = Event::read(line);
             if let Some(event) = &event {
@@ -53,7 +57,11 @@ impl EnvironmentQuery for HarnessEventEnvironmentQuery {
             }
             let read = event
                 .ok_or_else(|| format!("unreadable line: {line}"))
-                .and_then(|event| event.facts());
+                .and_then(|event| {
+                    let mut facts = event.facts()?;
+                    facts.extend(waits.follow(&event));
+                    Ok(facts)
+                });
             match read {
                 Ok(facts) => inspection.facts.extend(facts),
                 Err(trouble) => inspection.failures.push(InspectionFailure {
@@ -119,8 +127,7 @@ impl Event {
                 self.json.get("failed_event").unwrap_or(&Value::Null),
                 self.json.get("error").unwrap_or(&Value::Null)
             )),
-            other => session_events::facts(self)
-                .ok_or_else(|| format!("unknown event \"{}\"", other.unwrap_or_default())),
+            _ => session_events::facts(self),
         }
     }
 }

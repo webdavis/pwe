@@ -12,15 +12,19 @@ function makeSUT() {
 }
 
 describe("OmpEventObserver", () => {
-  test("subscribes to the six journal events and session_switch", () => {
+  test("subscribes to the events it journals and session_switch", () => {
     const { omp } = makeSUT();
 
     expect([...omp.handlers.keys()].sort()).toEqual([
       "agent_end",
       "agent_start",
+      "plan_review_requested",
+      "plan_review_resolved",
       "session_shutdown",
       "session_start",
       "session_switch",
+      "tool_approval_requested",
+      "tool_approval_resolved",
       "tool_execution_end",
       "tool_execution_start",
     ]);

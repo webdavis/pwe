@@ -1,3 +1,4 @@
+import { toUsageReport } from "./omp-usage-mapping.ts";
 import type { UsageReader } from "./usage-reader.ts";
 import type { UsageReport } from "./usage-report.ts";
 
@@ -36,9 +37,9 @@ export class OmpUsageReader implements UsageReader {
     const { model, sessionManager, modelRegistry } = this.omp;
     if (!model) return undefined;
     modelRegistry.authStorage.oauth.accounts(model.provider, sessionManager.getSessionId());
-    await modelRegistry.authStorage.usage.reports({
+    const reports = await modelRegistry.authStorage.usage.reports({
       baseUrlResolver: (provider) => modelRegistry.getProviderBaseUrl?.(provider),
     });
-    return undefined;
+    return reports ? toUsageReport(reports) : undefined;
   }
 }

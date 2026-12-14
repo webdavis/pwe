@@ -1,12 +1,16 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, FactIdentity};
+use crate::{EnvironmentFact, FactIdentity, Subject};
 use std::time::SystemTime;
 
 pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
-pub fn map(answer: &str, observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
+pub fn map(
+    answer: &str,
+    _subject: &Subject,
+    observed: SystemTime,
+) -> Result<Vec<EnvironmentFact>, String> {
     let branch = answer.trim();
     if branch.is_empty() {
         return Ok(vec![]);

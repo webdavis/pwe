@@ -1,6 +1,12 @@
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FactCachePolicy {
     pub max_age: Duration,
+}
+
+impl FactCachePolicy {
+    pub fn allows(&self, observed: SystemTime, now: SystemTime) -> bool {
+        now.duration_since(observed).unwrap_or_default() <= self.max_age
+    }
 }

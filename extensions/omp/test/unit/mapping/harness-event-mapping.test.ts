@@ -62,4 +62,14 @@ describe("toHarnessEvent", () => {
 
     expect(event).toEqual({ session: "01a2", event: "session_start", folder: "/work" });
   });
+
+  test("maps tool_execution_start to an event naming the call and the tool", () => {
+    const event = toHarnessEvent(
+      "tool_execution_start",
+      { toolCallId: "toolu_1", toolName: "read", args: { path: "a.ts" } },
+      mainSession,
+    );
+
+    expect(event).toEqual({ session: "01a2", event: "tool_execution_start", call: "toolu_1", tool: "read" });
+  });
 });

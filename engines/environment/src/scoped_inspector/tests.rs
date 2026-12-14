@@ -83,3 +83,16 @@ fn inspect_drops_a_failure_that_names_a_fact_outside_its_scope() {
         vec![failure(Some(session())), failure(None)]
     );
 }
+
+#[test]
+fn what_harnesses_report_is_about_sessions_and_accounts() {
+    let account = Subject::Account {
+        provider: "anthropic".to_string(),
+        account: "me@example.com".to_string(),
+    };
+
+    assert!(account.is_reported());
+    assert!(session().subject.is_reported());
+    assert!(!folder().subject.is_reported());
+    assert!(!Subject::Machine.is_reported());
+}

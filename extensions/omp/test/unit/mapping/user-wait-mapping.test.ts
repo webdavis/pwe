@@ -41,4 +41,17 @@ describe("toHarnessEvents for waits on the user", () => {
       { session: "01a2", event: "user_wait_start", reason: "question", call: "toolu_3", tool: "ask" },
     ]);
   });
+
+  test("maps the end of an ask call to the end of the wait for its answer and the call's end", () => {
+    const events = toHarnessEvents(
+      "tool_execution_end",
+      { toolCallId: "toolu_3", toolName: "ask", isError: false },
+      session,
+    );
+
+    expect(events).toEqual([
+      { session: "01a2", event: "user_wait_end", reason: "question", call: "toolu_3", tool: "ask" },
+      { session: "01a2", event: "tool_execution_end", call: "toolu_3", tool: "ask", failed: false },
+    ]);
+  });
 });

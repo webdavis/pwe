@@ -94,6 +94,10 @@ The extension shows pwe's facts inside omp and reports omp's events to pwe. It i
 - **Installing**: the extension is an omp plugin. `omp plugin link extensions/omp` loads it from a checkout.
 - **`index.ts`**: builds the real types and hands them to each other.
 
+## The whole path
+
+`just e2e` runs one real omp session, with the extension and the service, against a scratch state folder, and checks that `pwe env list` and `pwe env history` then show the session, its states and its tool call. It needs omp signed in and takes about twenty seconds, so it is run by hand before a pull request and after an omp upgrade, and never in CI.
+
 ## The two formats
 
 pwe and a tool share two formats, and nothing else: the fact, as JSON, and the journal line. Each carries a version number. `contract/` holds saved examples of both. The Rust tests and the TypeScript tests read the same examples, so neither side can change a format alone.
@@ -115,7 +119,6 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-16. An end-to-end test against a real omp session.
 
 ## Undecided
 

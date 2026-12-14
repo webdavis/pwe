@@ -53,7 +53,7 @@ fn encode_failure(failure: &InspectionFailure) -> String {
     }
 }
 
-fn encode_value(value: &FactValue) -> String {
+pub fn encode_value(value: &FactValue) -> String {
     match value {
         FactValue::Text(raw) => text(raw),
     }

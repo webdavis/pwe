@@ -84,6 +84,40 @@ const BRANCH_MAIN: &str = concat!(
 );
 
 #[test]
+fn env_list_shows_what_it_remembers_and_the_failure_when_a_source_fails() {
+    let outside = Outside::new("list-falls-back");
+    outside.runner.answers("git", Ok("main\n"));
+    outside.run(&["env", "list", "--output", "json"]);
+    outside.runner.answers("git", Err("git: not a repository"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed.output.contains(concat!(
+            r#""key":"git.branch","value":"main","#,
+            r#""observed_ms":1765670500000}"#
+        )),
+        "{}",
+        listed.output
+    );
+    assert!(
+        listed
+            .output
+            .contains(r#""key":"git.branch","message":"git: not a repository"}"#),
+        "{}",
+        listed.output
+    );
+    assert!(
+        listed
+            .error
+            .contains("pwe: git.branch: git: not a repository\n"),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}
+
+#[test]
 fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
     let mut outside = Outside::new("list-cannot-save");
     outside.state = None;

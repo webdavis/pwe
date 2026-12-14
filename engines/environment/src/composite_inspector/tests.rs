@@ -1,6 +1,7 @@
 use super::CompositeEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection, InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
 };
 use std::time::SystemTime;
 
@@ -22,7 +23,7 @@ fn fact(key: &str) -> EnvironmentFact {
             },
             key: key.to_string(),
         },
-        value: "value".to_string(),
+        value: FactValue::Text("value".to_string()),
         observed: SystemTime::UNIX_EPOCH,
     }
 }

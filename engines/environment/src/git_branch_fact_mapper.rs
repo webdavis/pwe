@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, FactIdentity, Subject};
+use crate::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::time::SystemTime;
 
 pub const KEY: &str = "git.branch";
@@ -22,7 +22,7 @@ pub fn map(
             subject: subject.clone(),
             key: KEY.to_string(),
         },
-        value: branch.to_string(),
+        value: FactValue::Text(branch.to_string()),
         observed,
     }])
 }

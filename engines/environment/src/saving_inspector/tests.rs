@@ -1,7 +1,7 @@
 use super::SavingEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactChange, FactIdentity, FactStore, Inspection,
-    InspectionFailure, SavedFact, Subject,
+    EnvironmentFact, EnvironmentInspector, FactChange, FactIdentity, FactStore, FactValue,
+    Inspection, InspectionFailure, SavedFact, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -51,7 +51,7 @@ fn branch() -> FactIdentity {
 fn observed(value: &str, seconds: u64) -> EnvironmentFact {
     EnvironmentFact {
         identity: branch(),
-        value: value.to_string(),
+        value: FactValue::Text(value.to_string()),
         observed: at(seconds),
     }
 }
@@ -59,7 +59,7 @@ fn observed(value: &str, seconds: u64) -> EnvironmentFact {
 fn saved(value: &str, since: u64, observed: u64) -> SavedFact {
     SavedFact {
         identity: branch(),
-        value: value.to_string(),
+        value: FactValue::Text(value.to_string()),
         since: at(since),
         observed: at(observed),
     }

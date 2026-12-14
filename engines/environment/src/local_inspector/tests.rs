@@ -1,7 +1,7 @@
 use super::LocalEnvironmentInspector;
 use crate::{
     Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity,
-    FactStore, InspectionFailure, SavedFact, Subject,
+    FactStore, FactValue, InspectionFailure, SavedFact, Subject,
 };
 use std::time::{Duration, SystemTime};
 
@@ -43,7 +43,7 @@ fn identity(key: &str) -> FactIdentity {
 fn saved(key: &str, observed: u64) -> SavedFact {
     SavedFact {
         identity: identity(key),
-        value: "value".to_string(),
+        value: FactValue::Text("value".to_string()),
         since: at(1),
         observed: at(observed),
     }
@@ -52,7 +52,7 @@ fn saved(key: &str, observed: u64) -> SavedFact {
 fn fact(key: &str, observed: u64) -> EnvironmentFact {
     EnvironmentFact {
         identity: identity(key),
-        value: "value".to_string(),
+        value: FactValue::Text("value".to_string()),
         observed: at(observed),
     }
 }

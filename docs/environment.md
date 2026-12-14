@@ -1,0 +1,116 @@
+# Environment
+
+`pwe env list` prints the facts of the owner's development environment as JSON: branches, pull requests, what each agent is running. pwe holds every rule. A tool that shows the facts, such as the omp extension, holds none.
+
+`<Name>` is a trait. `name()` is a method or a plain function.
+
+## Packages
+
+| Package | Path | May use |
+| --- | --- | --- |
+| program | repo root | the cores, `serde_json`, `rusqlite` |
+| environment core | `engines/environment` | the standard library |
+| omp extension | `extensions/omp` | omp's extension interface |
+
+The environment core and the agent core do not use each other.
+
+## The core
+
+- `EnvironmentFact` is one thing that is true about the environment: its key, its value, and when it was observed.
+- `<EnvironmentInspector>` answers with facts. `inspect()` is its only method. Everything that wants facts asks one, and never learns where they came from.
+- `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
+- `EnvironmentQuery` is one question: what to fetch, and `map()`, a plain function from the raw answer to facts. The core never learns the shape of a tool's output.
+- `<FactStore>` keeps facts: `insert()` adds, `retrieve()` returns the newest fact for each key. `<FactHistory>` returns the facts observed since a given time. Nothing is overwritten.
+- `FactCachePolicy` says whether a saved fact is still fresh enough to show.
+
+Five inspectors implement `<EnvironmentInspector>`:
+
+| Inspector | Built from | What `inspect()` does |
+| --- | --- | --- |
+| `ExternalEnvironmentInspector` | a client, a query | Fetches, then maps. |
+| `LocalEnvironmentInspector` | a store, a policy | Returns the saved facts the policy allows. |
+| `CompositeEnvironmentInspector` | many inspectors | Asks each and returns every fact. One that fails does not hide the others. |
+| `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector and saves each fact whose value differs from the newest saved one. |
+| `FallbackEnvironmentInspector` | two inspectors | Asks the first, and the second only when the first fails. |
+
+The last three hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
+
+The core takes every fact as a value, the current time included.
+
+## The program
+
+- **Clients**: `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads a harness's journal through `<FileReader>` and returns the entries it has not returned before.
+- **Machine**: `ProcessCommandRunner`, `SystemHTTPClient` and `LocalFileReader` implement those three traits. They hold no rules.
+- **Queries**: one file for each question, such as the current git branch.
+- **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table. It refuses a second fact with the same key and observed time.
+- **Presentation**: `encode()`, a plain function from facts to JSON.
+- **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>`.
+- **`main.rs`**: builds the real types and hands them to each other.
+- **The service**: a second program entry that asks a `SavingEnvironmentInspector` again and again, so facts are recorded while no one is asking. Its loop is a type with its own tests; the entry only builds and starts it.
+
+Adding a fact is one new query file and its lines in `main.rs`.
+
+## What a harness reports
+
+An agent program is the only thing that knows what its agents are doing, so it says so itself, as it happens.
+
+1. A small piece of pwe runs inside the harness: an extension for omp, hooks for Claude Code and Codex.
+2. On each event, such as a turn starting or a tool call ending, it appends one line to a journal file. Each session has its own journal, and each line carries a running number.
+3. `JournalEnvironmentClient` reads the new lines. The harness's query maps each line, on its own, to the facts it establishes, each with the time the harness observed it.
+4. `SavingEnvironmentInspector` saves them.
+
+The newest saved fact for a key is what is true now. The earlier ones are the history.
+
+When the service starts it reads every journal from the top. A fact already saved has the same key and observed time, so the store refuses it. Nothing is saved twice, and nothing is lost while the service was not running. A missing running number means the harness lost an event, and pwe reports it.
+
+Adding an agent program is one query file and that program's hooks.
+
+## The omp extension
+
+The extension shows pwe's facts inside omp and reports omp's events to pwe. It is written in TypeScript and holds no rules.
+
+- **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list` through `<CommandRunner>` (`OmpCommandRunner`) and decodes the JSON. A plain function turns facts into rows, and `EnvironmentPanel` draws them.
+- **Reporting**: `OmpEventObserver` listens to omp and hands each event to `<HarnessEventReporter>`. `JournalHarnessEventReporter` appends it to the journal through `<FileAppender>`.
+- **`index.ts`**: builds the real types and hands them to each other.
+
+## The two formats
+
+pwe and a tool share two formats, and nothing else: the fact, as JSON, and the journal line. Each carries a version number. `contract/` holds saved examples of both. The Rust tests and the TypeScript tests read the same examples, so neither side can change a format alone.
+
+## Rejected
+
+| Idea | Why |
+| --- | --- |
+| Working out afterwards which agent made a git change, from git's logs and the harness's session files | It guesses. Over 15 days it named the wrong session for 287 of 2,169 changes it called certain. |
+| A confidence label on each fact | A fact reported by the thing that acted needs none. |
+| Reading a harness's session files | They are written for the harness, change without notice, and are read after the fact. |
+| A separate model for sessions | An agent's activity is a fact about the environment. |
+| The same rules written again in the extension | Two copies drift apart. |
+| A second store for history | Two copies drift apart. The store that never overwrites is the history. |
+| Saving the journal position | A crash between reading and saving would lose events. Reading again is safe because the store refuses a repeat. |
+
+## Not built yet
+
+Each line is one pull request, in this order. Delete a line when it is built.
+
+1. `EnvironmentFact`, `<EnvironmentInspector>`, `<EnvironmentClient>`, `EnvironmentQuery`, `ExternalEnvironmentInspector`.
+2. `<CommandRunner>`, `ProcessCommandRunner`, `CommandEnvironmentClient`.
+3. The git branch query.
+4. `CompositeEnvironmentInspector`.
+5. `encode()` and the saved example facts.
+6. `EnvCommand`: `pwe env list`.
+7. `<FactStore>`, `<FactHistory>`, `SQLiteFactStore`.
+8. `SavingEnvironmentInspector`.
+9. `LocalEnvironmentInspector`, `FactCachePolicy`, `FallbackEnvironmentInspector`.
+10. `pwe env history`.
+11. `<FileReader>`, `LocalFileReader`, `JournalEnvironmentClient`, the saved example journal lines.
+12. The omp query.
+13. The service.
+14. The extension's reporting, and the command that installs it.
+15. The extension's showing.
+16. An end-to-end test against a real omp session.
+
+## Undecided
+
+- Whether an agent's state comes from the agent core, fed by the journal through `<StatusSource>`, or becomes an environment fact. It must be settled before the omp query.
+- `docs/architecture.md` names the shared readers `<Disk>` and `<Programs>`. This plan names them `<FileReader>` and `<CommandRunner>`. One pair of names should remain.

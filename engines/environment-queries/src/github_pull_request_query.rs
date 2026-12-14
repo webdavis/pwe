@@ -53,13 +53,19 @@ impl EnvironmentQuery for GitHubPullRequestEnvironmentQuery {
 fn facts(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
     let json: Value = serde_json::from_str(answer).ok()?;
     let mut facts = vec![];
-    for node in json.pointer("/data/mine/nodes")?.as_array()? {
-        facts.extend(pull_request(node, observed)?);
+    for (list, requested) in [("mine", false), ("reviewing", true)] {
+        for node in json.pointer(&format!("/data/{list}/nodes"))?.as_array()? {
+            facts.extend(pull_request(node, requested, observed)?);
+        }
     }
     Some(facts)
 }
 
-fn pull_request(node: &Value, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
+fn pull_request(
+    node: &Value,
+    requested: bool,
+    observed: SystemTime,
+) -> Option<Vec<EnvironmentFact>> {
     let subject = Subject::PullRequest {
         repository: text(node.pointer("/repository/nameWithOwner")?)?,
         number: node.get("number")?.as_u64()?,
@@ -83,7 +89,7 @@ fn pull_request(node: &Value, observed: SystemTime) -> Option<Vec<EnvironmentFac
             Some(word(node.get("mergeStateStatus")?)?),
         ),
         ("pull_request.checks", checks),
-        ("pull_request.review_requested", Some(false.to_string())),
+        ("pull_request.review_requested", Some(requested.to_string())),
         ("pull_request.title", Some(text(node.get("title")?)?)),
         ("pull_request.url", Some(text(node.get("url")?)?)),
     ];

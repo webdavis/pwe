@@ -24,6 +24,19 @@ export class OmpEventObserver {
     try {
       const event = toHarnessEvent(name === "session_switch" ? "session_start" : name, payload, sessionOf(ctx));
       if (event) this.reporter.report(event);
+    } catch (error) {
+      this.reportFailure(name, error, ctx);
+    }
+  }
+
+  private reportFailure(name: string, error: unknown, ctx: ExtensionContext): void {
+    try {
+      this.reporter.report({
+        session: ctx.sessionManager.getSessionId(),
+        event: "report_failed",
+        failed_event: name,
+        error: error instanceof Error ? error.message : String(error),
+      });
     } catch {}
   }
 }

@@ -41,4 +41,13 @@ describe("presentInspection", () => {
 
     expect(lines).toEqual(["folder /work", "  machine.memory  total_bytes=16 used.bytes=8.5 used.label=half"]);
   });
+
+  test("names a subject of an unknown type as unknown, with its type name", () => {
+    const lines = presentInspection({
+      facts: [fact("image", "alpine", { type: "unknown", name: "container" })],
+      failures: [],
+    });
+
+    expect(lines).toEqual(["unknown subject type container", "  image  alpine"]);
+  });
 });

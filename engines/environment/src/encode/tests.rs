@@ -54,7 +54,7 @@ fn each_fact_carries_its_subject_its_key_its_value_and_when_it_was_observed() {
 }
 
 #[test]
-fn each_failure_is_listed() {
+fn each_failure_carries_the_fact_it_names_and_its_message() {
     let inspection = Inspection {
         facts: vec![],
         failures: vec![failure("git: not found"), failure("gh: no token")],
@@ -62,7 +62,12 @@ fn each_failure_is_listed() {
 
     assert_eq!(
         encode(&inspection),
-        r#"{"version":1,"facts":[],"failures":["git: not found","gh: no token"]}"#
+        concat!(
+            r#"{"version":1,"facts":[],"failures":["#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"git: not found"},"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"gh: no token"}"#,
+            r#"]}"#
+        )
     );
 }
 
@@ -78,7 +83,9 @@ fn quotes_backslashes_and_control_characters_are_escaped() {
         concat!(
             r#"{"version":1,"facts":["#,
             r#"{"subject":{"type":"folder","path":"/work"},"key":"a\"b","value":"c\\d\u000a","observed_ms":0}"#,
-            r#"],"failures":["tab\u0009and\u0001"]}"#
+            r#"],"failures":["#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"tab\u0009and\u0001"}"#,
+            r#"]}"#
         )
     );
 }

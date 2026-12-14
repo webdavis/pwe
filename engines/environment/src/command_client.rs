@@ -10,6 +10,8 @@ pub struct CommandEnvironmentClient<'a> {
 
 impl EnvironmentClient for CommandEnvironmentClient<'_> {
     fn fetch(&self) -> Result<String, String> {
-        self.runner.run(self.command)
+        self.runner
+            .run(self.command)
+            .map_err(|failure| failure.message)
     }
 }

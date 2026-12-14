@@ -1,14 +1,14 @@
 use super::CommandEnvironmentClient;
-use crate::{CommandRunner, EnvironmentClient};
+use crate::{CommandRunner, EnvironmentClient, FailureKind, SourceFailure};
 use std::cell::RefCell;
 
 struct RunnerSpy {
     runs: RefCell<Vec<Vec<String>>>,
-    answer: Result<String, String>,
+    answer: Result<String, SourceFailure>,
 }
 
 impl CommandRunner for RunnerSpy {
-    fn run(&self, words: &[&str]) -> Result<String, String> {
+    fn run(&self, words: &[&str]) -> Result<String, SourceFailure> {
         let words = words.iter().map(|word| word.to_string()).collect();
         self.runs.borrow_mut().push(words);
         self.answer.clone()
@@ -18,7 +18,10 @@ impl CommandRunner for RunnerSpy {
 fn runner_answering(answer: Result<&str, &str>) -> RunnerSpy {
     RunnerSpy {
         runs: RefCell::new(vec![]),
-        answer: answer.map(str::to_string).map_err(str::to_string),
+        answer: answer.map(str::to_string).map_err(|message| SourceFailure {
+            kind: FailureKind::Refused,
+            message: message.to_string(),
+        }),
     }
 }
 

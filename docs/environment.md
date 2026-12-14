@@ -28,7 +28,7 @@ The environment core and the agent core do not use each other.
 - `<FactStore>` keeps saved facts. `retrieve()` returns the newest for each identity. `insert()` takes changes: a value that began, or a saved value observed again. `<FactHistory>` returns the saved facts since a given time.
 - `FactCachePolicy` says whether a saved fact is still fresh enough to show: it holds the greatest age allowed, counted from when the fact was last observed. `main.rs` sets one day.
 
-Five inspectors implement `<EnvironmentInspector>`:
+Six inspectors implement `<EnvironmentInspector>`:
 
 | Inspector | Built from | What `inspect()` does |
 | --- | --- | --- |
@@ -36,19 +36,21 @@ Five inspectors implement `<EnvironmentInspector>`:
 | `LocalEnvironmentInspector` | a store, a policy, a clock | Returns the saved facts the policy allows, each observed when it was last seen. |
 | `CompositeEnvironmentInspector` | many inspectors | Asks each and returns every fact. One that fails does not hide the others. |
 | `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector. Saves a value that began, continues a saved value found again, and saves nothing for a fact no newer than the saved one. A fact it could not save is still returned, beside a failure that names it. |
+| `ScopedEnvironmentInspector` | an inspector, a scope | Keeps the facts, and the failures that name a fact, whose subject is in its scope. |
 | `FallbackEnvironmentInspector` | two inspectors | Asks the first. When it reports failures, asks the second and adds its fact for each fact a failure names. The failures stay, so a reader can tell a remembered fact from one just read. |
 
-The last three hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
+The last four hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
 
 The core reads the time only through `<Clock>`, and reaches the machine only through `<CommandRunner>`, `<HTTPClient>` and `<FileReader>`.
 
 ## The program
 
-- **Machine**: `ProcessCommandRunner`, `SystemHTTPClient`, `LocalFileReader` and `SystemClock` implement the core's machine traits. They hold no rules.
+- **Machine**: `ProcessCommandRunner`, `SystemHTTPClient`, `LocalFileReader`, `SystemClock`, `IntervalPause` and `StderrWatchLog` implement the core's machine traits. They hold no rules.
 - **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table, in `~/.local/state/pwe/environment.sqlite`. It opens the file the first time it is asked, so a command that reads no facts makes no file. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`.
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>` for `pwe env list` and one `<FactHistory>` for `pwe env history`, which prints every value each fact has held, oldest first. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` or `pwe env history` alone is a usage failure that names the flag.
 - **`main.rs`**: builds the real types and hands them to each other.
-- **The service**: a second program entry that asks a `SavingEnvironmentInspector` again and again, so facts are recorded while no one is asking. Its loop is a type with its own tests; the entry only builds and starts it.
+- **The service**: `pwe service run` asks a `SavingEnvironmentInspector` again and again, once a second, so what the harnesses report is saved while no one is asking. Its loop is `EnvironmentWatch`, in the core, with its own tests: it inspects, records the failures when they differ from the round before, and pauses. `pwe service get launch-agent` prints the launch agent that keeps it going.
+- **State**: saved facts and journals live under `$XDG_STATE_HOME/pwe`, or `~/.local/state/pwe`.
 
 Adding a fact is one new query file and its lines in `main.rs`.
 
@@ -95,13 +97,13 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-13. `LocalFileReader` and the service, and showing saved session facts in `pwe env list`.
 14. The extension's reporting, and the command that installs it.
 15. The extension's showing.
 16. An end-to-end test against a real omp session.
 
 ## Undecided
 
+- How long to keep journals and history. 100,020 events became 100,040 saved facts in a 28 MB file.
 - A gap in a session's running numbers is noticed only among the lines read together. A gap that falls between two reads is noticed when the journals are next read from the top.
 - omp's events for an agent that is blocked on an approval or a question are not mapped yet.
 - An agent's state from its harness is an environment fact (`agent.state`). Whether the agent core's `pwe agent list` should also be fed from it through `<StatusSource>` is open.

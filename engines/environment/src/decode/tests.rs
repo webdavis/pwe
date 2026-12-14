@@ -22,3 +22,14 @@ fn a_value_of_a_shape_pwe_does_not_have_is_refused() {
         assert_eq!(decode_value(raw), Err(format!("unknown value: {raw}")));
     }
 }
+
+#[test]
+fn a_number_value_is_written_as_a_json_number_and_read_back() {
+    for (value, json) in [
+        (FactValue::Number(17_179_869_184.0), "17179869184"),
+        (FactValue::Number(1.52), "1.52"),
+    ] {
+        assert_eq!(encode_value(&value), json);
+        assert_eq!(decode_value(json), Ok(value));
+    }
+}

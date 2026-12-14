@@ -1,12 +1,12 @@
 use crate::{EnvironmentFact, FactIdentity};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct InspectionFailure {
     pub identity: Option<FactIdentity>,
     pub message: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Inspection {
     pub facts: Vec<EnvironmentFact>,
     pub failures: Vec<InspectionFailure>,

@@ -75,3 +75,18 @@ fn each_state_a_harness_reports_is_the_agent_state() {
         assert_eq!(state_of(word), Some(state), "{word}");
     }
 }
+
+#[test]
+fn a_session_that_ended_is_not_listed() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "ended", ago(10)),
+            saved("01a2", "agent.state", "done", ago(30)),
+            saved("01b7", "session.state", "live", ago(60)),
+            saved("01b7", "agent.state", "idle", ago(60)),
+        ]),
+        now(),
+    );
+    let sessions: Vec<_> = listing.agents.iter().map(|agent| &agent.session).collect();
+    assert_eq!(sessions, ["01b7"]);
+}

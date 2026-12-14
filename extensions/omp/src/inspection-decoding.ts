@@ -46,5 +46,5 @@ function subjectOf(subject: Json): Subject {
   if (subject.type === "account")
     return { type: "account", provider: subject.provider as string, account: subject.account as string };
   if (subject.type === "folder") return { type: "folder", path: subject.path as string };
-  return { type: "unknown", name: String(subject.type) };
+  return { type: "unknown", name: String(subject.type), raw: JSON.stringify(subject) };
 }

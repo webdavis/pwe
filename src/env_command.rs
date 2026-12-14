@@ -4,7 +4,8 @@ mod tests;
 use crate::command::{Answer, Command};
 use crate::failure_line::failure_line;
 use crate::printable::printable;
-use environment::{EnvironmentInspector, FactHistory, encode, encode_history};
+use environment::{EnvironmentInspector, FactHistory};
+use environment_json::{encode, encode_history};
 use std::time::SystemTime;
 
 const USAGE: &str = "  pwe env list --output json

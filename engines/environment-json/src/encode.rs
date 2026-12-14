@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, FactValue, Inspection, InspectionFailure, SavedFact, Subject};
+use environment::{EnvironmentFact, FactValue, Inspection, InspectionFailure, SavedFact, Subject};
 use std::time::SystemTime;
 
 pub fn encode(inspection: &Inspection) -> String {

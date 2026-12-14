@@ -1,0 +1,73 @@
+use super::GitHubPullRequestEnvironmentQuery;
+use environment::{
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, Subject,
+};
+use serde_json::{Value, json};
+use std::time::SystemTime;
+
+fn lantern(number: u64) -> Subject {
+    Subject::PullRequest {
+        repository: "example-owner/lantern".to_string(),
+        number,
+    }
+}
+
+fn fact(subject: &Subject, key: &str, value: &str) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: subject.clone(),
+            key: key.to_string(),
+        },
+        value: FactValue::Text(value.to_string()),
+        observed: SystemTime::UNIX_EPOCH,
+    }
+}
+
+fn pull_request(number: u64) -> Value {
+    json!({
+        "repository": {"nameWithOwner": "example-owner/lantern"},
+        "number": number,
+        "title": "Add a lamp to the porch",
+        "url": format!("https://github.com/example-owner/lantern/pull/{number}"),
+        "state": "OPEN",
+        "isDraft": false,
+        "reviewDecision": "CHANGES_REQUESTED",
+        "mergeStateStatus": "BLOCKED",
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "PENDING"}}}]}
+    })
+}
+
+fn answer(mine: Vec<Value>, reviewing: Vec<Value>) -> String {
+    json!({"data": {"mine": {"nodes": mine}, "reviewing": {"nodes": reviewing}}}).to_string()
+}
+
+fn mapped(answer: &str) -> Inspection {
+    GitHubPullRequestEnvironmentQuery.map(answer, SystemTime::UNIX_EPOCH)
+}
+
+#[test]
+fn map_reads_each_of_my_open_pull_requests_as_what_github_said_in_lower_case_words() {
+    let inspection = mapped(&answer(vec![pull_request(25)], vec![]));
+
+    let pull = lantern(25);
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                fact(&pull, "pull_request.state", "open"),
+                fact(&pull, "pull_request.draft", "false"),
+                fact(&pull, "pull_request.review_decision", "changes_requested"),
+                fact(&pull, "pull_request.merge_state", "blocked"),
+                fact(&pull, "pull_request.checks", "pending"),
+                fact(&pull, "pull_request.review_requested", "false"),
+                fact(&pull, "pull_request.title", "Add a lamp to the porch"),
+                fact(
+                    &pull,
+                    "pull_request.url",
+                    "https://github.com/example-owner/lantern/pull/25"
+                ),
+            ],
+            failures: vec![],
+        }
+    );
+}

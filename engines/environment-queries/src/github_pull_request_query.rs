@@ -1,0 +1,113 @@
+#[cfg(test)]
+mod tests;
+
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentQuery, FactIdentity,
+    FactValue, Inspection, Subject,
+};
+use serde_json::Value;
+use std::time::SystemTime;
+
+const COMMAND: &[&str] = &[
+    "gh",
+    "api",
+    "graphql",
+    "-f",
+    concat!(
+        "query={",
+        r#" mine: search(type: ISSUE, first: 100, query: "is:pr is:open author:@me archived:false") { nodes { ...pull } }"#,
+        r#" reviewing: search(type: ISSUE, first: 100, query: "is:pr is:open review-requested:@me archived:false") { nodes { ...pull } }"#,
+        " } fragment pull on PullRequest {",
+        " repository { nameWithOwner } number title url state isDraft reviewDecision mergeStateStatus",
+        " commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }"
+    ),
+];
+
+pub struct GitHubPullRequestEnvironmentQuery;
+
+impl GitHubPullRequestEnvironmentQuery {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
+
+impl EnvironmentQuery for GitHubPullRequestEnvironmentQuery {
+    fn sole_identity(&self) -> Option<FactIdentity> {
+        None
+    }
+
+    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+        Inspection {
+            facts: facts(answer, observed).unwrap_or_default(),
+            failures: vec![],
+        }
+    }
+}
+
+fn facts(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
+    let json: Value = serde_json::from_str(answer).ok()?;
+    let mut facts = vec![];
+    for node in json.pointer("/data/mine/nodes")?.as_array()? {
+        facts.extend(pull_request(node, observed)?);
+    }
+    Some(facts)
+}
+
+fn pull_request(node: &Value, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
+    let subject = Subject::PullRequest {
+        repository: text(node.pointer("/repository/nameWithOwner")?)?,
+        number: node.get("number")?.as_u64()?,
+    };
+    let values = [
+        ("pull_request.state", word(node.get("state")?)?),
+        (
+            "pull_request.draft",
+            node.get("isDraft")?.as_bool()?.to_string(),
+        ),
+        (
+            "pull_request.review_decision",
+            word(node.get("reviewDecision")?)?,
+        ),
+        (
+            "pull_request.merge_state",
+            word(node.get("mergeStateStatus")?)?,
+        ),
+        (
+            "pull_request.checks",
+            word(
+                node.pointer("/commits/nodes/0/commit/statusCheckRollup")?
+                    .get("state")?,
+            )?,
+        ),
+        ("pull_request.review_requested", false.to_string()),
+        ("pull_request.title", text(node.get("title")?)?),
+        ("pull_request.url", text(node.get("url")?)?),
+    ];
+    Some(
+        values
+            .into_iter()
+            .map(|(key, value)| EnvironmentFact {
+                identity: FactIdentity {
+                    subject: subject.clone(),
+                    key: key.to_string(),
+                },
+                value: FactValue::Text(value),
+                observed,
+            })
+            .collect(),
+    )
+}
+
+fn text(value: &Value) -> Option<String> {
+    value.as_str().map(str::to_string)
+}
+
+fn word(value: &Value) -> Option<String> {
+    value.as_str().map(str::to_lowercase)
+}

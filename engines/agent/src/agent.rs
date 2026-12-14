@@ -18,6 +18,8 @@ pub struct Agent {
     pub folder: Option<PathBuf>,
     pub state: Option<State>,
     pub since: SystemTime,
+    pub name: Option<String>,
+    pub parent: Option<String>,
 }
 
 impl Agent {
@@ -28,6 +30,8 @@ impl Agent {
             folder: None,
             state: None,
             since,
+            name: None,
+            parent: None,
         }
     }
 }

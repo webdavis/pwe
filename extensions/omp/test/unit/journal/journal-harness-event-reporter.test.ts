@@ -58,7 +58,11 @@ describe("JournalHarnessEventReporter", () => {
     reporter.report({ session: "01a2", event: "session_shutdown" });
 
     const at = (path: string) => appender.lines(path).map((l) => [l.sequence, l.at_ms]);
-    expect(at("/state/pwe/journal/omp-01a2.jsonl")).toEqual([[1, 1000], [2, 1001], [3, 1002]]);
+    expect(at("/state/pwe/journal/omp-01a2.jsonl")).toEqual([
+      [1, 1000],
+      [2, 1001],
+      [3, 1002],
+    ]);
     expect(at("/state/pwe/journal/omp-01b7.jsonl")).toEqual([[1, 500]]);
   });
 

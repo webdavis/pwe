@@ -38,7 +38,13 @@ describe("toHarnessEvent", () => {
 
     const event = toHarnessEvent("session_start", {}, subagent);
 
-    expect(event).toEqual({ session: "01b7", event: "session_start", folder: "/work", agent: "EnvFixes", parent: "01a2" });
+    expect(event).toEqual({
+      session: "01b7",
+      event: "session_start",
+      folder: "/work",
+      agent: "EnvFixes",
+      parent: "01a2",
+    });
   });
 
   test("leaves parent out when the subagent's parent session file names no session id", () => {
@@ -86,7 +92,13 @@ describe("toHarnessEvent", () => {
       mainSession,
     );
 
-    expect(event).toEqual({ session: "01a2", event: "tool_execution_end", call: "toolu_1", tool: "bash", failed: true });
+    expect(event).toEqual({
+      session: "01a2",
+      event: "tool_execution_end",
+      call: "toolu_1",
+      tool: "bash",
+      failed: true,
+    });
   });
 
   test("ignores events outside the journal's six", () => {

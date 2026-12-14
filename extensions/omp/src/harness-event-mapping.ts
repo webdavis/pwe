@@ -15,7 +15,8 @@ export interface OmpPayload {
 }
 
 export function toHarnessEvent(name: string, payload: OmpPayload, session: OmpSession): HarnessEvent | undefined {
-  if (name === "agent_start" || name === "agent_end" || name === "session_shutdown") return { session: session.id, event: name };
+  if (name === "agent_start" || name === "agent_end" || name === "session_shutdown")
+    return { session: session.id, event: name };
   if (name === "session_start") return sessionStart(session);
   if (name === "tool_execution_start") return toolStart(payload, session);
   if (name === "tool_execution_end")

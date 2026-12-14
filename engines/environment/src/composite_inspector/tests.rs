@@ -41,3 +41,22 @@ fn inspect_returns_the_facts_of_every_inspector_in_order() {
 
     assert_eq!(inspection.facts, vec![fact("a"), fact("b"), fact("c")]);
 }
+
+#[test]
+fn inspect_keeps_the_other_facts_and_reports_each_failure() {
+    let found = finding(&["a"]);
+    let failed = InspectorStub {
+        inspection: Inspection {
+            facts: vec![],
+            failures: vec!["git: not found".to_string()],
+        },
+    };
+    let sut = CompositeEnvironmentInspector {
+        inspectors: &[&failed, &found],
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![fact("a")]);
+    assert_eq!(inspection.failures, vec!["git: not found".to_string()]);
+}

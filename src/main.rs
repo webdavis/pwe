@@ -1,4 +1,5 @@
 mod agent_command;
+mod agent_json;
 mod agent_view;
 mod command;
 mod env_command;

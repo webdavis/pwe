@@ -1,16 +1,22 @@
 import type { FactValue, Inspection, InspectionFailure, Subject } from "./inspection.ts";
 
 export function presentInspection(inspection: Inspection): string[] {
+  const failed = new Set(inspection.failures.flatMap((f) => ("subject" in f ? [factName(f.subject, f.key)] : [])));
   const groups = new Map<string, string[]>();
   for (const fact of inspection.facts) {
     const heading = subjectLine(fact.subject);
-    groups.set(heading, [...(groups.get(heading) ?? []), `  ${fact.key}  ${valueText(fact.value)}`]);
+    const remembered = failed.has(factName(fact.subject, fact.key)) ? "  (remembered)" : "";
+    groups.set(heading, [...(groups.get(heading) ?? []), `  ${fact.key}  ${valueText(fact.value)}${remembered}`]);
   }
   return [...[...groups].flatMap(([heading, lines]) => [heading, ...lines]), ...inspection.failures.map(failureLine)];
 }
 
+function factName(subject: Subject, key: string): string {
+  return `${subjectLine(subject)} ${key}`;
+}
+
 function failureLine(failure: InspectionFailure): string {
-  const named = "subject" in failure ? `${subjectLine(failure.subject)} ${failure.key}: ` : "";
+  const named = "subject" in failure ? `${factName(failure.subject, failure.key)}: ` : "";
   return `failed: ${named}${failure.message.trim()}`;
 }
 

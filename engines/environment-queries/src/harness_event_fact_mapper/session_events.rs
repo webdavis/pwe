@@ -51,12 +51,8 @@ fn state(event: &Event, state: &str) -> EnvironmentFact {
 }
 
 fn tool_call(event: &Event, state: &str) -> EnvironmentFact {
-    let mut pieces = BTreeMap::from([("state".to_string(), FactValue::Text(state.to_string()))]);
-    for name in ["call", "tool", "command"] {
-        if let Some(text) = event.text(name) {
-            pieces.insert(name.to_string(), FactValue::Text(text.to_string()));
-        }
-    }
+    let mut pieces = named(event, ["call", "tool", "command"]);
+    pieces.insert("state".to_string(), FactValue::Text(state.to_string()));
     event.fact("agent.tool_call", FactValue::Pieces(pieces))
 }
 

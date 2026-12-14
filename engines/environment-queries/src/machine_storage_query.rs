@@ -12,7 +12,7 @@ const KEY: &str = "machine.storage";
 pub struct MachineStorageEnvironmentQuery;
 
 impl EnvironmentQuery for MachineStorageEnvironmentQuery {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

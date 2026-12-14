@@ -12,7 +12,7 @@ const KEY: &str = "machine.swap";
 pub struct MachineSwapEnvironmentQuery;
 
 impl EnvironmentQuery for MachineSwapEnvironmentQuery {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

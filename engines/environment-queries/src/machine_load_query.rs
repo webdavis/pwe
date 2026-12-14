@@ -12,7 +12,7 @@ const KEY: &str = "machine.load";
 pub struct MachineLoadEnvironmentQuery;
 
 impl EnvironmentQuery for MachineLoadEnvironmentQuery {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

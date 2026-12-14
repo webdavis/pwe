@@ -18,7 +18,7 @@ pub struct HarnessEventEnvironmentQuery {
 }
 
 impl EnvironmentQuery for HarnessEventEnvironmentQuery {
-    fn names(&self) -> Option<FactIdentity> {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         None
     }
 

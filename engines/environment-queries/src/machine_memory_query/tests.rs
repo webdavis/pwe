@@ -58,7 +58,10 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_memory_of_this_machine()
     let inspection =
         MachineMemoryEnvironmentQuery.map("The system has plenty.", SystemTime::UNIX_EPOCH);
 
-    assert_eq!(MachineMemoryEnvironmentQuery.names(), Some(memory()));
+    assert_eq!(
+        MachineMemoryEnvironmentQuery.sole_identity(),
+        Some(memory())
+    );
     assert_eq!(
         inspection,
         Inspection {

@@ -52,7 +52,10 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_storage_of_this_machine(
     ] {
         let inspection = MachineStorageEnvironmentQuery.map(answer, SystemTime::UNIX_EPOCH);
 
-        assert_eq!(MachineStorageEnvironmentQuery.names(), Some(named()));
+        assert_eq!(
+            MachineStorageEnvironmentQuery.sole_identity(),
+            Some(named())
+        );
         assert_eq!(
             inspection.failures,
             vec![InspectionFailure {

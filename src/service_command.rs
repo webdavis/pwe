@@ -3,13 +3,22 @@ mod tests;
 
 use crate::command::{Answer, Command};
 use environment::EnvironmentWatch;
+use std::path::Path;
 
-const USAGE: &str = "  pwe service run      Record what your agents report, until stopped\n";
+const USAGE: &str = "  pwe service run      Record what your agents report, until stopped
+  pwe service get launch-agent
+                       Print the launch agent that keeps pwe service run going
+";
 
-const EXAMPLES: &str = "  pwe service run\n";
+const EXAMPLES: &str =
+    "  pwe service get launch-agent > ~/Library/LaunchAgents/dev.pwe.service.plist
+  launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.pwe.service.plist
+";
 
 pub struct ServiceCommand<'a> {
     pub watch: &'a EnvironmentWatch<'a>,
+    pub pwe: Option<&'a Path>,
+    pub log: Option<&'a Path>,
 }
 
 impl Command for ServiceCommand<'_> {
@@ -26,10 +35,57 @@ impl Command for ServiceCommand<'_> {
     }
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
-        if words != ["run"] {
-            return None;
+        match words {
+            ["run"] => {
+                self.watch.run();
+                Some(Answer::success(String::new()))
+            }
+            ["get", "launch-agent"] => Some(
+                self.pwe
+                    .and_then(Path::to_str)
+                    .zip(self.log.and_then(Path::to_str))
+                    .map(|(pwe, log)| Answer::success(launch_agent(pwe, log)))
+                    .unwrap_or_else(|| {
+                        Answer::runtime_failure(
+                            "pwe: cannot tell where it is installed\n".to_string(),
+                        )
+                    }),
+            ),
+            _ => None,
         }
-        self.watch.run();
-        Some(Answer::success(String::new()))
     }
+}
+
+fn launch_agent(pwe: &str, log: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>dev.pwe.service</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{}</string>
+        <string>service</string>
+        <string>run</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardErrorPath</key>
+    <string>{}</string>
+</dict>
+</plist>
+"#,
+        xml(pwe),
+        xml(log)
+    )
+}
+
+fn xml(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }

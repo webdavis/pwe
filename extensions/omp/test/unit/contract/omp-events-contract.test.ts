@@ -38,7 +38,7 @@ describe("the pinned omp events contract", () => {
   test("example payloads become exactly the contract's lines", () => {
     const appender = new FileAppenderSpy();
     const clock = new ClockStub();
-    const reporter = new JournalHarnessEventReporter(appender, clock, "/journal");
+    const reporter = new JournalHarnessEventReporter(appender, clock, "/state/pwe");
 
     for (const [time, name, payload, session] of examples) {
       clock.time = time;

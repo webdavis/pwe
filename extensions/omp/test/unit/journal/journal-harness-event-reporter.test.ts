@@ -6,7 +6,7 @@ import { FileAppenderSpy } from "../../helpers/file-appender-spy.ts";
 function makeSUT() {
   const appender = new FileAppenderSpy();
   const clock = new ClockStub();
-  const reporter = new JournalHarnessEventReporter(appender, clock, "/state/pwe/journal");
+  const reporter = new JournalHarnessEventReporter(appender, clock, "/state/pwe");
   return { reporter, appender, clock };
 }
 

@@ -21,6 +21,8 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
+const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
+
 pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause>;
 
 pub struct CompositionRoot<'a> {
@@ -109,7 +111,7 @@ impl CompositionRoot<'_> {
             inner: &reported,
             store: &facts,
         };
-        let pause = (self.interval_pause)(Duration::from_secs(1));
+        let pause = (self.interval_pause)(JOURNALS_READ_EVERY);
         let watch = EnvironmentWatch {
             inspector: &recording,
             pause: pause.as_ref(),

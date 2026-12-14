@@ -20,7 +20,8 @@ fn map_reads_the_branch_git_printed() {
         facts,
         Ok(vec![EnvironmentFact {
             identity: FactIdentity {
-                key: "git.branch".to_string()
+                subject: folder(),
+                key: "git.branch".to_string(),
             },
             value: "feat/environment".to_string(),
             observed: now(),

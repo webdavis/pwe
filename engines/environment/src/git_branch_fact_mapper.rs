@@ -8,7 +8,7 @@ pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
 pub fn map(
     answer: &str,
-    _subject: &Subject,
+    subject: &Subject,
     observed: SystemTime,
 ) -> Result<Vec<EnvironmentFact>, String> {
     let branch = answer.trim();
@@ -17,6 +17,7 @@ pub fn map(
     }
     Ok(vec![EnvironmentFact {
         identity: FactIdentity {
+            subject: subject.clone(),
             key: "git.branch".to_string(),
         },
         value: branch.to_string(),

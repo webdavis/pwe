@@ -146,6 +146,15 @@ impl Event {
             Some("session_shutdown") => {
                 vec![self.fact("session.state", FactValue::Text("ended".to_string()))]
             }
+            Some("report_failed") => {
+                return Err(format!(
+                    "{} session {} could not report {}: {}",
+                    self.harness,
+                    self.session,
+                    self.json.get("failed_event").unwrap_or(&Value::Null),
+                    self.json.get("error").unwrap_or(&Value::Null)
+                ));
+            }
             other => return Err(format!("unknown event \"{}\"", other.unwrap_or_default())),
         })
     }

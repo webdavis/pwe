@@ -258,6 +258,24 @@ fn an_event_or_a_version_it_does_not_know_is_reported_by_name() {
 }
 
 #[test]
+fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_error() {
+    let inspection = map(&line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"tool_execution_start","error":"no tool call id""#,
+    ));
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![failure(
+            r#"journal: omp session 01a2 could not report "tool_execution_start": "no tool call id""#
+        )]
+    );
+}
+
+#[test]
 fn events_missing_from_a_session_are_reported_by_their_numbers() {
     let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
         + &line(7, 6_050, "01b7", r#""event":"agent_start""#)

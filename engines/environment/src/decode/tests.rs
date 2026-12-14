@@ -1,5 +1,6 @@
 use super::decode_value;
 use crate::{FactValue, encode_value};
+use std::collections::BTreeMap;
 
 #[test]
 fn a_text_value_is_read_back_from_what_encode_value_wrote() {
@@ -32,4 +33,24 @@ fn a_number_value_is_written_as_a_json_number_and_read_back() {
         assert_eq!(encode_value(&value), json);
         assert_eq!(decode_value(json), Ok(value));
     }
+}
+
+#[test]
+fn named_pieces_are_written_as_a_json_object_in_name_order_and_read_back() {
+    let value = FactValue::Pieces(BTreeMap::from([
+        ("used_bytes".to_string(), FactValue::Number(8.0)),
+        ("total_bytes".to_string(), FactValue::Number(16.0)),
+        ("unit".to_string(), FactValue::Text("bytes".to_string())),
+    ]));
+    let json = r#"{"total_bytes":16,"unit":"bytes","used_bytes":8}"#;
+
+    assert_eq!(encode_value(&value), json);
+    assert_eq!(decode_value(json), Ok(value));
+}
+
+#[test]
+fn pieces_holding_a_shape_pwe_does_not_have_are_refused() {
+    let raw = r#"{"used":true}"#;
+
+    assert_eq!(decode_value(raw), Err(format!("unknown value: {raw}")));
 }

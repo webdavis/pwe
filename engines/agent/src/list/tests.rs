@@ -30,6 +30,7 @@ fn a_done_agent_stays_done_however_long_ago_it_finished() {
 fn agents_are_listed_by_need_and_newest_first_within_a_state() {
     let listing = list(
         vec![
+            Agent::new("omp".to_string(), "unknown".to_string(), ago(1)),
             agent("working-older", State::Working, ago(30)),
             agent("working-newer", State::Working, ago(10)),
             agent("done", State::Done, ago(1)),
@@ -57,6 +58,7 @@ fn agents_are_listed_by_need_and_newest_first_within_a_state() {
             "working-newer",
             "working-older",
             "idle",
+            "unknown",
         ]
     );
 }

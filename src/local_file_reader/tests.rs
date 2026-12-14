@@ -31,3 +31,16 @@ fn a_folder_that_is_not_there_has_no_entries() {
 
     assert_eq!(LocalFileReader.entries(&folder), Ok(vec![]));
 }
+
+#[test]
+fn read_from_returns_what_a_file_holds_after_an_offset() {
+    let folder = scratch("read");
+    std::fs::write(folder.join("a.jsonl"), "one\ntwo\n").unwrap();
+
+    let read = LocalFileReader.read_from(&folder.join("a.jsonl"), 4);
+    let missing = LocalFileReader.read_from(&folder.join("b.jsonl"), 0);
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(read, Ok(b"two\n".to_vec()));
+    assert!(missing.is_err());
+}

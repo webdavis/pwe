@@ -2,6 +2,8 @@
 mod tests;
 
 use environment::FileReader;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
 pub struct LocalFileReader;
@@ -24,7 +26,15 @@ impl FileReader for LocalFileReader {
         Ok(names)
     }
 
-    fn read_from(&self, _file: &Path, _offset: u64) -> Result<Vec<u8>, String> {
-        Ok(vec![])
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, String> {
+        let mut opened = File::open(file).map_err(|error| error.to_string())?;
+        opened
+            .seek(SeekFrom::Start(offset))
+            .map_err(|error| error.to_string())?;
+        let mut read = vec![];
+        opened
+            .read_to_end(&mut read)
+            .map_err(|error| error.to_string())?;
+        Ok(read)
     }
 }

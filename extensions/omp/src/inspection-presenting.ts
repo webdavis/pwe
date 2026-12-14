@@ -5,8 +5,9 @@ export function presentInspection(inspection: Inspection): string[] {
   const groups = new Map<string, string[]>();
   for (const fact of inspection.facts) {
     const heading = subjectLine(fact.subject);
+    const lines = groups.get(heading) ?? groups.set(heading, []).get(heading)!;
     const remembered = failed.has(factName(fact.subject, fact.key)) ? "  (remembered)" : "";
-    groups.set(heading, [...(groups.get(heading) ?? []), `  ${fact.key}  ${valueText(fact.value)}${remembered}`]);
+    lines.push(`  ${fact.key}  ${valueText(fact.value)}${remembered}`);
   }
   return [...[...groups].flatMap(([heading, lines]) => [heading, ...lines]), ...inspection.failures.map(failureLine)];
 }

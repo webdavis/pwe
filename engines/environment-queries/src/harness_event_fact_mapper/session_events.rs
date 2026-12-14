@@ -37,7 +37,17 @@ pub fn facts(event: &Event) -> Option<Vec<EnvironmentFact>> {
             )]
         }
         "agent_start" => vec![state(event, "working")],
-        "agent_end" => vec![state(event, "done")],
+        "agent_end" => match event.text("outcome") {
+            Some("error") => [state(event, "error")]
+                .into_iter()
+                .chain(
+                    event
+                        .text("error")
+                        .map(|error| event.fact("agent.error", FactValue::Text(error.to_string()))),
+                )
+                .collect(),
+            _ => vec![state(event, "done")],
+        },
         "user_wait_start" => vec![state(event, "blocked"), wait(event)],
         "user_wait_end" => Vec::new(),
         "session_shutdown" => {

@@ -1,0 +1,27 @@
+import { describe, expect, test } from "bun:test";
+import { JournalHarnessEventReporter } from "../../../src/journal-harness-event-reporter.ts";
+import { ClockStub } from "../../helpers/clock-stub.ts";
+import { FileAppenderSpy } from "../../helpers/file-appender-spy.ts";
+
+function makeSUT() {
+  const appender = new FileAppenderSpy();
+  const clock = new ClockStub();
+  const reporter = new JournalHarnessEventReporter(appender, clock, "/state/pwe/journal");
+  return { reporter, appender, clock };
+}
+
+describe("JournalHarnessEventReporter", () => {
+  test("appends one version 1 line to the session's journal", () => {
+    const { reporter, appender, clock } = makeSUT();
+    clock.time = 1765670400000;
+
+    reporter.report({ session: "01a2", event: "session_start", folder: "/work" });
+
+    expect(appender.appended).toEqual([
+      {
+        path: "/state/pwe/journal/omp-01a2.jsonl",
+        text: '{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","event":"session_start","folder":"/work"}\n',
+      },
+    ]);
+  });
+});

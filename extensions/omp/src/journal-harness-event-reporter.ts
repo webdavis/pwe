@@ -1,0 +1,17 @@
+import type { Clock } from "./clock.ts";
+import type { FileAppender } from "./file-appender.ts";
+import type { HarnessEvent } from "./harness-event.ts";
+import type { HarnessEventReporter } from "./harness-event-reporter.ts";
+
+export class JournalHarnessEventReporter implements HarnessEventReporter {
+  constructor(
+    private readonly appender: FileAppender,
+    private readonly clock: Clock,
+    private readonly folder: string,
+  ) {}
+
+  report(event: HarnessEvent): void {
+    const line = { version: 1, sequence: 1, at_ms: this.clock.now(), harness: "omp", ...event };
+    this.appender.append(`${this.folder}/omp-${event.session}.jsonl`, `${JSON.stringify(line)}\n`);
+  }
+}

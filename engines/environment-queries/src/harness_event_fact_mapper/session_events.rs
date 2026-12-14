@@ -39,6 +39,7 @@ pub fn facts(event: &Event) -> Option<Vec<EnvironmentFact>> {
         "agent_start" => vec![state(event, "working")],
         "agent_end" => vec![state(event, "done")],
         "user_wait_start" => vec![state(event, "blocked"), wait(event)],
+        "user_wait_end" => vec![state(event, "working")],
         "session_shutdown" => {
             vec![event.fact("session.state", FactValue::Text("ended".to_string()))]
         }

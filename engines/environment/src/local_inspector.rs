@@ -32,6 +32,7 @@ impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
                 facts: vec![],
                 failures: vec![InspectionFailure {
                     identity: None,
+                    kind: failure.kind,
                     message: failure.message,
                 }],
             },

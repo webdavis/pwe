@@ -1,7 +1,7 @@
 use super::FallbackEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::cell::Cell;
 use std::time::SystemTime;
@@ -38,6 +38,7 @@ fn fact(key: &str) -> EnvironmentFact {
 fn failure(key: &str) -> InspectionFailure {
     InspectionFailure {
         identity: Some(identity(key)),
+        kind: FailureKind::Refused,
         message: "not found".to_string(),
     }
 }
@@ -98,6 +99,7 @@ fn inspect_reports_what_its_fallback_could_not_read() {
     let primary = finding(vec![], vec![failure("git.branch")]);
     let unreadable = InspectionFailure {
         identity: None,
+        kind: FailureKind::Unavailable,
         message: "saved facts: disk gone".to_string(),
     };
     let fallback = finding(vec![], vec![unreadable.clone()]);

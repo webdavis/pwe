@@ -4,8 +4,8 @@ mod tests;
 mod usage_events;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject, from_milliseconds,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject, from_milliseconds,
 };
 use serde_json::Value;
 use std::cell::RefCell;
@@ -41,6 +41,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                 if let Some(last) = last.filter(|last| event.sequence > last + 1) {
                     inspection.failures.push(InspectionFailure {
                         identity: None,
+                        kind: FailureKind::Lost,
                         message: format!(
                             "journal: session {} lost events {} to {}",
                             event.session,
@@ -57,6 +58,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                 Ok(facts) => inspection.facts.extend(facts),
                 Err(trouble) => inspection.failures.push(InspectionFailure {
                     identity: None,
+                    kind: FailureKind::Unreadable,
                     message: format!("journal: {trouble}"),
                 }),
             }

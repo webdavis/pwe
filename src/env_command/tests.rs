@@ -49,6 +49,7 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> InspectorStub {
                         },
                         key: "git.branch".to_string(),
                     }),
+                    kind: FailureKind::Refused,
                     message: message.to_string(),
                 })
                 .collect(),
@@ -168,6 +169,7 @@ fn list_prints_a_failure_that_names_no_fact_as_its_message_alone() {
             facts: vec![],
             failures: vec![InspectionFailure {
                 identity: None,
+                kind: FailureKind::Unavailable,
                 message: "saved facts: disk full".to_string(),
             }],
         },

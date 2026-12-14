@@ -61,4 +61,13 @@ describe("JournalHarnessEventReporter", () => {
     expect(at("/state/pwe/journal/omp-01a2.jsonl")).toEqual([[1, 1000], [2, 1001], [3, 1002]]);
     expect(at("/state/pwe/journal/omp-01b7.jsonl")).toEqual([[1, 500]]);
   });
+
+  test("swallows an append that fails", () => {
+    const { reporter, appender } = makeSUT();
+    appender.append = () => {
+      throw new Error("disk full");
+    };
+
+    expect(() => reporter.report({ session: "01a2", event: "agent_start" })).not.toThrow();
+  });
 });

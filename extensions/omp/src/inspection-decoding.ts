@@ -17,6 +17,7 @@ function factOf(fact: Json): EnvironmentFact {
 }
 
 function failureOf(failure: Json): InspectionFailure {
+  if (failure.subject === undefined) return { message: failure.message as string };
   return {
     subject: subjectOf(failure.subject as Json),
     key: failure.key as string,

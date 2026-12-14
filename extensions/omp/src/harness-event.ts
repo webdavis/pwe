@@ -14,6 +14,7 @@ export type HarnessEvent =
   | { session: string; event: "tool_execution_start"; call: string; tool: string; command?: string }
   | { session: string; event: "tool_execution_end"; call: string; tool: string; failed: boolean }
   | { session: string; event: "report_failed"; failed_event: string; error: string }
+  | { session: string; event: "user_wait_start"; reason: "approval"; call: string; tool: string }
   | {
       session: string;
       event: "usage";

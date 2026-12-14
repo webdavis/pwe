@@ -88,4 +88,8 @@ describe("toHarnessEvent", () => {
 
     expect(event).toEqual({ session: "01a2", event: "tool_execution_end", call: "toolu_1", tool: "bash", failed: true });
   });
+
+  test("ignores events outside the journal's six", () => {
+    expect(toHarnessEvent("turn_end", {}, mainSession)).toBeUndefined();
+  });
 });

@@ -14,22 +14,24 @@ export interface OmpPayload {
   isError?: boolean;
 }
 
-export function toHarnessEvent(name: string, payload: OmpPayload, session: OmpSession): HarnessEvent | undefined {
+export function toHarnessEvents(name: string, payload: OmpPayload, session: OmpSession): HarnessEvent[] {
   if (name === "agent_start" || name === "agent_end" || name === "session_shutdown")
-    return { session: session.id, event: name };
-  if (name === "session_start") return sessionStart(session);
-  if (name !== "tool_execution_start" && name !== "tool_execution_end") return undefined;
+    return [{ session: session.id, event: name }];
+  if (name === "session_start") return [sessionStart(session)];
+  if (name !== "tool_execution_start" && name !== "tool_execution_end") return [];
   const call = payload.toolCallId;
   const tool = payload.toolName;
   if (typeof call !== "string" || typeof tool !== "string")
-    return {
-      session: session.id,
-      event: "report_failed",
-      failed_event: name,
-      error: "omp gave no tool call id or tool name",
-    };
-  if (name === "tool_execution_start") return toolStart(call, tool, payload, session);
-  return { session: session.id, event: name, call, tool, failed: payload.isError === true };
+    return [
+      {
+        session: session.id,
+        event: "report_failed",
+        failed_event: name,
+        error: "omp gave no tool call id or tool name",
+      },
+    ];
+  if (name === "tool_execution_start") return [toolStart(call, tool, payload, session)];
+  return [{ session: session.id, event: name, call, tool, failed: payload.isError === true }];
 }
 
 function sessionStart(session: OmpSession): HarnessEvent {

@@ -11,4 +11,12 @@ describe("toHarnessEvents for waits on the user", () => {
       { session: "01a2", event: "user_wait_start", reason: "approval", call: "toolu_2", tool: "bash" },
     ]);
   });
+
+  test("maps tool_approval_resolved to the end of the wait for approval of that call", () => {
+    const events = toHarnessEvents("tool_approval_resolved", { toolCallId: "toolu_2", toolName: "bash" }, session);
+
+    expect(events).toEqual([
+      { session: "01a2", event: "user_wait_end", reason: "approval", call: "toolu_2", tool: "bash" },
+    ]);
+  });
 });

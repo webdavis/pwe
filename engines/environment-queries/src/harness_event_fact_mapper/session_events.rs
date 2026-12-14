@@ -47,7 +47,13 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, String> {
                 )
                 .collect(),
             Some("aborted") => vec![state(event, "idle")],
-            _ => vec![state(event, "done")],
+            Some("done") => vec![state(event, "done")],
+            other => {
+                return Err(format!(
+                    "unknown outcome \"{}\" of agent_end",
+                    other.unwrap_or_default()
+                ));
+            }
         },
         Some("user_wait_start") => vec![state(event, "blocked"), wait(event)],
         Some("user_wait_end") => Vec::new(),

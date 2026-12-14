@@ -2,19 +2,18 @@ import type { HarnessEvent, UsageEventWindow } from "./harness-event.ts";
 import type { UsageLimit, UsageReport } from "./usage-report.ts";
 
 export function toUsageEvents(report: UsageReport, session: string): HarnessEvent[] {
-  return report.accounts.flatMap(({ provider, account, plan, inUse, limits }): HarnessEvent[] => {
-    if (account === undefined) return [];
-    return [
-      {
-        session,
-        event: "usage",
-        provider,
-        account,
-        ...(plan === undefined ? {} : { plan }),
-        in_use: inUse,
-        windows: limits.flatMap(windowOf),
-      },
-    ];
+  return report.accounts.map(({ provider, account, plan, inUse, limits }): HarnessEvent => {
+    if (account === undefined)
+      return { session, event: "report_failed", failed_event: "usage", error: `the ${provider} account has no name` };
+    return {
+      session,
+      event: "usage",
+      provider,
+      account,
+      ...(plan === undefined ? {} : { plan }),
+      in_use: inUse,
+      windows: limits.flatMap(windowOf),
+    };
   });
 }
 

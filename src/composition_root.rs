@@ -50,7 +50,7 @@ impl CompositionRoot<'_> {
     pub fn run(&self, arguments: &[String]) -> Answer {
         let runner: &dyn CommandRunner = self.runner;
         let home = self.home.as_deref();
-        let list = || agent::list(&[], &[], self.clock.now());
+        let list = || agent::list(vec![], vec![], self.clock.now());
         let agents = AgentCommand { list: &list, home };
         let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
             runner,

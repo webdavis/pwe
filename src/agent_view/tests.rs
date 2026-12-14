@@ -1,6 +1,6 @@
 use super::agent_view;
 use crate::command::Answer;
-use agent::{Agent, Failure, Listing, State};
+use agent::{Agent, Listing, State};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -18,7 +18,7 @@ fn agent(program: &'static str, folder: &str, state: State, since: SystemTime) -
     agent
 }
 
-fn listing(agents: Vec<Agent>, failures: Vec<Failure>) -> Listing {
+fn listing(agents: Vec<Agent>, failures: Vec<String>) -> Listing {
     Listing {
         agents,
         failures,
@@ -92,10 +92,7 @@ fn control_characters_from_agent_programs_are_not_printed() {
     let answer = agent_view(
         &listing(
             vec![odd],
-            vec![Failure {
-                name: "codex",
-                error: "bad \u{1b}]0;title\u{7}file".to_string(),
-            }],
+            vec!["codex: bad \u{1b}]0;title\u{7}file".to_string()],
         ),
         None,
     );
@@ -117,14 +114,8 @@ fn each_failure_is_an_error_line_and_the_agents_read_are_still_shown() {
         &listing(
             vec![agent("omp", "/a", State::Working, ago(1))],
             vec![
-                Failure {
-                    name: "codex",
-                    error: "cannot read its sessions".to_string(),
-                },
-                Failure {
-                    name: "rex",
-                    error: "rex is not running".to_string(),
-                },
+                "saved facts: disk full".to_string(),
+                "saved facts: locked".to_string(),
             ],
         ),
         None,
@@ -132,7 +123,7 @@ fn each_failure_is_an_error_line_and_the_agents_read_are_still_shown() {
     assert_eq!(answer.output, "working  1s  omp  /a\n");
     assert_eq!(
         answer.error,
-        "pwe: codex: cannot read its sessions\npwe: rex: rex is not running\n"
+        "pwe: saved facts: disk full\npwe: saved facts: locked\n"
     );
     assert_eq!(answer.exit_code, 1);
 }

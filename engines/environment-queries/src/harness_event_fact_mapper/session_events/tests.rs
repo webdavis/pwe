@@ -226,3 +226,21 @@ fn an_agent_is_working_again_when_its_wait_on_the_user_ends() {
         [fact("01a2", "agent.state", text("working"), 6_500)]
     );
 }
+
+#[test]
+fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
+    let inspection = map(&line(
+        3,
+        7_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"error","error":"529 overloaded""#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            fact("01a2", "agent.state", text("error"), 7_000),
+            fact("01a2", "agent.error", text("529 overloaded"), 7_000),
+        ]
+    );
+}

@@ -17,9 +17,11 @@ The environment core and the agent core do not use each other.
 ## The core
 
 - `EnvironmentFact` is one thing that is true about the environment: its key, its value, and when it was observed.
-- `<EnvironmentInspector>` answers with facts. `inspect()` is its only method. Everything that wants facts asks one, and never learns where they came from.
+- `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
-- `EnvironmentQuery` is one question: what to fetch, and `map()`, a plain function from the raw answer to facts. The core never learns the shape of a tool's output.
+- A query is one file for one question, such as the current git branch: what to ask, and `map()`, a plain function from the raw answer to facts. Nothing else learns the shape of a tool's output.
+- `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads a harness's journal through `<FileReader>` and returns the entries it has not returned before.
+- `encode()` is a plain function from an `Inspection` to JSON.
 - `<FactStore>` keeps facts: `insert()` adds, `retrieve()` returns the newest fact for each key. `<FactHistory>` returns the facts observed since a given time. Nothing is overwritten.
 - `FactCachePolicy` says whether a saved fact is still fresh enough to show.
 
@@ -27,7 +29,7 @@ Five inspectors implement `<EnvironmentInspector>`:
 
 | Inspector | Built from | What `inspect()` does |
 | --- | --- | --- |
-| `ExternalEnvironmentInspector` | a client, a query | Fetches, then maps. |
+| `ExternalEnvironmentInspector` | a client, a query's `map()`, a clock | Fetches, then maps. |
 | `LocalEnvironmentInspector` | a store, a policy | Returns the saved facts the policy allows. |
 | `CompositeEnvironmentInspector` | many inspectors | Asks each and returns every fact. One that fails does not hide the others. |
 | `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector and saves each fact whose value differs from the newest saved one. |
@@ -35,15 +37,12 @@ Five inspectors implement `<EnvironmentInspector>`:
 
 The last three hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
 
-The core takes every fact as a value, the current time included.
+The core reads the time only through `<Clock>`, and reaches the machine only through `<CommandRunner>`, `<HTTPClient>` and `<FileReader>`.
 
 ## The program
 
-- **Clients**: `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads a harness's journal through `<FileReader>` and returns the entries it has not returned before.
-- **Machine**: `ProcessCommandRunner`, `SystemHTTPClient` and `LocalFileReader` implement those three traits. They hold no rules.
-- **Queries**: one file for each question, such as the current git branch.
+- **Machine**: `ProcessCommandRunner`, `SystemHTTPClient`, `LocalFileReader` and `SystemClock` implement the core's machine traits. They hold no rules.
 - **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table. It refuses a second fact with the same key and observed time.
-- **Presentation**: `encode()`, a plain function from facts to JSON.
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>`.
 - **`main.rs`**: builds the real types and hands them to each other.
 - **The service**: a second program entry that asks a `SavingEnvironmentInspector` again and again, so facts are recorded while no one is asking. Its loop is a type with its own tests; the entry only builds and starts it.
@@ -93,12 +92,11 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-1. `EnvironmentFact`, `<EnvironmentInspector>`, `<EnvironmentClient>`, `EnvironmentQuery`, `ExternalEnvironmentInspector`.
-2. `<CommandRunner>`, `ProcessCommandRunner`, `CommandEnvironmentClient`.
+2. `<CommandRunner>`, `CommandEnvironmentClient`.
 3. The git branch query.
 4. `CompositeEnvironmentInspector`.
 5. `encode()` and the saved example facts.
-6. `EnvCommand`: `pwe env list`.
+6. `EnvCommand`: `pwe env list`, with `ProcessCommandRunner` and `SystemClock`.
 7. `<FactStore>`, `<FactHistory>`, `SQLiteFactStore`.
 8. `SavingEnvironmentInspector`.
 9. `LocalEnvironmentInspector`, `FactCachePolicy`, `FallbackEnvironmentInspector`.

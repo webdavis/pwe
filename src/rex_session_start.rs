@@ -1,7 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{CommandRunner, SourceFailure};
+use environment::{CommandRunner, FailureKind, SourceFailure};
+use std::ffi::OsStr;
+use std::path::Path;
 
 const NAMES_SESSIONS: &[&str] = &[
     "defaults",
@@ -12,11 +14,20 @@ const NAMES_SESSIONS: &[&str] = &[
 
 pub struct RexSessionStart<'a> {
     pub runner: &'a dyn CommandRunner,
+    pub bin_dir: Option<&'a OsStr>,
 }
 
 impl RexSessionStart<'_> {
     pub fn text(&self, agent: &str) -> Result<String, SourceFailure> {
-        let mut words = vec!["rex", "__internal", "session-start", "--agent", agent];
+        let rex = self.bin_dir.map(|bin_dir| Path::new(bin_dir).join("rex"));
+        let rex = match &rex {
+            Some(rex) => rex.to_str().ok_or_else(|| SourceFailure {
+                kind: FailureKind::Unavailable,
+                message: format!("REX_BIN_DIR is not text: {}", rex.display()),
+            })?,
+            None => "rex",
+        };
+        let mut words = vec![rex, "__internal", "session-start", "--agent", agent];
         let setting = self.runner.run(NAMES_SESSIONS);
         match setting.as_deref().map(str::trim) {
             Ok("1") => words.push("--feature-session-naming=true"),

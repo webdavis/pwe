@@ -14,11 +14,15 @@ const NAMES_SESSIONS: &[&str] = &[
 
 pub struct RexSessionStart<'a> {
     pub runner: &'a dyn CommandRunner,
+    pub block: Option<&'a OsStr>,
     pub bin_dir: Option<&'a OsStr>,
 }
 
 impl RexSessionStart<'_> {
     pub fn text(&self, agent: &str) -> Result<String, SourceFailure> {
+        if self.block.is_none_or(OsStr::is_empty) {
+            return Ok(String::new());
+        }
         let rex = self.bin_dir.map(|bin_dir| Path::new(bin_dir).join("rex"));
         let rex = match &rex {
             Some(rex) => rex.to_str().ok_or_else(|| SourceFailure {

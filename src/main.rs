@@ -161,9 +161,11 @@ fn main() -> ExitCode {
         pwe: pwe.as_deref(),
         log: service_log.as_deref(),
     };
+    let rex_block = std::env::var_os("REX_BLOCK");
     let rex_bin_dir = std::env::var_os("REX_BIN_DIR");
     let session_start = RexSessionStart {
         runner: &runner,
+        block: rex_block.as_deref(),
         bin_dir: rex_bin_dir.as_deref(),
     };
     let session_start = |agent: &str| session_start.text(agent);

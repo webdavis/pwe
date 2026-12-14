@@ -48,3 +48,20 @@ fn each_failure_is_listed() {
         r#"{"version":1,"facts":[],"failures":["git: not found","gh: no token"]}"#
     );
 }
+
+#[test]
+fn quotes_backslashes_and_control_characters_are_escaped() {
+    let inspection = Inspection {
+        facts: vec![fact("a\"b", "c\\d\n", 0)],
+        failures: vec!["tab\tand\u{1}".to_string()],
+    };
+
+    assert_eq!(
+        encode(&inspection),
+        concat!(
+            r#"{"version":1,"facts":["#,
+            r#"{"key":"a\"b","value":"c\\d\u000a","observed_ms":0}"#,
+            r#"],"failures":["tab\u0009and\u0001"]}"#
+        )
+    );
+}

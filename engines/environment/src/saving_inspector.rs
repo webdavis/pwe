@@ -18,8 +18,7 @@ impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
         let mut inspection = self.inner.inspect();
         let saving = self
             .store
-            .retrieve()
-            .and_then(|saved| self.store.insert(&changes(saved, &inspection.facts)));
+            .insert(&|saved| changes(saved, &inspection.facts));
         if let Err(error) = saving {
             let mut unsaved: Vec<FactIdentity> = vec![];
             for fact in &inspection.facts {

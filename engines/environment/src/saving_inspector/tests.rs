@@ -24,11 +24,13 @@ struct StoreSpy {
 
 impl FactStore for StoreSpy {
     fn retrieve(&self) -> Result<Vec<SavedFact>, String> {
-        self.saved.clone()
+        Ok(vec![])
     }
 
-    fn insert(&self, changes: &[FactChange]) -> Result<(), String> {
-        self.inserted.borrow_mut().push(changes.to_vec());
+    fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
+        self.inserted
+            .borrow_mut()
+            .push(changes(self.saved.clone()?));
         self.insertion.clone()
     }
 }

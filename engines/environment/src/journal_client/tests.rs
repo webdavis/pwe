@@ -1,5 +1,5 @@
 use super::JournalEnvironmentClient;
-use crate::{EnvironmentClient, FileReader};
+use crate::{EnvironmentClient, FailureKind, FileReader, SourceFailure};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -27,18 +27,23 @@ impl ReaderFake {
 }
 
 impl FileReader for ReaderFake {
-    fn entries(&self, folder: &Path) -> Result<Vec<String>, String> {
+    fn entries(&self, folder: &Path) -> Result<Vec<String>, SourceFailure> {
         assert_eq!(folder, Path::new("/journal"));
         Ok(self.files.borrow().keys().cloned().collect())
     }
 
-    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, String> {
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
         let name = file
             .strip_prefix("/journal")
             .unwrap()
             .to_string_lossy()
             .into_owned();
-        let content = self.files.borrow()[&name].clone()?;
+        let content = self.files.borrow()[&name]
+            .clone()
+            .map_err(|message| SourceFailure {
+                kind: FailureKind::Unavailable,
+                message,
+            })?;
         Ok(content.as_bytes()[offset as usize..].to_vec())
     }
 }

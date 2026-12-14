@@ -66,7 +66,7 @@ fn each_state_is_shown_by_the_word_the_harness_facts_use() {
             "blocked",
         ),
         (State::Done, "done"),
-        (State::Error, "error"),
+        (State::Error { message: None }, "error"),
     ] {
         assert_eq!(
             row_of(agent("omp", "/a", state, ago(1)), None),

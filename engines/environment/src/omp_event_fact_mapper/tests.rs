@@ -187,9 +187,9 @@ fn a_line_it_cannot_read_is_reported_and_the_other_lines_are_still_read() {
     assert_eq!(
         inspection.failures,
         vec![
-            failure(r#"omp journal: unreadable line: {"version":1,"sequ"#),
+            failure(r#"journal: unreadable line: {"version":1,"sequ"#),
             failure(
-                r#"omp journal: unreadable line: {"version":1,"sequence":2,"at_ms":6100,"harness":"omp","event":"agent_end"}"#
+                r#"journal: unreadable line: {"version":1,"sequence":2,"at_ms":6100,"harness":"omp","event":"agent_end"}"#
             ),
         ]
     );
@@ -207,8 +207,8 @@ fn an_event_or_a_version_it_does_not_know_is_reported_by_name() {
     assert_eq!(
         inspection.failures,
         vec![
-            failure("omp journal: unknown event \"mode_change\""),
-            failure("omp journal: unknown version 2"),
+            failure("journal: unknown event \"mode_change\""),
+            failure("journal: unknown version 2"),
         ]
     );
 }
@@ -225,7 +225,7 @@ fn events_missing_from_a_session_are_reported_by_their_numbers() {
     assert_eq!(inspection.facts.len(), 4);
     assert_eq!(
         inspection.failures,
-        vec![failure("omp journal: session 01a2 lost events 2 to 3")]
+        vec![failure("journal: session 01a2 lost events 2 to 3")]
     );
 }
 

@@ -152,3 +152,14 @@ fn map_reads_the_saved_real_answer_from_github() {
         }
     );
 }
+
+#[test]
+fn a_pull_request_where_my_review_is_requested_says_so() {
+    let inspection = mapped(&answer(vec![], vec![pull_request(7)]));
+
+    assert!(
+        inspection
+            .facts
+            .contains(&fact(&lantern(7), "pull_request.review_requested", "true"))
+    );
+}

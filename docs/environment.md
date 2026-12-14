@@ -74,7 +74,8 @@ Adding an agent program is one query file and that program's hooks.
 The extension shows pwe's facts inside omp and reports omp's events to pwe. It is written in TypeScript and holds no rules.
 
 - **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list --output json` through `<CommandRunner>` (`OmpCommandRunner`) and decodes the JSON. A plain function turns facts into rows, and `EnvironmentPanel` draws them.
-- **Reporting**: `OmpEventObserver` listens to omp and hands each event to `<HarnessEventReporter>`. `JournalHarnessEventReporter` appends it to the journal through `<FileAppender>`.
+- **Reporting**: `OmpEventObserver` is the only file that touches omp. It listens for seven of omp's events, has a plain function turn each payload into a `HarnessEvent`, and hands it to `<HarnessEventReporter>`. `JournalHarnessEventReporter` numbers it, gives it a time that never repeats, and appends it to that session's journal through `<FileAppender>`. A switch to another session starts that session's journal. An append that fails is swallowed, so the harness is never broken; pwe sees the gap in the numbers.
+- **Installing**: the extension is an omp plugin. `omp plugin link extensions/omp` loads it from a checkout.
 - **`index.ts`**: builds the real types and hands them to each other.
 
 ## The two formats
@@ -97,12 +98,13 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-14. The extension's reporting, and the command that installs it.
 15. The extension's showing.
 16. An end-to-end test against a real omp session.
 
 ## Undecided
 
+- A session resumed in a new omp process numbers its lines from 1 again in the same journal.
+- A subagent's name is omp's registry id, such as `0-Explore`, and its parent is read from the parent's session file name.
 - How long to keep journals and history. 100,020 events became 100,040 saved facts in a 28 MB file.
 - A gap in a session's running numbers is noticed only among the lines read together. A gap that falls between two reads is noticed when the journals are next read from the top.
 - omp's events for an agent that is blocked on an approval or a question are not mapped yet.

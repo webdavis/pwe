@@ -1,0 +1,60 @@
+import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { toHarnessEvent, type OmpPayload, type OmpSession } from "./harness-event-mapping.ts";
+import type { HarnessEventReporter } from "./harness-event-reporter.ts";
+
+const EVENTS = [
+  "session_start",
+  "session_switch",
+  "agent_start",
+  "agent_end",
+  "tool_execution_start",
+  "tool_execution_end",
+  "session_shutdown",
+] as const;
+
+export class OmpEventObserver {
+  private told = false;
+
+  constructor(private readonly reporter: HarnessEventReporter) {}
+
+  observe(omp: Pick<ExtensionAPI, "on">): void {
+    for (const name of EVENTS)
+      omp.on(name as "agent_start", (payload, ctx) => this.handle(name, payload as OmpPayload, ctx));
+  }
+
+  private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void {
+    try {
+      const event = toHarnessEvent(name === "session_switch" ? "session_start" : name, payload, sessionOf(ctx));
+      if (event) this.reporter.report(event);
+    } catch (error) {
+      this.reportFailure(name, error, ctx);
+    }
+  }
+
+  private reportFailure(name: string, error: unknown, ctx: ExtensionContext): void {
+    try {
+      this.reporter.report({
+        session: ctx.sessionManager.getSessionId(),
+        event: "report_failed",
+        failed_event: name,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } catch (failure) {
+      if (!this.told)
+        ctx.ui.notify(
+          `pwe cannot report omp events: ${failure instanceof Error ? failure.message : String(failure)}`,
+          "error",
+        );
+      this.told = true;
+    }
+  }
+}
+
+function sessionOf(ctx: ExtensionContext): OmpSession {
+  return {
+    id: ctx.sessionManager.getSessionId(),
+    folder: ctx.cwd,
+    agent: ctx.agent,
+    parentSessionFile: ctx.sessionManager.getHeader()?.parentSession,
+  };
+}

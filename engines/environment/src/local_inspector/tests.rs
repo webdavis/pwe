@@ -1,8 +1,10 @@
 use super::LocalEnvironmentInspector;
 use crate::{
     Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity,
-    FactStore, FactValue, FailureKind, InspectionFailure, SavedFact, SourceFailure, Subject,
+    FactStore, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
+    SavingEnvironmentInspector, SourceFailure, Subject,
 };
+use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
 
 struct StoreStub {
@@ -119,4 +121,98 @@ fn inspect_reports_a_store_it_could_not_read_as_a_failure_that_names_no_fact() {
             message: "saved facts: disk gone".to_string(),
         }]
     );
+}
+
+#[derive(Default)]
+struct StoreFake {
+    saved: RefCell<Vec<SavedFact>>,
+}
+
+impl FactStore for StoreFake {
+    fn retrieve(&self) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(self.saved.borrow().clone())
+    }
+
+    fn insert(
+        &self,
+        changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>,
+    ) -> Result<(), SourceFailure> {
+        let changes = changes(self.saved.borrow().clone());
+        let mut saved = self.saved.borrow_mut();
+        for change in changes {
+            match change {
+                FactChange::Began(fact) => {
+                    saved.retain(|held| held.identity != fact.identity);
+                    saved.push(SavedFact {
+                        identity: fact.identity,
+                        value: fact.value,
+                        since: fact.observed,
+                        observed: fact.observed,
+                    });
+                }
+                FactChange::Continued { identity, observed } => saved
+                    .iter_mut()
+                    .filter(|held| held.identity == identity)
+                    .for_each(|held| held.observed = observed),
+            }
+        }
+        Ok(())
+    }
+}
+
+struct InspectorStub {
+    inspection: Inspection,
+}
+
+impl EnvironmentInspector for InspectorStub {
+    fn inspect(&self) -> Inspection {
+        self.inspection.clone()
+    }
+}
+
+fn open(number: u64, observed: SystemTime) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::PullRequest {
+                repository: "example-owner/lantern".to_string(),
+                number,
+            },
+            key: "pull_request.state".to_string(),
+        },
+        value: FactValue::Text("open".to_string()),
+        observed,
+    }
+}
+
+fn save(store: &StoreFake, facts: Vec<EnvironmentFact>) {
+    let inner = InspectorStub {
+        inspection: Inspection {
+            facts,
+            failures: vec![],
+        },
+    };
+    SavingEnvironmentInspector {
+        inner: &inner,
+        store,
+    }
+    .inspect();
+}
+
+#[test]
+fn a_pull_request_github_stopped_listing_is_left_out_while_one_it_lists_again_stays() {
+    let store = StoreFake::default();
+    let policy = FactCachePolicy::FIVE_MINUTES;
+    let first = at(1_000) - policy.max_age - Duration::from_secs(1);
+    let second = at(1_000) - policy.max_age + Duration::from_secs(1);
+    save(&store, vec![open(25, first), open(20, first)]);
+    save(&store, vec![open(25, second)]);
+    let sut = LocalEnvironmentInspector {
+        store: &store,
+        policy,
+        clock: &FixedClock,
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![open(25, second)]);
 }

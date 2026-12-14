@@ -1,6 +1,7 @@
 export type FactValue = string | number | { [name: string]: FactValue };
 
 export type Subject =
+  | { type: "machine" }
   | { type: "folder"; path: string }
   | { type: "session"; harness: string; session: string }
   | { type: "unknown"; name: string };

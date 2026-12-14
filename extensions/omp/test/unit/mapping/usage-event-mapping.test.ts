@@ -65,4 +65,12 @@ describe("toUsageEvents", () => {
 
     expect(event!.event === "usage" && event!.windows.map((w) => w.id)).toEqual(["7d"]);
   });
+
+  test("leaves out an account that has no email", () => {
+    const accounts = [anAccount({ email: undefined }), anAccount({ provider: "openai-codex" })];
+
+    const events = toUsageEvents({ accounts }, "01a2");
+
+    expect(events.map((e) => e.event === "usage" && e.provider)).toEqual(["openai-codex"]);
+  });
 });

@@ -11,7 +11,9 @@ export function agentEnd(session: string, end: { messages?: unknown; willContinu
   if (!Array.isArray(end.messages)) return [failed(session, "omp gave no messages")];
   const answer = (end.messages as OmpMessage[]).findLast((message) => message?.role === "assistant");
   if (answer?.stopReason === "error")
-    return [{ session, event: "agent_end", outcome: "error", error: answer.errorMessage as string }];
+    return typeof answer.errorMessage === "string"
+      ? [{ session, event: "agent_end", outcome: "error", error: answer.errorMessage }]
+      : [failed(session, "omp gave no error message")];
   if (answer?.stopReason === "aborted") return [{ session, event: "agent_end", outcome: "aborted" }];
   return [{ session, event: "agent_end", outcome: "done" }];
 }

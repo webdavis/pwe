@@ -67,6 +67,7 @@ fn state_detail(state: Option<&State>) -> Option<String> {
             reason: Some(reason),
             tool: None,
         } => Some(format!("waits for {reason}")),
+        State::Error { message } => message.clone(),
         _ => None,
     }
 }

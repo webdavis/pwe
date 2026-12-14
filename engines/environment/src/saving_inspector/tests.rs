@@ -1,7 +1,7 @@
 use super::SavingEnvironmentInspector;
 use crate::{
     EnvironmentFact, EnvironmentInspector, FactChange, FactIdentity, FactStore, FactValue,
-    Inspection, InspectionFailure, SavedFact, Subject,
+    FailureKind, Inspection, InspectionFailure, SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -17,17 +17,20 @@ impl EnvironmentInspector for InspectorStub {
 }
 
 struct StoreSpy {
-    saved: Result<Vec<SavedFact>, String>,
+    saved: Result<Vec<SavedFact>, SourceFailure>,
     inserted: RefCell<Vec<Vec<FactChange>>>,
-    insertion: Result<(), String>,
+    insertion: Result<(), SourceFailure>,
 }
 
 impl FactStore for StoreSpy {
-    fn retrieve(&self) -> Result<Vec<SavedFact>, String> {
+    fn retrieve(&self) -> Result<Vec<SavedFact>, SourceFailure> {
         Ok(vec![])
     }
 
-    fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
+    fn insert(
+        &self,
+        changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>,
+    ) -> Result<(), SourceFailure> {
         self.inserted
             .borrow_mut()
             .push(changes(self.saved.clone()?));
@@ -178,10 +181,13 @@ fn inspect_compares_each_fact_with_the_one_found_before_it() {
 
 #[test]
 fn inspect_reports_each_fact_its_store_could_not_save_and_still_returns_it() {
-    let broken = Err("disk full".to_string());
+    let disk_full = SourceFailure {
+        kind: FailureKind::Unavailable,
+        message: "disk full".to_string(),
+    };
     for (saved, insertion) in [
-        (broken.clone(), Ok(())),
-        (Ok(vec![]), Err("disk full".to_string())),
+        (Err(disk_full.clone()), Ok(())),
+        (Ok(vec![]), Err(disk_full.clone())),
     ] {
         let inner = finding(vec![observed("main", 10), observed("main", 20)]);
         let store = StoreSpy {

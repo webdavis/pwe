@@ -28,11 +28,11 @@ impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
                     .collect(),
                 failures: vec![],
             },
-            Err(message) => Inspection {
+            Err(failure) => Inspection {
                 facts: vec![],
                 failures: vec![InspectionFailure {
                     identity: None,
-                    message,
+                    message: failure.message,
                 }],
             },
         }

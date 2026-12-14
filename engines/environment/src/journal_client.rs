@@ -29,8 +29,12 @@ impl EnvironmentClient for JournalEnvironmentClient<'_> {
         for name in self.reader.entries(&self.folder)? {
             let offset = read.get(&name).copied().unwrap_or(0);
             let added = self.reader.read_from(&self.folder.join(&name), offset)?;
-            lines.push_str(&String::from_utf8_lossy(&added));
-            read.insert(name, offset + added.len() as u64);
+            let whole = added
+                .iter()
+                .rposition(|byte| *byte == b'\n')
+                .map_or(0, |end| end + 1);
+            lines.push_str(&String::from_utf8_lossy(&added[..whole]));
+            read.insert(name, offset + whole as u64);
         }
         Ok(lines)
     }

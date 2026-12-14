@@ -2,8 +2,8 @@
 mod tests;
 
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactChange, FactIdentity, FactStore, Inspection,
-    InspectionFailure, SavedFact,
+    EnvironmentFact, EnvironmentInspector, FactChange, FactIdentity, FactStore, FactValue,
+    Inspection, InspectionFailure, SavedFact,
 };
 use std::collections::HashMap;
 use std::time::SystemTime;
@@ -38,7 +38,7 @@ impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
 }
 
 fn changes(saved: Vec<SavedFact>, facts: &[EnvironmentFact]) -> Vec<FactChange> {
-    let mut newest: HashMap<FactIdentity, (String, SystemTime)> = saved
+    let mut newest: HashMap<FactIdentity, (FactValue, SystemTime)> = saved
         .into_iter()
         .map(|saved| (saved.identity, (saved.value, saved.observed)))
         .collect();

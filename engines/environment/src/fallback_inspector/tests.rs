@@ -1,6 +1,7 @@
 use super::FallbackEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection, InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
 };
 use std::cell::Cell;
 use std::time::SystemTime;
@@ -29,7 +30,7 @@ fn identity(key: &str) -> FactIdentity {
 fn fact(key: &str) -> EnvironmentFact {
     EnvironmentFact {
         identity: identity(key),
-        value: "value".to_string(),
+        value: FactValue::Text("value".to_string()),
         observed: SystemTime::UNIX_EPOCH,
     }
 }

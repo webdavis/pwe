@@ -1,5 +1,5 @@
 use super::map;
-use crate::{EnvironmentFact, FactIdentity, Subject};
+use crate::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -23,7 +23,7 @@ fn map_reads_the_branch_git_printed() {
                 subject: folder(),
                 key: "git.branch".to_string(),
             },
-            value: "feat/environment".to_string(),
+            value: FactValue::Text("feat/environment".to_string()),
             observed: now(),
         }])
     );

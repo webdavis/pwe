@@ -1,6 +1,6 @@
 use super::ExternalEnvironmentInspector;
 use crate::{
-    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity,
+    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue,
     InspectionFailure, Subject,
 };
 use std::cell::Cell;
@@ -53,7 +53,7 @@ fn answer_as_fact(
             subject: subject.clone(),
             key: "answer".to_string(),
         },
-        value: answer.to_string(),
+        value: FactValue::Text(answer.to_string()),
         observed,
     }])
 }
@@ -147,7 +147,7 @@ fn subject_as_fact(
             subject: subject.clone(),
             key: "subject".to_string(),
         },
-        value: path.clone(),
+        value: FactValue::Text(path.clone()),
         observed,
     }])
 }
@@ -162,5 +162,8 @@ fn inspect_hands_its_subject_to_its_map() {
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.facts[0].value, "/work/pwe");
+    assert_eq!(
+        inspection.facts[0].value,
+        FactValue::Text("/work/pwe".to_string())
+    );
 }

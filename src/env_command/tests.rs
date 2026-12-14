@@ -1,7 +1,7 @@
 use super::EnvCommand;
 use crate::command::Command;
 use environment::{
-    EnvironmentFact, EnvironmentInspector, FactHistory, FactIdentity, Inspection,
+    EnvironmentFact, EnvironmentInspector, FactHistory, FactIdentity, FactValue, Inspection,
     InspectionFailure, SavedFact, Subject,
 };
 use std::cell::Cell;
@@ -64,7 +64,7 @@ fn branch() -> EnvironmentFact {
             },
             key: "git.branch".to_string(),
         },
-        value: "main".to_string(),
+        value: FactValue::Text("main".to_string()),
         observed: SystemTime::UNIX_EPOCH,
     }
 }
@@ -187,7 +187,7 @@ fn history_prints_every_saved_fact_since_the_beginning_as_one_line_of_json() {
     let inspector = finding(vec![], &[]);
     let history = history_of(Ok(vec![SavedFact {
         identity: branch().identity,
-        value: "main".to_string(),
+        value: FactValue::Text("main".to_string()),
         since: SystemTime::UNIX_EPOCH,
         observed: SystemTime::UNIX_EPOCH,
     }]));

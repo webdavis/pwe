@@ -1,6 +1,7 @@
 use super::ExternalEnvironmentInspector;
-use crate::{EnvironmentClient, EnvironmentInspector};
+use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector};
 use std::cell::Cell;
+use std::time::{Duration, SystemTime};
 
 struct ClientSpy {
     fetches: Cell<u32>,
@@ -14,6 +15,18 @@ impl EnvironmentClient for ClientSpy {
     }
 }
 
+struct FixedClock;
+
+impl Clock for FixedClock {
+    fn now(&self) -> SystemTime {
+        now()
+    }
+}
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000)
+}
+
 fn client_answering(answer: &str) -> ClientSpy {
     ClientSpy {
         fetches: Cell::new(0),
@@ -21,12 +34,38 @@ fn client_answering(answer: &str) -> ClientSpy {
     }
 }
 
+fn answer_as_fact(answer: &str, observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
+    Ok(vec![EnvironmentFact {
+        key: "answer".to_string(),
+        value: answer.to_string(),
+        observed,
+    }])
+}
+
+fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
+    ExternalEnvironmentInspector {
+        client,
+        map: answer_as_fact,
+        clock: &FixedClock,
+    }
+}
+
 #[test]
 fn inspect_fetches_from_its_client_once() {
     let client = client_answering("");
-    let sut = ExternalEnvironmentInspector { client: &client };
+    let sut = make_sut(&client);
 
     sut.inspect();
 
     assert_eq!(client.fetches.get(), 1);
+}
+
+#[test]
+fn inspect_returns_the_facts_mapped_from_the_answer_and_the_time() {
+    let client = client_answering("main");
+    let sut = make_sut(&client);
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, answer_as_fact("main", now()).unwrap());
 }

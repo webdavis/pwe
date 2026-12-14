@@ -58,6 +58,13 @@ pub fn encode_value(value: &FactValue) -> String {
         FactValue::Text(raw) => text(raw),
         FactValue::Number(number) if number.is_finite() => number.to_string(),
         FactValue::Number(_) => "null".to_string(),
+        FactValue::Pieces(pieces) => {
+            let named: Vec<String> = pieces
+                .iter()
+                .map(|(name, piece)| format!("{}:{}", text(name), encode_value(piece)))
+                .collect();
+            format!("{{{}}}", named.join(","))
+        }
     }
 }
 

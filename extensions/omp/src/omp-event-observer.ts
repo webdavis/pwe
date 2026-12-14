@@ -34,9 +34,8 @@ export class OmpEventObserver {
       const session = sessionOf(ctx);
       const event = toHarnessEvent(journalName, payload, session);
       if (event) this.reporter.report(event);
-      this.usage
-        .notice(journalName, session, this.readerOf(ctx))
-        .catch((error) => this.failures.report("usage", error, ctx));
+      if ((journalName === "session_start" || journalName === "agent_end") && session.agent?.kind !== "sub")
+        this.usage.report(session.id, this.readerOf(ctx)).catch((error) => this.failures.report("usage", error, ctx));
     } catch (error) {
       this.failures.report(name, error, ctx);
     }

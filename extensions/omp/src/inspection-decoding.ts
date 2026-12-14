@@ -20,7 +20,7 @@ export function decodeInspection(text: string): Inspection {
 }
 
 function unreadable(message: string): Inspection {
-  return { facts: [], failures: [{ kind: "unknown", message }] };
+  return { facts: [], failures: [{ kind: "unreadable", message }] };
 }
 
 function factOf(fact: Json): EnvironmentFact {

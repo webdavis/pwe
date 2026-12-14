@@ -112,14 +112,14 @@ describe("decodeInspection", () => {
     ]);
   });
 
-  test("refuses an answer of another version with one failure saying so", () => {
+  test("refuses an answer of another version with one unreadable failure saying so", () => {
     const text = JSON.stringify({ version: 2, facts: [{ anything: true }], failures: [] });
 
     const inspection = decodeInspection(text);
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ kind: "unknown", message: "pwe answered in version 2; only version 1 is read" }],
+      failures: [{ kind: "unreadable", message: "pwe answered in version 2; only version 1 is read" }],
     });
   });
 

@@ -42,11 +42,11 @@ impl Command for EnvCommand<'_> {
             .failures
             .iter()
             .map(|failure| {
-                format!(
-                    "pwe: {}: {}\n",
-                    printable(&failure.identity.key),
-                    printable(&failure.message)
-                )
+                let message = printable(&failure.message);
+                match &failure.identity {
+                    Some(identity) => format!("pwe: {}: {message}\n", printable(&identity.key)),
+                    None => format!("pwe: {message}\n"),
+                }
             })
             .collect();
         Some(Answer {

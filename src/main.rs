@@ -14,6 +14,7 @@ use command::Commands;
 use env_command::EnvCommand;
 use environment::{
     CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector,
+    FactCachePolicy, FallbackEnvironmentInspector, LocalEnvironmentInspector,
     SavingEnvironmentInspector, Subject, git_branch_query,
 };
 use process_command_runner::ProcessCommandRunner;
@@ -21,7 +22,7 @@ use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
 use sqlite_fact_store::SQLiteFactStore;
 use std::process::ExitCode;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use system_clock::SystemClock;
 
 fn main() -> ExitCode {
@@ -65,7 +66,20 @@ fn main() -> ExitCode {
         inner: &environment,
         store: &facts,
     };
-    let env = EnvCommand { inspector: &saving };
+    let remembered = LocalEnvironmentInspector {
+        store: &facts,
+        policy: FactCachePolicy {
+            max_age: Duration::from_secs(24 * 60 * 60),
+        },
+        clock: &clock,
+    };
+    let falling_back = FallbackEnvironmentInspector {
+        primary: &saving,
+        fallback: &remembered,
+    };
+    let env = EnvCommand {
+        inspector: &falling_back,
+    };
     let answer = Commands {
         nouns: &[&rex, &agents, &env],
     }

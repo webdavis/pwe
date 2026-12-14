@@ -27,7 +27,7 @@ impl EnvironmentQuery for OmpEventQuery {
                     inspection.failures.push(InspectionFailure {
                         identity: None,
                         message: format!(
-                            "omp journal: session {} lost events {} to {}",
+                            "journal: session {} lost events {} to {}",
                             event.session,
                             last + 1,
                             event.sequence - 1
@@ -42,7 +42,7 @@ impl EnvironmentQuery for OmpEventQuery {
                 Ok(facts) => inspection.facts.extend(facts),
                 Err(trouble) => inspection.failures.push(InspectionFailure {
                     identity: None,
-                    message: format!("omp journal: {trouble}"),
+                    message: format!("journal: {trouble}"),
                 }),
             }
         }

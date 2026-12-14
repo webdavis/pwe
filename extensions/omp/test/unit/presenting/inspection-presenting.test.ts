@@ -67,4 +67,19 @@ describe("presentInspection", () => {
       "failed: saved facts: disk full",
     ]);
   });
+
+  test("marks a fact as remembered when a failure names it", () => {
+    const lines = presentInspection({
+      facts: [fact("git.branch", "main"), fact("git.branch", "dev", { type: "folder", path: "/other" })],
+      failures: [{ subject: work, key: "git.branch", message: "git: not a repository" }],
+    });
+
+    expect(lines).toEqual([
+      "folder /work",
+      "  git.branch  main  (remembered)",
+      "folder /other",
+      "  git.branch  dev",
+      "failed: folder /work git.branch: git: not a repository",
+    ]);
+  });
 });

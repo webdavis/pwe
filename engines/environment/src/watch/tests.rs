@@ -81,3 +81,13 @@ fn run_inspects_once_and_again_after_each_pause_until_the_pause_says_stop() {
 
     assert_eq!(inspections, 3);
 }
+
+#[test]
+fn run_records_the_failures_of_a_round_only_when_they_differ_from_the_round_before() {
+    let (_, recorded) = run(
+        vec![vec![], vec!["disk full"], vec!["disk full"], vec![], vec![]],
+        4,
+    );
+
+    assert_eq!(recorded, vec![vec![failure("disk full")], vec![]]);
+}

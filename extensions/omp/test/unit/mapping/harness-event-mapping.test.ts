@@ -66,4 +66,16 @@ describe("toHarnessEvent", () => {
 
     expect(event).toEqual({ session: "01a2", event: "tool_execution_start", call: "toolu_1", tool: "read" });
   });
+
+  test("adds the full command to a bash tool_execution_start", () => {
+    const command = `git commit -m "${"x".repeat(500)}"`;
+
+    const event = toHarnessEvent(
+      "tool_execution_start",
+      { toolCallId: "toolu_1", toolName: "bash", args: { command } },
+      mainSession,
+    );
+
+    expect(event).toEqual({ session: "01a2", event: "tool_execution_start", call: "toolu_1", tool: "bash", command });
+  });
 });

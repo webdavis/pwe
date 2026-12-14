@@ -1,0 +1,60 @@
+use super::ScopedEnvironmentInspector;
+use crate::{EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, Subject};
+use std::time::SystemTime;
+
+struct InspectorStub {
+    inspection: Inspection,
+}
+
+impl EnvironmentInspector for InspectorStub {
+    fn inspect(&self) -> Inspection {
+        self.inspection.clone()
+    }
+}
+
+fn folder() -> FactIdentity {
+    FactIdentity {
+        subject: Subject::Folder {
+            path: "/work".to_string(),
+        },
+        key: "git.branch".to_string(),
+    }
+}
+
+fn session() -> FactIdentity {
+    FactIdentity {
+        subject: Subject::Session {
+            harness: "omp".to_string(),
+            session: "01a2".to_string(),
+        },
+        key: "agent.state".to_string(),
+    }
+}
+
+fn fact(identity: FactIdentity) -> EnvironmentFact {
+    EnvironmentFact {
+        identity,
+        value: FactValue::Text("value".to_string()),
+        observed: SystemTime::UNIX_EPOCH,
+    }
+}
+
+fn inspect(inspection: Inspection) -> Inspection {
+    let inner = InspectorStub { inspection };
+    let sut = ScopedEnvironmentInspector {
+        inner: &inner,
+        scope: Subject::is_session,
+    };
+
+    sut.inspect()
+}
+
+#[test]
+fn inspect_returns_only_the_facts_about_subjects_in_its_scope() {
+    let inspection = inspect(Inspection {
+        facts: vec![fact(folder()), fact(session())],
+        failures: vec![],
+    });
+
+    assert_eq!(inspection.facts, vec![fact(session())]);
+}

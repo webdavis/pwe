@@ -160,3 +160,20 @@ fn a_subagent_shows_its_name_and_the_session_that_started_it() {
         "working  1s  omp  /a  01b7  EnvFixes, started by 01a2\n"
     );
 }
+
+#[test]
+fn a_blocked_agent_shows_what_it_waits_for() {
+    for (reason, tool, shown) in [
+        (Some("approval"), Some("bash"), "waits for approval of bash"),
+        (Some("plan_review"), None, "waits for plan_review"),
+    ] {
+        let blocked = State::Blocked {
+            reason: reason.map(str::to_string),
+            tool: tool.map(str::to_string),
+        };
+        assert_eq!(
+            row_of(agent("omp", "/a", blocked, ago(1)), None),
+            format!("blocked  1s  omp  /a  01a2  {shown}\n")
+        );
+    }
+}

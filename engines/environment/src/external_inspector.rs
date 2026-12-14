@@ -16,11 +16,11 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
         match self.client.fetch() {
             Ok(answer) => self.mapper.map(&answer, self.clock.now()),
-            Err(message) => Inspection {
+            Err(failure) => Inspection {
                 facts: vec![],
                 failures: vec![InspectionFailure {
                     identity: self.mapper.sole_identity(),
-                    message,
+                    message: failure.message,
                 }],
             },
         }

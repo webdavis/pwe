@@ -103,18 +103,24 @@ fn fetch_that_fails_on_one_journal_names_it_and_loses_no_line_of_the_others() {
 
     assert_eq!(
         failed,
-        Err("/journal/b.jsonl: permission denied".to_string())
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "/journal/b.jsonl: permission denied".to_string()
+        })
     );
     assert_eq!(recovered, Ok("one\ntwo\n".to_string()));
 }
 
 #[test]
-fn fetch_fails_when_there_is_no_journal_folder() {
+fn fetch_reports_no_journal_folder_as_unavailable() {
     let reader = ReaderFake::holding(&[]);
     let sut = JournalEnvironmentClient::new(&reader, None);
 
     assert_eq!(
         sut.fetch(),
-        Err("journals: no folder to read them from".to_string())
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "journals: no folder to read them from".to_string()
+        })
     );
 }

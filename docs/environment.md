@@ -18,7 +18,7 @@ The environment core and the agent core do not use each other.
 
 - `EnvironmentFact` is one thing that is true about the environment: its identity, its value, and when it was observed.
 - `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder today; a session and a subagent come with the harness facts. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
-- `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. Everything that wants facts asks one, and never learns where they came from.
+- `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. A failure carries the identity of the fact it could not read, so a reader can show that fact as unknown instead of showing nothing. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
 - A query is one file for one question, such as the current git branch: what to ask, and `map()`, a plain function from the raw answer to facts. Nothing else learns the shape of a tool's output.
 - `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads a harness's journal through `<FileReader>` and returns the entries it has not returned before.
@@ -30,7 +30,7 @@ Five inspectors implement `<EnvironmentInspector>`:
 
 | Inspector | Built from | What `inspect()` does |
 | --- | --- | --- |
-| `ExternalEnvironmentInspector` | a client, a query's `map()`, a clock | Fetches, then maps. |
+| `ExternalEnvironmentInspector` | a client, a subject, a query's key and `map()`, a clock | Fetches, then maps. |
 | `LocalEnvironmentInspector` | a store, a policy | Returns the saved facts the policy allows. |
 | `CompositeEnvironmentInspector` | many inspectors | Asks each and returns every fact. One that fails does not hide the others. |
 | `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector and saves each fact whose value differs from the newest saved one. |

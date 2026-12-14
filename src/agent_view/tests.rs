@@ -32,7 +32,7 @@ fn row_of(agent: Agent, home: Option<&Path>) -> String {
 
 #[test]
 fn each_agent_is_a_row_with_its_columns_lined_up() {
-    let waiting = agent("omp", "/Users/me/pwe", State::NeedsYou, ago(180));
+    let waiting = agent("omp", "/Users/me/pwe", State::Blocked, ago(180));
     let working = agent("claude", "/tmp/x", State::Working, ago(5));
     assert_eq!(
         agent_view(&listing(vec![waiting, working], vec![]), None),

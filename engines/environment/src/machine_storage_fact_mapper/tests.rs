@@ -1,5 +1,8 @@
 use super::MachineStorageFactMapper;
-use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
+use crate::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
+};
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
@@ -38,4 +41,25 @@ fn map_reads_the_volume_df_printed_as_bytes_in_all_free_and_in_use() {
             failures: vec![],
         }
     );
+}
+
+#[test]
+fn an_answer_it_cannot_read_is_a_failure_that_names_the_storage_of_this_machine() {
+    for answer in [
+        "",
+        "Filesystem 1K-blocks Used Available\n",
+        "Filesystem 1K-blocks Used Available\n/dev/disk3s5 lots 1 2\n",
+    ] {
+        let inspection = MachineStorageFactMapper.map(answer, SystemTime::UNIX_EPOCH);
+
+        assert_eq!(MachineStorageFactMapper.names(), Some(named()));
+        assert_eq!(
+            inspection.failures,
+            vec![InspectionFailure {
+                identity: Some(named()),
+                message: "df: unreadable answer".to_string(),
+            }],
+            "{answer}"
+        );
+    }
 }

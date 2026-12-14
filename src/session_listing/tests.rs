@@ -1,0 +1,51 @@
+use super::session_listing;
+use agent::{Agent, State};
+use environment::{FactIdentity, FactValue, SavedFact, Subject};
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000)
+}
+
+fn ago(seconds: u64) -> SystemTime {
+    now() - Duration::from_secs(seconds)
+}
+
+fn saved(session: &str, key: &str, value: &str, since: SystemTime) -> SavedFact {
+    SavedFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: session.to_string(),
+            },
+            key: key.to_string(),
+        },
+        value: FactValue::Text(value.to_string()),
+        since,
+        observed: since,
+    }
+}
+
+#[test]
+fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.folder", "/work", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+        ]),
+        now(),
+    );
+    assert_eq!(
+        listing.agents,
+        [Agent::new(
+            "omp".to_string(),
+            "01a2".to_string(),
+            PathBuf::from("/work"),
+            State::Working,
+            ago(30),
+        )]
+    );
+    assert_eq!(listing.now, now());
+}

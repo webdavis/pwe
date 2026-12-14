@@ -513,3 +513,31 @@ fn rex_session_start_gives_no_text_outside_rex() {
 
     assert_eq!(printed, Answer::success(String::new()));
 }
+
+#[test]
+fn agent_list_lists_a_working_agent_the_service_recorded() {
+    let outside = Outside::new("agents-working");
+    let journal = outside
+        .state
+        .as_deref()
+        .unwrap()
+        .join("pwe/journal/omp-01a2.jsonl");
+    outside.reader.files.lock().unwrap().insert(
+        journal,
+        concat!(
+            r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","#,
+            r#""event":"session_start","folder":"/work"}"#,
+            "\n",
+            r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","session":"01a2","#,
+            r#""event":"agent_start"}"#,
+            "\n"
+        )
+        .as_bytes()
+        .to_vec(),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["agent", "list"]);
+
+    assert!(listed.output.contains("working"), "{}", listed.output);
+}

@@ -1,0 +1,53 @@
+#[cfg(test)]
+mod tests;
+
+use agent::{Agent, Listing, State, list};
+use environment::{FactValue, SavedFact, SourceFailure, Subject};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::time::SystemTime;
+
+pub fn session_listing(saved: Result<Vec<SavedFact>, SourceFailure>, now: SystemTime) -> Listing {
+    let saved = saved.unwrap_or_default();
+    let mut sessions: BTreeMap<(&str, &str), Vec<&SavedFact>> = BTreeMap::new();
+    for fact in &saved {
+        if let Subject::Session { harness, session } = &fact.identity.subject {
+            sessions.entry((harness, session)).or_default().push(fact);
+        }
+    }
+    let agents = sessions
+        .into_iter()
+        .filter_map(|((harness, session), facts)| agent(harness, session, &facts))
+        .collect();
+    list(agents, vec![], now)
+}
+
+fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
+    let state = find(facts, "agent.state")?;
+    let state_word = text(state)?;
+    Some(Agent::new(
+        harness.to_string(),
+        session.to_string(),
+        PathBuf::from(
+            find(facts, "agent.folder")
+                .and_then(text)
+                .unwrap_or_default(),
+        ),
+        match state_word {
+            "working" => State::Working,
+            _ => return None,
+        },
+        state.since,
+    ))
+}
+
+fn find<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a SavedFact> {
+    facts.iter().find(|fact| fact.identity.key == key).copied()
+}
+
+fn text(fact: &SavedFact) -> Option<&str> {
+    match &fact.value {
+        FactValue::Text(text) => Some(text),
+        _ => None,
+    }
+}

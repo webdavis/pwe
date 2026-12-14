@@ -46,3 +46,11 @@ fn fetch_returns_what_its_command_printed() {
 
     assert_eq!(sut.fetch(), Ok("main\n".to_string()));
 }
+
+#[test]
+fn fetch_returns_the_failure_of_its_command() {
+    let runner = runner_answering(Err("git: not a repository"));
+    let sut = make_sut(&runner);
+
+    assert_eq!(sut.fetch(), Err("git: not a repository".to_string()));
+}

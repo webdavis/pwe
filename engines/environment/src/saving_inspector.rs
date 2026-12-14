@@ -20,17 +20,15 @@ impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
 fn changes(saved: &[SavedFact], facts: &[EnvironmentFact]) -> Vec<FactChange> {
     facts
         .iter()
-        .map(|fact| {
-            match saved
-                .iter()
-                .find(|saved| saved.identity == fact.identity && saved.value == fact.value)
-            {
-                Some(_) => FactChange::Continued {
+        .filter_map(
+            |fact| match saved.iter().find(|saved| saved.identity == fact.identity) {
+                Some(saved) if fact.observed <= saved.observed => None,
+                Some(saved) if saved.value == fact.value => Some(FactChange::Continued {
                     identity: fact.identity.clone(),
                     observed: fact.observed,
-                },
-                None => FactChange::Began(fact.clone()),
-            }
-        })
+                }),
+                _ => Some(FactChange::Began(fact.clone())),
+            },
+        )
         .collect()
 }

@@ -24,4 +24,19 @@ describe("OmpEventObserver", () => {
       "tool_execution_start",
     ]);
   });
+
+  test("reports each event mapped with the session it happened in", () => {
+    const { omp, reporter } = makeSUT();
+    omp.sessionId = "01b7";
+    omp.agent = { kind: "sub", id: "EnvFixes", name: "task", depth: 1 };
+    omp.parentSession = "/sessions/-work/2026-12-14T01-03-22-562Z_01a2.jsonl";
+
+    omp.emit("session_start");
+    omp.emit("tool_execution_start", { toolCallId: "toolu_1", toolName: "bash", args: { command: "git status" } });
+
+    expect(reporter.reported).toEqual([
+      { session: "01b7", event: "session_start", folder: "/work", agent: "EnvFixes", parent: "01a2" },
+      { session: "01b7", event: "tool_execution_start", call: "toolu_1", tool: "bash", command: "git status" },
+    ]);
+  });
 });

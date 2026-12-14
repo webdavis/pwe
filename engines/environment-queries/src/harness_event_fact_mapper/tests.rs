@@ -213,3 +213,33 @@ fn what_harnesses_report_is_about_sessions_and_accounts() {
     }));
     assert!(!reports(&Subject::Machine));
 }
+
+#[test]
+fn an_agent_waiting_on_the_user_twice_at_once_is_blocked_until_both_waits_end() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_1","tool":"bash""#,
+    ) + &line(
+        2,
+        6_100,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_2","tool":"bash""#,
+    ) + &line(
+        3,
+        6_200,
+        "01a2",
+        r#""event":"user_wait_end","reason":"approval","call":"toolu_1","tool":"bash""#,
+    ) + &line(
+        4,
+        6_300,
+        "01a2",
+        r#""event":"user_wait_end","reason":"approval","call":"toolu_2","tool":"bash""#,
+    );
+
+    assert_eq!(
+        map(&lines).facts[4..],
+        [fact("01a2", "agent.state", text("working"), 6_300)]
+    );
+}

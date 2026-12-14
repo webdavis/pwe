@@ -1,5 +1,5 @@
 use super::ExternalEnvironmentInspector;
-use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector};
+use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity};
 use std::cell::Cell;
 use std::time::{Duration, SystemTime};
 
@@ -36,7 +36,9 @@ fn client_answering(answer: &str) -> ClientSpy {
 
 fn answer_as_fact(answer: &str, observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
     Ok(vec![EnvironmentFact {
-        key: "answer".to_string(),
+        identity: FactIdentity {
+            key: "answer".to_string(),
+        },
         value: answer.to_string(),
         observed,
     }])

@@ -21,7 +21,7 @@ pub fn encode(inspection: &Inspection) -> String {
 fn encode_fact(fact: &EnvironmentFact) -> String {
     format!(
         r#"{{"key":{},"value":{},"observed_ms":{}}}"#,
-        text(&fact.key),
+        text(&fact.identity.key),
         text(&fact.value),
         milliseconds(fact.observed)
     )

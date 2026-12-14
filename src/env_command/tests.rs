@@ -1,6 +1,6 @@
 use super::EnvCommand;
 use crate::command::Command;
-use environment::{EnvironmentFact, EnvironmentInspector, Inspection};
+use environment::{EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection};
 use std::time::SystemTime;
 
 struct InspectorStub {
@@ -24,7 +24,9 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> InspectorStub {
 
 fn branch() -> EnvironmentFact {
     EnvironmentFact {
-        key: "git.branch".to_string(),
+        identity: FactIdentity {
+            key: "git.branch".to_string(),
+        },
         value: "main".to_string(),
         observed: SystemTime::UNIX_EPOCH,
     }

@@ -1,10 +1,12 @@
 use super::encode;
-use crate::{EnvironmentFact, Inspection};
+use crate::{EnvironmentFact, FactIdentity, Inspection};
 use std::time::{Duration, SystemTime};
 
 fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
     EnvironmentFact {
-        key: key.to_string(),
+        identity: FactIdentity {
+            key: key.to_string(),
+        },
         value: value.to_string(),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
     }

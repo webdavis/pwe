@@ -31,14 +31,14 @@ fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
     if find(facts, "session.state").and_then(text) != Some("live") {
         return None;
     }
-    let state = find(facts, "agent.state")?;
     let heard = facts.iter().map(|fact| fact.observed).max()?;
-    let (known, since) = match text(state).and_then(known_state) {
-        Some(known) => (Some(known), state.since),
-        None => (None, heard),
-    };
-    let mut agent = Agent::new(harness.to_string(), session.to_string(), since);
-    agent.state = known;
+    let mut agent = Agent::new(harness.to_string(), session.to_string(), heard);
+    if let Some(fact) = find(facts, "agent.state")
+        && let Some(state) = text(fact).and_then(known_state)
+    {
+        agent.state = Some(state);
+        agent.since = fact.since;
+    }
     agent.folder = find(facts, "agent.folder")
         .and_then(text)
         .map(PathBuf::from);

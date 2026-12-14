@@ -18,7 +18,7 @@ pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
     let error: String = listing
         .failures
         .iter()
-        .map(|failure| format!("pwe: {}: {}\n", failure.name, printable(&failure.error)))
+        .map(|failure| format!("pwe: {}\n", printable(failure)))
         .collect();
     Answer {
         output: table(&rows),

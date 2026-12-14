@@ -2,21 +2,27 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::printable::printable;
 use crate::rex_config::RexConfig;
+use environment::SourceFailure;
 use std::path::Path;
 
 const USAGE: &str = "  pwe rex get loader   Print the Lua to save beside Rex's init.lua
   pwe rex get config   Print the Lua that loader runs each time Rex loads its config
+  pwe rex session-start --agent <harness>
+                       Print the text Rex wants added to the agent's system prompt
 ";
 
 const EXAMPLES: &str = "  pwe rex get loader > ~/.config/rex/pwe.lua
   echo 'require(\"pwe\").setup()' >> ~/.config/rex/init.lua
   pwe rex get config | less
+  pwe rex session-start --agent omp
 ";
 
 pub struct RexCommand<'a> {
     pub config: &'a dyn RexConfig,
     pub pwe: Option<&'a Path>,
+    pub session_start: &'a dyn Fn(&str) -> Result<String, SourceFailure>,
 }
 
 impl Command for RexCommand<'_> {
@@ -45,6 +51,12 @@ impl Command for RexCommand<'_> {
                     }),
             ),
             ["get", "config"] => Some(Answer::success(self.config.config())),
+            ["session-start", "--agent", agent] => Some(match (self.session_start)(agent) {
+                Ok(text) => Answer::success(text),
+                Err(failure) => {
+                    Answer::runtime_failure(format!("pwe: {}\n", printable(&failure.message)))
+                }
+            }),
             _ => None,
         }
     }

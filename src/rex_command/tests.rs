@@ -1,6 +1,7 @@
 use super::RexCommand;
 use crate::command::{Answer, Command};
 use crate::rex_config::RexConfig;
+use environment::{FailureKind, SourceFailure};
 use std::path::Path;
 
 struct FakeConfig;
@@ -15,10 +16,15 @@ impl RexConfig for FakeConfig {
     }
 }
 
+fn no_session_start(_agent: &str) -> Result<String, SourceFailure> {
+    Ok(String::new())
+}
+
 fn rex(pwe: Option<&Path>) -> RexCommand<'_> {
     RexCommand {
         config: &FakeConfig,
         pwe,
+        session_start: &no_session_start,
     }
 }
 
@@ -68,6 +74,9 @@ fn words_rex_does_not_have_are_left_to_the_caller() {
         &["get"],
         &["get", "keys"],
         &["get", "loader", "extra"],
+        &["session-start"],
+        &["session-start", "--agent"],
+        &["session-start", "omp"],
     ] {
         assert_eq!(rex(installed()).run(words), None, "{words:?}");
     }
@@ -76,4 +85,41 @@ fn words_rex_does_not_have_are_left_to_the_caller() {
 #[test]
 fn answers_to_the_word_rex() {
     assert_eq!(rex(None).noun(), "rex");
+}
+
+#[test]
+fn session_start_prints_the_text_for_the_agent_it_names() {
+    let session_start = |agent: &str| Ok(format!("text for {agent}"));
+    let rex = RexCommand {
+        config: &FakeConfig,
+        pwe: None,
+        session_start: &session_start,
+    };
+
+    assert_eq!(
+        rex.run(&["session-start", "--agent", "omp"]),
+        Some(Answer::success("text for omp".to_string()))
+    );
+}
+
+#[test]
+fn session_start_that_fails_prints_one_error_line_and_exits_1() {
+    let session_start = |_agent: &str| {
+        Err(SourceFailure {
+            kind: FailureKind::Refused,
+            message: "rex: no\u{1b}[31m server".to_string(),
+        })
+    };
+    let rex = RexCommand {
+        config: &FakeConfig,
+        pwe: None,
+        session_start: &session_start,
+    };
+
+    assert_eq!(
+        rex.run(&["session-start", "--agent", "omp"]),
+        Some(Answer::runtime_failure(
+            "pwe: rex: no[31m server\n".to_string()
+        ))
+    );
 }

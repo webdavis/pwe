@@ -1,0 +1,80 @@
+use super::encode;
+use crate::{EnvironmentFact, Inspection};
+use std::time::{Duration, SystemTime};
+
+fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
+    EnvironmentFact {
+        key: key.to_string(),
+        value: value.to_string(),
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
+    }
+}
+
+#[test]
+fn an_empty_inspection_is_a_versioned_object_with_no_facts_and_no_failures() {
+    assert_eq!(
+        encode(&Inspection::default()),
+        r#"{"version":1,"facts":[],"failures":[]}"#
+    );
+}
+
+#[test]
+fn each_fact_carries_its_key_its_value_and_when_it_was_observed() {
+    let inspection = Inspection {
+        facts: vec![fact("git.branch", "main", 1_500), fact("a", "b", 2)],
+        failures: vec![],
+    };
+
+    assert_eq!(
+        encode(&inspection),
+        concat!(
+            r#"{"version":1,"facts":["#,
+            r#"{"key":"git.branch","value":"main","observed_ms":1500},"#,
+            r#"{"key":"a","value":"b","observed_ms":2}"#,
+            r#"],"failures":[]}"#
+        )
+    );
+}
+
+#[test]
+fn each_failure_is_listed() {
+    let inspection = Inspection {
+        facts: vec![],
+        failures: vec!["git: not found".to_string(), "gh: no token".to_string()],
+    };
+
+    assert_eq!(
+        encode(&inspection),
+        r#"{"version":1,"facts":[],"failures":["git: not found","gh: no token"]}"#
+    );
+}
+
+#[test]
+fn quotes_backslashes_and_control_characters_are_escaped() {
+    let inspection = Inspection {
+        facts: vec![fact("a\"b", "c\\d\n", 0)],
+        failures: vec!["tab\tand\u{1}".to_string()],
+    };
+
+    assert_eq!(
+        encode(&inspection),
+        concat!(
+            r#"{"version":1,"facts":["#,
+            r#"{"key":"a\"b","value":"c\\d\u000a","observed_ms":0}"#,
+            r#"],"failures":["tab\u0009and\u0001"]}"#
+        )
+    );
+}
+
+#[test]
+fn the_saved_example_is_what_encode_writes() {
+    let inspection = Inspection {
+        facts: vec![fact("git.branch", "feat/\"quoted\"", 1_765_670_400_000)],
+        failures: vec!["git: not a repository\n".to_string()],
+    };
+
+    assert_eq!(
+        format!("{}\n", encode(&inspection)),
+        include_str!("../../../../contract/environment-facts.json")
+    );
+}

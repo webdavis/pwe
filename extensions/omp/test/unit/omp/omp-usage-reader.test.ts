@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { OmpUsageReader } from "../../../src/omp-usage-reader.ts";
 import { aLimit, aReport, OmpUsageSpy } from "../../helpers/omp-usage-spy.ts";
 
+const FIRST = aReport({ metadata: { credentialId: 1 }, limits: [aLimit({ amount: { usedFraction: 0.4 } })] });
+const SECOND = aReport({ metadata: { credentialId: 2 }, limits: [aLimit({ amount: { usedFraction: 0.7 } })] });
+
 function makeSUT() {
   const omp = new OmpUsageSpy();
   const sut = new OmpUsageReader(omp);
@@ -52,5 +55,18 @@ describe("OmpUsageReader", () => {
         },
       ],
     });
+  });
+
+  test("marks the account in use", async () => {
+    const { sut, omp } = makeSUT();
+    omp.reports = [FIRST, SECOND];
+    omp.accounts = [
+      { credentialId: 1, active: false },
+      { credentialId: 2, active: true },
+    ];
+
+    const report = await sut.read();
+
+    expect(report?.accounts.find(({ inUse }) => inUse)?.limits[0]?.usedFraction).toBe(0.7);
   });
 });

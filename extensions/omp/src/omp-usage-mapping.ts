@@ -1,11 +1,15 @@
 import type { OmpUsageLimit, OmpUsageReport } from "./omp-usage-reader.ts";
 import type { UsageLimit, UsageReport } from "./usage-report.ts";
 
-export function toUsageReport(reports: OmpUsageReport[]): UsageReport {
+export function toUsageReport(
+  reports: OmpUsageReport[],
+  provider: string,
+  credentialId: number | undefined,
+): UsageReport {
   return {
     accounts: reports.map((report) => ({
       provider: report.provider,
-      inUse: true,
+      inUse: report.provider === provider && report.metadata?.credentialId === credentialId,
       limits: report.limits.map(limitOf),
     })),
   };

@@ -1,5 +1,8 @@
 use super::MachineSwapFactMapper;
-use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
+use crate::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
+};
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
@@ -34,4 +37,25 @@ fn map_reads_the_swap_sysctl_printed_as_bytes_in_all_and_in_use() {
             failures: vec![],
         }
     );
+}
+
+#[test]
+fn an_answer_it_cannot_read_is_a_failure_that_names_the_swap_of_this_machine() {
+    for answer in [
+        "",
+        "total = lots  used = 1.00M",
+        "total = 1.00X  used = 1.00M",
+    ] {
+        let inspection = MachineSwapFactMapper.map(answer, SystemTime::UNIX_EPOCH);
+
+        assert_eq!(MachineSwapFactMapper.names(), Some(swap()));
+        assert_eq!(
+            inspection.failures,
+            vec![InspectionFailure {
+                identity: Some(swap()),
+                message: "sysctl vm.swapusage: unreadable answer".to_string(),
+            }],
+            "{answer}"
+        );
+    }
 }

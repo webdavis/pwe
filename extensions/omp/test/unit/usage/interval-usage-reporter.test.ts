@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { UsageReporting } from "../../../src/usage-reporting.ts";
+import { IntervalUsageReporter } from "../../../src/interval-usage-reporter.ts";
 import { ClockStub } from "../../helpers/clock-stub.ts";
 import { HarnessEventReporterSpy } from "../../helpers/harness-event-reporter-spy.ts";
 import { UsageReaderStub } from "../../helpers/usage-reader-stub.ts";
@@ -8,11 +8,11 @@ function makeSUT() {
   const reporter = new HarnessEventReporterSpy();
   const clock = new ClockStub();
   const reader = new UsageReaderStub();
-  const sut = new UsageReporting(reporter, clock);
+  const sut = new IntervalUsageReporter(reporter, clock);
   return { sut, reporter, clock, reader };
 }
 
-describe("UsageReporting", () => {
+describe("IntervalUsageReporter", () => {
   test("reports the usage it reads for the session", async () => {
     const { sut, reporter, reader } = makeSUT();
 

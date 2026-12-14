@@ -2,10 +2,11 @@ import type { Clock } from "./clock.ts";
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
 import { toUsageEvents } from "./usage-event-mapping.ts";
 import type { UsageReader } from "./usage-reader.ts";
+import type { UsageReporter } from "./usage-reporter.ts";
 
 const INTERVAL_MS = 60_000;
 
-export class UsageReporting {
+export class IntervalUsageReporter implements UsageReporter {
   private lastReadMs = -Infinity;
 
   constructor(

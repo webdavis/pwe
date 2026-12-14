@@ -57,4 +57,19 @@ describe("OmpEventObserver", () => {
 
     expect(() => omp.emit("agent_start")).not.toThrow();
   });
+
+  test("reports an event it could not report as a failed report naming the event and the error", () => {
+    const { omp, reporter } = makeSUT();
+    const report = reporter.report.bind(reporter);
+    reporter.report = (event) => {
+      if (event.event === "agent_start") throw new Error("disk full");
+      report(event);
+    };
+
+    omp.emit("agent_start");
+
+    expect(reporter.reported).toEqual([
+      { session: "01a2", event: "report_failed", failed_event: "agent_start", error: "disk full" },
+    ]);
+  });
 });

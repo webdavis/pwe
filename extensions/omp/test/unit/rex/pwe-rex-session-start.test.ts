@@ -27,4 +27,15 @@ describe("PweRexSessionStart", () => {
 
     expect(answer).toEqual({ kind: "failure", message: "pwe rex session-start exited 1: pwe: rex: no server" });
   });
+
+  test("answers a pwe that cannot be run with a failure saying why, never throwing", async () => {
+    const { sessionStart, runner } = makeSUT();
+    runner.run = async () => {
+      throw new Error("pwe: command not found");
+    };
+
+    const answer = await sessionStart.text();
+
+    expect(answer).toEqual({ kind: "failure", message: "could not run pwe rex session-start: pwe: command not found" });
+  });
 });

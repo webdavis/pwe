@@ -2,6 +2,7 @@
 pub enum FailureKind {
     Unavailable,
     Refused,
+    Unreadable,
 }
 
 #[derive(Clone, Debug, PartialEq)]

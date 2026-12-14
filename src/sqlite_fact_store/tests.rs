@@ -230,6 +230,20 @@ fn the_history_since_a_time_is_every_saved_fact_last_observed_from_then_on_oldes
 }
 
 #[test]
+fn a_saved_fact_that_cannot_be_understood_is_unreadable() {
+    let sut = make_sut();
+    let _ = sut.connection().unwrap().execute(
+        "INSERT INTO saved_facts (subject, key, value, since_ms, observed_ms)
+         VALUES ('{\"type\":\"nowhere\"}', 'git.branch', '\"main\"', 1, 1)",
+        [],
+    );
+
+    let failure = sut.retrieve().unwrap_err();
+
+    assert_eq!(failure.kind, FailureKind::Unreadable);
+}
+
+#[test]
 fn a_store_reads_and_saves_while_another_program_is_saving() {
     let folder = std::env::temp_dir().join(format!("pwe-two-programs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);

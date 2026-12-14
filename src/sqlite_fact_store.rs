@@ -178,7 +178,10 @@ fn columns(row: &Row) -> rusqlite::Result<Columns> {
 
 fn saved_fact(columns: Columns) -> Result<SavedFact, SourceFailure> {
     let (subject, key, value, since_ms, observed_ms) = columns;
-    let unreadable = |error: String| unavailable(format!("saved facts: {error}"));
+    let unreadable = |error: String| SourceFailure {
+        kind: FailureKind::Unreadable,
+        message: format!("saved facts: {error}"),
+    };
     Ok(SavedFact {
         identity: environment::FactIdentity {
             subject: decode_subject(&subject).map_err(unreadable)?,

@@ -17,7 +17,7 @@ export function toUsageReport(
 }
 
 function identityOf({ metadata }: OmpUsageReport): Pick<UsageAccount, "plan" | "email"> {
-  const plan = textOf(metadata?.subscriptionPlan);
+  const plan = textOf(metadata?.subscriptionPlan) ?? textOf(metadata?.planType);
   const email = textOf(metadata?.email);
   return { ...(plan === undefined ? {} : { plan }), ...(email === undefined ? {} : { email }) };
 }

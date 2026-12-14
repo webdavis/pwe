@@ -1,6 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { toHarnessEvent, type OmpPayload, type OmpSession } from "./harness-event-mapping.ts";
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
+import type { OmpFailureReporter } from "./omp-failure-reporter.ts";
 import type { UsageReader } from "./usage-reader.ts";
 import type { UsageReporting } from "./usage-reporting.ts";
 
@@ -15,10 +16,9 @@ const EVENTS = [
 ] as const;
 
 export class OmpEventObserver {
-  private told = false;
-
   constructor(
     private readonly reporter: HarnessEventReporter,
+    private readonly failures: OmpFailureReporter,
     private readonly usage: UsageReporting,
     private readonly readerOf: (ctx: ExtensionContext) => UsageReader,
   ) {}
@@ -36,27 +36,9 @@ export class OmpEventObserver {
       if (event) this.reporter.report(event);
       this.usage
         .notice(journalName, session, this.readerOf(ctx))
-        .catch((error) => this.reportFailure("usage", error, ctx));
+        .catch((error) => this.failures.report("usage", error, ctx));
     } catch (error) {
-      this.reportFailure(name, error, ctx);
-    }
-  }
-
-  private reportFailure(name: string, error: unknown, ctx: ExtensionContext): void {
-    try {
-      this.reporter.report({
-        session: ctx.sessionManager.getSessionId(),
-        event: "report_failed",
-        failed_event: name,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    } catch (failure) {
-      if (!this.told)
-        ctx.ui.notify(
-          `pwe cannot report omp events: ${failure instanceof Error ? failure.message : String(failure)}`,
-          "error",
-        );
-      this.told = true;
+      this.failures.report(name, error, ctx);
     }
   }
 }

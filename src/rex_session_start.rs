@@ -38,6 +38,13 @@ impl RexSessionStart<'_> {
             Ok("0") => words.push("--feature-session-naming=false"),
             _ => {}
         }
-        self.runner.run(&words)
+        let text = self.runner.run(&words)?;
+        if text.trim().is_empty() {
+            return Err(SourceFailure {
+                kind: FailureKind::Unreadable,
+                message: format!("{rex} printed no session-start text"),
+            });
+        }
+        Ok(text)
     }
 }

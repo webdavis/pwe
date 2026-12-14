@@ -99,6 +99,27 @@ fn a_fact_is_about_the_session_of_the_harness_the_line_names() {
 }
 
 #[test]
+fn a_line_without_a_harness_is_reported_and_the_other_lines_are_still_read() {
+    let lines = r#"{"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
+        .to_string()
+        + "\n"
+        + &line(2, 6_100, "01a2", r#""event":"agent_end""#);
+
+    let inspection = map(&lines);
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact("01a2", "agent.state", text("idle"), 6_100)]
+    );
+    assert_eq!(
+        inspection.failures,
+        vec![failure(
+            r#"journal: unreadable line: {"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
+        )]
+    );
+}
+
+#[test]
 fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
     let inspection = map(&line(
         1,

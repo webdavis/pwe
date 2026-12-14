@@ -82,6 +82,17 @@ The commands are macOS's. On another system each is reported as a failure that n
 
 Adding a fact is one new query file in the queries package and its lines in `main.rs`.
 
+## Rex's session-start text
+
+Rex has text it wants each agent that runs in one of its panes to read at the start of a session: that it runs in Rex, which pane it is in, and how to use `rex`. `pwe rex session-start --agent <harness>` prints that text and exits 0. `RexSessionStart`, in the program, holds every rule and reaches the machine only through `<CommandRunner>`:
+
+- pwe is inside Rex when `REX_BLOCK` is set and not empty. Outside Rex it prints nothing, runs nothing and exits 0, because Rex has nothing to say.
+- It reads the Rex app's "Let agents name sessions" setting with `defaults read com.superlogical.rex rex.agents.names-sessions`. `1` asks Rex with `--feature-session-naming=true` and `0` with `--feature-session-naming=false`. A setting that cannot be read, or reads as anything else, leaves the flag out, so Rex uses its own default instead of pwe inventing one.
+- It runs `rex __internal session-start --agent <harness>`, from `REX_BIN_DIR` when that is set and from the `PATH` otherwise. A `REX_BIN_DIR` that is not text is `unavailable`.
+- Rex that fails is reported with its own failure; Rex that prints only blanks is `unreadable`. Either is one error line on stderr and exit 1.
+
+`main.rs` hands `RexCommand` a function that asks `RexSessionStart`, so its tests hand it a made-up one.
+
 ## What a harness reports
 
 An agent program is the only thing that knows what its agents are doing, so it says so itself, as it happens.
@@ -110,6 +121,7 @@ The extension shows pwe's facts inside omp and reports omp's events to pwe. It i
 - **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list --output json` through `<CommandRunner>` (`OmpCommandRunner`) and has a plain function decode the JSON. It decodes what pwe printed even when pwe exits 1, and never throws. A subject of a type it does not know is kept whole and shown as unknown, so two of them are never taken for one. A failure without a kind, or of a kind it does not know, is decoded as `unknown`. Its own failures have kinds too: pwe that cannot be run is `unavailable`, pwe that exits with a usage failure is `refused`, and an answer it cannot read is `unreadable`. A second plain function turns an inspection into lines of text, and `/pwe-env` prints them, each failure by its message. That is all the display there is until the real one is designed.
 - **Reporting**: `OmpEventObserver` listens for seven of omp's events, has a plain function turn each payload into a `HarnessEvent`, and hands it to `<HarnessEventReporter>`. `JournalHarnessEventReporter` numbers it, gives it a time that never repeats, and appends it to that session's journal through `<FileAppender>`. A switch to another session starts that session's journal. When turning or appending an event throws, `OmpFailureReporter` reports a `report_failed` event naming the event and the error; when that cannot be written either, omp shows the error once. The harness is never broken.
 - **Usage**: on a session's start and each time an agent stops, `OmpUsageObserver` asks `<UsageReporter>` to report usage for the main agent. `IntervalUsageReporter` reads at most once a minute: it asks `<UsageReader>` what omp knows of each account's limits and reports one `usage` event per account. `OmpUsageReader` is the only file that touches omp's sign-ins; it makes no request of its own. An account omp gives no email for is named by omp's credential id, such as `credential 3`; an account with neither is a `report_failed` event. A window whose length omp does not know has no `duration_ms`. A limit without a window or a used share is left out.
+- **Rex's session-start text**: on `before_agent_start` for the main agent, `OmpRexSessionStartObserver` asks `<RexSessionStart>` for the text and adds it after omp's system prompt, which omp hands over afresh each time, so the text is added once per request. A subagent is left alone and nothing is asked. `PweRexSessionStart` runs `pwe rex session-start --agent omp` through `<CommandRunner>`: what it prints is the text, an exit other than 0 is a failure with pwe's error line, and pwe that cannot be run is a failure too. No text leaves the prompt alone. A failure leaves it alone and warns once per omp process. pwe remembers nothing between runs, so `CachedRexSessionStart` keeps the first answer for the rest of the omp process and asks again after a failure no sooner than a minute later, by `<Clock>`. `/rex-session-start` shows the text, or that nothing was sent and why.
 - **Installing**: the extension is an omp plugin. `omp plugin link extensions/omp` loads it from a checkout.
 - **`index.ts`**: builds the real types and hands them to each other.
 

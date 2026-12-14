@@ -32,4 +32,13 @@ describe("UsageReporting", () => {
       },
     ]);
   });
+
+  test("reads usage when an agent ends, and on no other event", async () => {
+    const { sut, reader } = makeSUT();
+
+    for (const name of ["agent_start", "tool_execution_end", "session_shutdown", "agent_end"])
+      await sut.notice(name, main, reader);
+
+    expect(reader.reads).toBe(1);
+  });
 });

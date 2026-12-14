@@ -167,3 +167,42 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
         include_str!("../../../../../contract/omp-events-facts.json")
     );
 }
+
+#[test]
+fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wait_began() {
+    let lines = line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_2","tool":"bash""#,
+    ) + &line(
+        3,
+        6_100,
+        "01a2",
+        r#""event":"user_wait_start","reason":"plan_review""#,
+    );
+
+    assert_eq!(
+        map(&lines).facts,
+        vec![
+            fact("01a2", "agent.state", text("blocked"), 6_000),
+            fact(
+                "01a2",
+                "agent.wait",
+                pieces(&[
+                    ("call", "toolu_2"),
+                    ("reason", "approval"),
+                    ("tool", "bash")
+                ]),
+                6_000
+            ),
+            fact("01a2", "agent.state", text("blocked"), 6_100),
+            fact(
+                "01a2",
+                "agent.wait",
+                pieces(&[("reason", "plan_review")]),
+                6_100
+            ),
+        ]
+    );
+}

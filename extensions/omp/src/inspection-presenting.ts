@@ -20,5 +20,6 @@ function pieces(value: FactValue, path: string): string[] {
 
 function subjectLine(subject: Subject): string {
   if (subject.type === "session") return `session ${subject.harness} ${subject.session}`;
-  return subject.type === "folder" ? `folder ${subject.path}` : "";
+  if (subject.type === "folder") return `folder ${subject.path}`;
+  return `unknown subject type ${subject.name}`;
 }

@@ -38,7 +38,7 @@ fn agent(
     policy: FactCachePolicy,
     now: SystemTime,
 ) -> Option<Agent> {
-    if find(facts, "session.state").and_then(text) != Some("live") {
+    if text_of(facts, "session.state") != Some("live") {
         return None;
     }
     let heard = facts.iter().map(|fact| fact.observed).max()?;
@@ -50,9 +50,9 @@ fn agent(
         agent.state = Some(state);
         agent.since = fact.since;
     }
-    agent.folder = find(facts, "agent.folder")
-        .and_then(text)
-        .map(PathBuf::from);
+    agent.folder = text_of(facts, "agent.folder").map(PathBuf::from);
+    agent.name = text_of(facts, "agent.name").map(str::to_string);
+    agent.parent = text_of(facts, "agent.parent").map(str::to_string);
     Some(agent)
 }
 
@@ -65,6 +65,10 @@ fn known_state(word: &str) -> Option<State> {
         "error" => Some(State::Error),
         _ => None,
     }
+}
+
+fn text_of<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a str> {
+    find(facts, key).and_then(text)
 }
 
 fn find<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a SavedFact> {

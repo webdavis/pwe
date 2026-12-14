@@ -188,3 +188,13 @@ fn an_agent_in_error_shows_the_error_without_its_control_characters() {
         "error  1s  omp  /a  01a2  529 [31moverloaded\n"
     );
 }
+
+#[test]
+fn an_agent_whose_state_pwe_cannot_tell_shows_when_it_was_last_heard_from() {
+    let mut unknown = agent("omp", "/a", State::Idle, ago(3 * 60 * 60));
+    unknown.state = None;
+    assert_eq!(
+        row_of(unknown, None),
+        "unknown  3h  omp  /a  01a2  last heard 3h ago\n"
+    );
+}

@@ -38,18 +38,18 @@ fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS]
             .map(|folder| printable(&shown_folder(folder, home)))
             .unwrap_or_default(),
         printable(&agent.session),
-        printable(&detail(agent)),
+        printable(&detail(agent, now)),
     ]
 }
 
-fn detail(agent: &Agent) -> String {
+fn detail(agent: &Agent, now: SystemTime) -> String {
     let parts: Vec<String> = [
         agent.name.clone(),
         agent
             .parent
             .as_ref()
             .map(|parent| format!("started by {parent}")),
-        state_detail(agent.state.as_ref()),
+        state_detail(agent, now),
     ]
     .into_iter()
     .flatten()
@@ -57,18 +57,19 @@ fn detail(agent: &Agent) -> String {
     parts.join(", ")
 }
 
-fn state_detail(state: Option<&State>) -> Option<String> {
-    match state? {
-        State::Blocked {
+fn state_detail(agent: &Agent, now: SystemTime) -> Option<String> {
+    match &agent.state {
+        None => Some(format!("last heard {} ago", age(now, agent.since))),
+        Some(State::Blocked {
             reason: Some(reason),
             tool: Some(tool),
-        } => Some(format!("waits for {reason} of {tool}")),
-        State::Blocked {
+        }) => Some(format!("waits for {reason} of {tool}")),
+        Some(State::Blocked {
             reason: Some(reason),
             tool: None,
-        } => Some(format!("waits for {reason}")),
-        State::Error { message } => message.clone(),
-        _ => None,
+        }) => Some(format!("waits for {reason}")),
+        Some(State::Error { message }) => message.clone(),
+        Some(_) => None,
     }
 }
 

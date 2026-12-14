@@ -3,9 +3,7 @@ mod tests;
 
 use crate::{Agent, State};
 use std::cmp::Reverse;
-use std::time::{Duration, SystemTime};
-
-const IDLE_AFTER: Duration = Duration::from_secs(10 * 60);
+use std::time::SystemTime;
 
 #[derive(Debug, PartialEq)]
 pub struct Listing {
@@ -15,24 +13,12 @@ pub struct Listing {
 }
 
 pub fn list(mut agents: Vec<Agent>, failures: Vec<String>, now: SystemTime) -> Listing {
-    for agent in &mut agents {
-        if has_gone_idle(agent, now) {
-            agent.state = State::Idle;
-        }
-    }
     agents.sort_by_key(|agent| (need(&agent.state), Reverse(agent.since)));
     Listing {
         agents,
         failures,
         now,
     }
-}
-
-fn has_gone_idle(agent: &Agent, now: SystemTime) -> bool {
-    agent.state == State::Done
-        && now
-            .duration_since(agent.since)
-            .is_ok_and(|age| age >= IDLE_AFTER)
 }
 
 fn need(state: &State) -> u8 {

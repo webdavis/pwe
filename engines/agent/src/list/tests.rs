@@ -1,4 +1,4 @@
-use super::{IDLE_AFTER, list};
+use super::list;
 use crate::{Agent, State};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -16,29 +16,13 @@ fn agent(folder: &str, state: State, since: SystemTime) -> Agent {
 }
 
 #[test]
-fn only_a_done_agent_becomes_idle_once_the_idle_time_has_passed() {
-    let long_ago = now() - IDLE_AFTER;
-    let just_before = long_ago + Duration::from_secs(1);
+fn a_done_agent_stays_done_however_long_ago_it_finished() {
     let listing = list(
-        vec![
-            agent("/done-long-ago", State::Done, long_ago),
-            agent("/error-long-ago", State::Error, long_ago),
-            agent("/done-just-now", State::Done, just_before),
-        ],
+        vec![agent("/done", State::Done, ago(30 * 24 * 60 * 60))],
         vec![],
         now(),
     );
-    let state_of = |folder: &str| {
-        listing
-            .agents
-            .iter()
-            .find(|agent| agent.folder.as_path() == std::path::Path::new(folder))
-            .map(|agent| agent.state.clone())
-    };
-    assert_eq!(state_of("/done-long-ago"), Some(State::Idle));
-    assert_eq!(state_of("/error-long-ago"), Some(State::Error));
-    assert_eq!(state_of("/done-just-now"), Some(State::Done));
-    assert_eq!(listing.now, now());
+    assert_eq!(listing.agents[0].state, State::Done);
 }
 
 #[test]

@@ -8,11 +8,13 @@
 
 | Package | Path | May use |
 | --- | --- | --- |
-| program | repo root | the cores, `serde_json`, `rusqlite` |
-| environment core | `engines/environment` | the standard library, `serde_json` |
+| program | repo root | the environment packages, the agent core, `rusqlite`; `serde_json` in its tests |
+| environment core | `engines/environment` | the standard library only |
+| environment queries | `engines/environment-queries` | the environment core, `serde_json`; the environment JSON in its tests |
+| environment JSON | `engines/environment-json` | the environment core, `serde_json` |
 | omp extension | `extensions/omp` | omp's extension interface |
 
-The environment core and the agent core do not use each other.
+The core's manifest lists no dependencies, so the compiler keeps every tool and format out of it: `cargo tree -p environment --edges normal` prints the core alone. The queries hold how each tool answers: git, macOS's machine commands, the harness journal. The JSON package holds pwe's own output and how the store writes a value. The queries and the JSON package do not use each other; the queries' tests use the JSON package only to compare with the examples in `contract/`. The environment packages and the agent core do not use each other.
 
 ## The core
 
@@ -21,11 +23,12 @@ The environment core and the agent core do not use each other.
 - `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, this machine, one session of a harness, or an account with an AI provider. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
 - `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. A failure carries the identity of the fact it could not read, so a reader can show that fact as unknown instead of showing nothing. A failure that is about no one fact, such as saved facts that could not be read, carries only its message. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
-- `<EnvironmentQuery>` is one question, such as the current git branch, in one file: what to ask, `names()`, the one fact it answers with if there is one, and `map()`, from the raw answer to an `Inspection`. Nothing else learns the shape of a tool's output.
-- `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `JournalEnvironmentClient` reads every journal in a folder through `<FileReader>` and returns the whole lines it has not returned before. A line still being written waits for the next fetch. When one journal cannot be read, the fetch fails and names it, and no line of the others is passed over.
-- `encode()` is a plain function from an `Inspection` to JSON, and `encode_history()` from saved facts to JSON. `encode_value()` and `decode_value()` write and read one value, which is how the store keeps it.
+- `<EnvironmentQuery>` is one question, such as the current git branch, in one file of the queries package: `sole_identity()`, the identity of the one fact it reads if it reads exactly one, and `map()`, from the raw answer to an `Inspection`. Nothing else learns the shape of a tool's output. A query over a command owns that command: `with_client()` returns the query with the `CommandEnvironmentClient` that asks it, so `main.rs` cannot pair a query with another's command.
+- `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `JournalEnvironmentClient` reads every journal in a folder through `<FileReader>` and returns the whole lines it has not returned before. A line still being written waits for the next fetch. When one journal cannot be read, the fetch fails and names it, and no line of the others is passed over. `<FileReader>` and `<CommandRunner>` are the readers every source shares; the owner settled these names over `<Disk>` and `<Programs>`.
+- `encode()`, in the JSON package, is a plain function from an `Inspection` to JSON, and `encode_history()` from saved facts to JSON. `encode_value()` and `decode_value()` write and read one value, and `encode_subject()` and `decode_subject()` one subject, which is how the store keeps them.
+- `to_milliseconds()` and `from_milliseconds()` are the one conversion between a time and its milliseconds since 1970, used by the JSON, the journal lines and the store.
 - `SavedFact` is a value a fact held: its identity, the value, since when, and when it was last observed.
-- `<FactStore>` keeps saved facts. `retrieve()` returns the newest for each identity. `insert()` takes changes: a value that began, or a saved value observed again. `<FactHistory>` returns the saved facts since a given time.
+- `<FactStore>` keeps saved facts. `retrieve()` returns the newest for each identity. `insert()` is handed a function from the newest saved facts to the changes, a value that began or a saved value observed again; it reads the newest saved facts, asks the function and writes its changes inside one write transaction, so two writers at once never both record that one value began. `<FactHistory>` returns the saved facts since a given time.
 - `FactCachePolicy` says whether a saved fact is still fresh enough to show: it holds the greatest age allowed, counted from when the fact was last observed. `main.rs` sets one day.
 
 Six inspectors implement `<EnvironmentInspector>`:
@@ -45,7 +48,7 @@ The core reads the time only through `<Clock>`, and reaches the machine only thr
 
 ## Machine facts
 
-Each is one query over one command, about `Subject::Machine`, read each time it is asked for and never saved: it changes with every reading, so its history would be all noise. A number is in bytes unless its name says otherwise.
+Each is one query over one command, about `Subject::Machine`, read each time it is asked for and saved like every other fact, so its history is kept. A number is in bytes unless its name says otherwise.
 
 | Key | Command | Pieces |
 | --- | --- | --- |
@@ -59,13 +62,13 @@ The commands are macOS's. On another system each is reported as a failure that n
 ## The program
 
 - **Machine**: `ProcessCommandRunner`, `LocalFileReader`, `SystemClock`, `IntervalPause` and `StderrWatchLog` implement the core's machine traits. They hold no rules.
-- **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table, in `~/.local/state/pwe/environment.sqlite`. It opens the file the first time it is asked, so a command that reads no facts makes no file. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`.
+- **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table, in `environment.sqlite` in the state folder. It opens the file the first time it is asked, so a command that reads no facts makes no file. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`, inside the store's write transaction.
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>` for `pwe env list` and one `<FactHistory>` for `pwe env history`, which prints every value each fact has held, oldest first. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` or `pwe env history` alone is a usage failure that names the flag.
 - **`main.rs`**: builds the real types and hands them to each other.
 - **The service**: `pwe service run` asks a `SavingEnvironmentInspector` again and again, once a second, so what the harnesses report is saved while no one is asking. Its loop is `EnvironmentWatch`, in the core, with its own tests: it inspects, records the failures when they differ from the round before, and pauses. `pwe service get launch-agent` prints the launch agent that keeps it going.
-- **State**: saved facts and journals live under `$XDG_STATE_HOME/pwe`, or `~/.local/state/pwe`.
+- **State**: saved facts and journals live in pwe's state folder: `$XDG_STATE_HOME/pwe` when that is an absolute path, otherwise `~/.local/state/pwe`, otherwise none. The rule lives in one place on each side, `state_folder()` in the program and `stateFolder()` in the extension, and both are tested against `contract/state-folder.json`. With no state folder, the store and the journals each report a failure, and the extension cannot write a journal, so omp shows that error once.
 
-Adding a fact is one new query file and its lines in `main.rs`.
+Adding a fact is one new query file in the queries package and its lines in `main.rs`.
 
 ## What a harness reports
 
@@ -73,9 +76,13 @@ An agent program is the only thing that knows what its agents are doing, so it s
 
 1. A small piece of pwe runs inside the harness: an extension for omp, hooks for Claude Code and Codex.
 2. On each event, such as a turn starting or a tool call ending, it appends one line of JSON to a journal file. Each session has its own journal. Each line carries the format's version, a running number, the time, the harness, the session and the harness's own name for the event. The time never repeats within a journal, so two events are never taken for one.
-3. `JournalEnvironmentClient` reads the new lines. The harness's query maps each line, on its own, to the facts it establishes, each with the time the harness observed it. `OmpEventQuery` reads `agent.state` (`idle`, `working`, `ended`), `agent.folder`, `agent.name`, `agent.parent` and `agent.tool_call` (the call, its tool, its command and whether it is running, finished or failed). A line it cannot read, an event it does not know and a gap in the running numbers are each reported.
+3. `JournalEnvironmentClient` reads the new lines. `HarnessEventEnvironmentQuery` maps each line, on its own, to the facts it establishes, each with the time the harness observed it, about the session of the harness the line names. Its file reads the line's envelope: the version, the harness, the session, the time and the running number. It remembers the last number of each session from one read to the next, so a gap is reported on the read where it happens. A line it cannot read, a line without a harness, an event or a version it does not know and a gap in the running numbers are each reported. A `report_failed` line, written when the harness could not report one of its events, is reported as a failure naming that event and the error.
 
-   A `usage` event is what the harness knows of an account's limits. It becomes facts about `Subject::Account`: `quota.plan`, and for each window `quota.<window>` or `quota.<window>.<tier>` with `used_percent`, `duration_ms` and, where known, `resets_at_ms`. When the session uses that account, it also becomes the session's `agent.account`. The harness asks the provider with its own sign-in, so pwe holds no credential and makes no request.
+   Its session events file reads `session.state` (`live` at the start, `ended` at shutdown), `agent.state` (`idle` at the start, `working` while the agent runs, `done` when it stops), `agent.folder`, `agent.name`, `agent.parent` and `agent.tool_call` (the call, its tool, its command and whether it is running, finished or failed). `blocked` and `error` are approved agent states, but no event produces them yet.
+
+   Its usage events file reads a `usage` event, what the harness knows of an account's limits. It becomes facts about `Subject::Account`: `quota.plan`, and for each window `quota.<window>` or `quota.<window>.<tier>` with `used_percent` and, where known, `duration_ms` and `resets_at_ms`. When the session uses that account, it also becomes the session's `agent.account`. The harness asks the provider with its own sign-in, so pwe holds no credential and makes no request.
+
+   `HarnessEventEnvironmentQuery::reports()` says which subjects the harnesses report, sessions and accounts, and `main.rs` hands it to the `ScopedEnvironmentInspector` that lists their saved facts.
 4. `SavingEnvironmentInspector` saves them.
 
 The newest saved fact for a key is what is true now. The earlier ones are the history.
@@ -89,8 +96,8 @@ Adding an agent program is one query file and that program's hooks.
 The extension shows pwe's facts inside omp and reports omp's events to pwe. It is written in TypeScript and holds no rules.
 
 - **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list --output json` through `<CommandRunner>` (`OmpCommandRunner`) and has a plain function decode the JSON. It decodes what pwe printed even when pwe exits 1, and never throws. A subject of a type it does not know is kept whole and shown as unknown, so two of them are never taken for one. A second plain function turns an inspection into lines of text, and `/pwe-env` prints them. That is all the display there is until the real one is designed.
-- **Reporting**: `OmpEventObserver` is the only file that touches omp. It listens for seven of omp's events, has a plain function turn each payload into a `HarnessEvent`, and hands it to `<HarnessEventReporter>`. `JournalHarnessEventReporter` numbers it, gives it a time that never repeats, and appends it to that session's journal through `<FileAppender>`. A switch to another session starts that session's journal. An append that fails is swallowed, so the harness is never broken; pwe sees the gap in the numbers.
-- **Usage**: on a session's start and each time an agent stops, for the main agent and at most once a minute, `UsageReporting` asks `<UsageReader>` what omp knows of each account's limits and reports one `usage` event per account. `OmpUsageReader` is the only file that touches omp's sign-ins; it makes no request of its own. An account omp gives no email for is left out.
+- **Reporting**: `OmpEventObserver` listens for seven of omp's events, has a plain function turn each payload into a `HarnessEvent`, and hands it to `<HarnessEventReporter>`. `JournalHarnessEventReporter` numbers it, gives it a time that never repeats, and appends it to that session's journal through `<FileAppender>`. A switch to another session starts that session's journal. When turning or appending an event throws, `OmpFailureReporter` reports a `report_failed` event naming the event and the error; when that cannot be written either, omp shows the error once. The harness is never broken.
+- **Usage**: on a session's start and each time an agent stops, `OmpUsageObserver` asks `<UsageReporter>` to report usage for the main agent. `IntervalUsageReporter` reads at most once a minute: it asks `<UsageReader>` what omp knows of each account's limits and reports one `usage` event per account. `OmpUsageReader` is the only file that touches omp's sign-ins; it makes no request of its own. An account omp gives no email for is named by omp's credential id, such as `credential 3`; an account with neither is a `report_failed` event. A window whose length omp does not know has no `duration_ms`. A limit without a window or a used share is left out.
 - **Installing**: the extension is an omp plugin. `omp plugin link extensions/omp` loads it from a checkout.
 - **`index.ts`**: builds the real types and hands them to each other.
 
@@ -98,9 +105,9 @@ The extension shows pwe's facts inside omp and reports omp's events to pwe. It i
 
 `just e2e` runs one real omp session, with the extension and the service, against a scratch state folder, and checks that `pwe env list` and `pwe env history` then show the session, its states and its tool call. It needs omp signed in and takes about twenty seconds, so it is run by hand before a pull request and after an omp upgrade, and never in CI.
 
-## The two formats
+## What pwe and a tool share
 
-pwe and a tool share two formats, and nothing else: the fact, as JSON, and the journal line. Each carries a version number. `contract/` holds saved examples of both. The Rust tests and the TypeScript tests read the same examples, so neither side can change a format alone.
+pwe and a tool share two formats and one rule, and nothing else: the fact, as JSON, the journal line, and where the state folder is. Each format carries a version number. `contract/` holds saved examples of all three. The Rust tests and the TypeScript tests read the same examples, so neither side can change a format or the rule alone.
 
 ## Rejected
 
@@ -125,7 +132,5 @@ Each line is one pull request, in this order. Delete a line when it is built.
 - A session resumed in a new omp process numbers its lines from 1 again in the same journal.
 - A subagent's name is omp's registry id, such as `0-Explore`, and its parent is read from the parent's session file name.
 - How long to keep journals and history. 100,020 events became 100,040 saved facts in a 28 MB file.
-- A gap in a session's running numbers is noticed only among the lines read together. A gap that falls between two reads is noticed when the journals are next read from the top.
 - omp's events for an agent that is blocked on an approval or a question are not mapped yet.
 - An agent's state from its harness is an environment fact (`agent.state`). Whether the agent core's `pwe agent list` should also be fed from it through `<StatusSource>` is open.
-- `docs/architecture.md` names the shared readers `<Disk>` and `<Programs>`. This plan names them `<FileReader>` and `<CommandRunner>`. One pair of names should remain.

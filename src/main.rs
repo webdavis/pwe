@@ -3,6 +3,7 @@ mod agent_view;
 mod command;
 mod composition_root;
 mod env_command;
+mod failure_line;
 mod printable;
 mod process_command_runner;
 mod rex_command;

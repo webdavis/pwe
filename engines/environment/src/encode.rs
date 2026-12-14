@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, Inspection, InspectionFailure, Subject};
+use crate::{EnvironmentFact, Inspection, InspectionFailure, SavedFact, Subject};
 use std::time::SystemTime;
 
 pub fn encode(inspection: &Inspection) -> String {
@@ -12,6 +12,10 @@ pub fn encode(inspection: &Inspection) -> String {
         facts.join(","),
         failures.join(",")
     )
+}
+
+pub fn encode_history(_history: &[SavedFact]) -> String {
+    r#"{"version":1,"history":[]}"#.to_string()
 }
 
 fn encode_fact(fact: &EnvironmentFact) -> String {

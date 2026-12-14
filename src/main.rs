@@ -101,7 +101,13 @@ fn main() -> ExitCode {
             .as_deref()
             .map(|state| state.join("environment.sqlite")),
     );
-    let list = || session_listing(FactStore::retrieve(&facts), clock.now());
+    let list = || {
+        session_listing(
+            FactStore::retrieve(&facts),
+            FactCachePolicy::ONE_DAY,
+            clock.now(),
+        )
+    };
     let agents = AgentCommand {
         list: &list,
         home: home.as_deref(),

@@ -32,4 +32,13 @@ describe("toHarnessEvents for waits on the user", () => {
       },
     ]);
   });
+
+  test("maps the start of an ask call to the call and the start of a wait for an answer to it", () => {
+    const events = toHarnessEvents("tool_execution_start", { toolCallId: "toolu_3", toolName: "ask" }, session);
+
+    expect(events).toEqual([
+      { session: "01a2", event: "tool_execution_start", call: "toolu_3", tool: "ask" },
+      { session: "01a2", event: "user_wait_start", reason: "question", call: "toolu_3", tool: "ask" },
+    ]);
+  });
 });

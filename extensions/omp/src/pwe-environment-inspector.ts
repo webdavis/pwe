@@ -20,5 +20,5 @@ export class PweEnvironmentInspector implements EnvironmentInspector {
 }
 
 function failed(message: string): Inspection {
-  return { facts: [], failures: [{ message }] };
+  return { facts: [], failures: [{ kind: "unknown", message }] };
 }

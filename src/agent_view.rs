@@ -15,13 +15,17 @@ pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
         .iter()
         .map(|agent| row(agent, listing.now, home))
         .collect();
+    listing_answer(table(&rows), listing)
+}
+
+pub fn listing_answer(output: String, listing: &Listing) -> Answer {
     let error: String = listing
         .failures
         .iter()
         .map(|failure| format!("pwe: {}\n", printable(failure)))
         .collect();
     Answer {
-        output: table(&rows),
+        output,
         exit_code: if error.is_empty() { 0 } else { 1 },
         error,
     }

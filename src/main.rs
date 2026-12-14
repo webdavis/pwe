@@ -12,7 +12,7 @@ use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector,
+    CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector, Subject,
     git_branch_query,
 };
 use process_command_runner::ProcessCommandRunner;
@@ -43,6 +43,11 @@ fn main() -> ExitCode {
     };
     let branch = ExternalEnvironmentInspector {
         client: &branch_client,
+        subject: Subject::Folder {
+            path: std::env::current_dir()
+                .map(|folder| folder.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        },
         map: git_branch_query::map,
         clock: &clock,
     };

@@ -8,6 +8,7 @@ mod external_inspector;
 mod fact;
 pub mod git_branch_query;
 mod inspector;
+mod subject;
 
 pub use client::EnvironmentClient;
 pub use clock::Clock;
@@ -16,5 +17,6 @@ pub use command_runner::CommandRunner;
 pub use composite_inspector::CompositeEnvironmentInspector;
 pub use encode::encode;
 pub use external_inspector::ExternalEnvironmentInspector;
-pub use fact::EnvironmentFact;
+pub use fact::{EnvironmentFact, FactIdentity};
 pub use inspector::{EnvironmentInspector, Inspection};
+pub use subject::Subject;

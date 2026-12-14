@@ -1,15 +1,15 @@
 #[cfg(test)]
 mod tests;
 
-use environment::CommandRunner;
+use environment::{CommandRunner, FailureKind, SourceFailure};
 use std::process::Command;
 
 pub struct ProcessCommandRunner;
 
 impl CommandRunner for ProcessCommandRunner {
-    fn run(&self, words: &[&str]) -> Result<String, String> {
+    fn run(&self, words: &[&str]) -> Result<String, SourceFailure> {
         let Some((program, arguments)) = words.split_first() else {
-            return Err("no command to run".to_string());
+            return Err(unavailable("no command to run".to_string()));
         };
         match Command::new(program).args(arguments).output() {
             Ok(output) => answer(
@@ -18,8 +18,15 @@ impl CommandRunner for ProcessCommandRunner {
                 &output.stdout,
                 &output.stderr,
             ),
-            Err(error) => Err(format!("{program}: {error}")),
+            Err(error) => Err(unavailable(format!("{program}: {error}"))),
         }
+    }
+}
+
+fn unavailable(message: String) -> SourceFailure {
+    SourceFailure {
+        kind: FailureKind::Unavailable,
+        message,
     }
 }
 
@@ -28,13 +35,13 @@ fn answer(
     succeeded: bool,
     printed: &[u8],
     complaint: &[u8],
-) -> Result<String, String> {
+) -> Result<String, SourceFailure> {
     if succeeded {
         Ok(String::from_utf8_lossy(printed).into_owned())
     } else {
-        Err(format!(
-            "{program}: {}",
-            String::from_utf8_lossy(complaint).trim()
-        ))
+        Err(SourceFailure {
+            kind: FailureKind::Refused,
+            message: format!("{program}: {}", String::from_utf8_lossy(complaint).trim()),
+        })
     }
 }

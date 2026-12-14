@@ -91,3 +91,21 @@ fn inspect_adds_no_fallback_fact_that_no_failure_names() {
 
     assert_eq!(inspection.facts, vec![fact("git.branch")]);
 }
+
+#[test]
+fn inspect_reports_what_its_fallback_could_not_read() {
+    let primary = finding(vec![], vec![failure("git.branch")]);
+    let unreadable = InspectionFailure {
+        identity: None,
+        message: "saved facts: disk gone".to_string(),
+    };
+    let fallback = finding(vec![], vec![unreadable.clone()]);
+    let sut = FallbackEnvironmentInspector {
+        primary: &primary,
+        fallback: &fallback,
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.failures, vec![failure("git.branch"), unreadable]);
+}

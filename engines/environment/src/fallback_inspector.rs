@@ -11,21 +11,22 @@ pub struct FallbackEnvironmentInspector<'a> {
 impl EnvironmentInspector for FallbackEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
         let mut inspection = self.primary.inspect();
-        if !inspection.failures.is_empty() {
-            let named: Vec<&FactIdentity> = inspection
-                .failures
-                .iter()
-                .filter_map(|failure| failure.identity.as_ref())
-                .collect();
-            let remembered: Vec<EnvironmentFact> = self
-                .fallback
-                .inspect()
-                .facts
-                .into_iter()
-                .filter(|fact| named.contains(&&fact.identity))
-                .collect();
-            inspection.facts.extend(remembered);
+        if inspection.failures.is_empty() {
+            return inspection;
         }
+        let remembered = self.fallback.inspect();
+        let named: Vec<&FactIdentity> = inspection
+            .failures
+            .iter()
+            .filter_map(|failure| failure.identity.as_ref())
+            .collect();
+        let facts: Vec<EnvironmentFact> = remembered
+            .facts
+            .into_iter()
+            .filter(|fact| named.contains(&&fact.identity))
+            .collect();
+        inspection.facts.extend(facts);
+        inspection.failures.extend(remembered.failures);
         inspection
     }
 }

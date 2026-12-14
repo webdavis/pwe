@@ -10,6 +10,10 @@ pub struct FallbackEnvironmentInspector<'a> {
 
 impl EnvironmentInspector for FallbackEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
-        self.primary.inspect()
+        let mut inspection = self.primary.inspect();
+        if !inspection.failures.is_empty() {
+            inspection.facts.extend(self.fallback.inspect().facts);
+        }
+        inspection
     }
 }

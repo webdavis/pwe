@@ -13,21 +13,27 @@ pub enum State {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Agent {
-    pub program: &'static str,
+    pub harness: String,
+    pub session: String,
     pub folder: PathBuf,
     pub state: State,
     pub since: SystemTime,
-    pub session: Option<String>,
 }
 
 impl Agent {
-    pub fn new(folder: PathBuf, state: State, since: SystemTime) -> Self {
+    pub fn new(
+        harness: String,
+        session: String,
+        folder: PathBuf,
+        state: State,
+        since: SystemTime,
+    ) -> Self {
         Self {
-            program: "",
+            harness,
+            session,
             folder,
             state,
             since,
-            session: None,
         }
     }
 }

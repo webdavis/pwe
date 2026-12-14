@@ -1,0 +1,33 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import extension from "../../src/index.ts";
+import { ExtensionSpy } from "../helpers/extension-spy.ts";
+
+describe("the omp extension", () => {
+  let state: string;
+  let stateHome: string | undefined;
+
+  beforeEach(() => {
+    state = mkdtempSync(join(tmpdir(), "pwe-omp-extension-"));
+    stateHome = process.env.XDG_STATE_HOME;
+    process.env.XDG_STATE_HOME = state;
+  });
+
+  afterEach(() => {
+    if (stateHome === undefined) delete process.env.XDG_STATE_HOME;
+    else process.env.XDG_STATE_HOME = stateHome;
+    rmSync(state, { recursive: true });
+  });
+
+  test("journals what omp reports under the state folder", () => {
+    const omp = new ExtensionSpy();
+    extension(omp as never);
+
+    omp.emit("session_start");
+
+    const journal = readFileSync(join(state, "pwe", "journal", "omp-01a2.jsonl"), "utf8");
+    expect(JSON.parse(journal)).toMatchObject({ sequence: 1, harness: "omp", session: "01a2", event: "session_start" });
+  }, 5000);
+});

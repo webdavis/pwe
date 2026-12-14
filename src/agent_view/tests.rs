@@ -148,3 +148,15 @@ fn each_failure_is_an_error_line_and_the_agents_read_are_still_shown() {
     );
     assert_eq!(answer.exit_code, 1);
 }
+
+#[test]
+fn a_subagent_shows_its_name_and_the_session_that_started_it() {
+    let mut subagent = agent("omp", "/a", State::Working, ago(1));
+    subagent.session = "01b7".to_string();
+    subagent.name = Some("EnvFixes".to_string());
+    subagent.parent = Some("01a2".to_string());
+    assert_eq!(
+        row_of(subagent, None),
+        "working  1s  omp  /a  01b7  EnvFixes, started by 01a2\n"
+    );
+}

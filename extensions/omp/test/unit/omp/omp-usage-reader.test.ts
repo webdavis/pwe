@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { OmpUsageReader } from "../../../src/omp-usage-reader.ts";
-import { OmpUsageSpy } from "../../helpers/omp-usage-spy.ts";
+import { aLimit, aReport, OmpUsageSpy } from "../../helpers/omp-usage-spy.ts";
 
 function makeSUT() {
   const omp = new OmpUsageSpy();
@@ -25,5 +25,32 @@ describe("OmpUsageReader", () => {
     omp.model = undefined;
 
     expect([await sut.read(), omp.messages]).toEqual([undefined, []]);
+  });
+
+  test("turns the usage limits of the only report into the limits of the account in use", async () => {
+    const { sut, omp } = makeSUT();
+    omp.reports = [
+      aReport({
+        limits: [
+          aLimit(),
+          aLimit({ scope: { provider: "anthropic", tier: "fable" }, window: { id: "5h" } }),
+          aLimit({ window: undefined, amount: {} }),
+        ],
+      }),
+    ];
+
+    expect(await sut.read()).toEqual({
+      accounts: [
+        {
+          provider: "anthropic",
+          inUse: true,
+          limits: [
+            { window: { id: "7d", durationMs: 604_800_000, resetsAtMs: 1_000 }, usedFraction: 0.45 },
+            { window: { id: "5h", durationMs: 0 }, tier: "fable", usedFraction: 0.45 },
+            {},
+          ],
+        },
+      ],
+    });
   });
 });

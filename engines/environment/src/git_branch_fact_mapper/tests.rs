@@ -1,5 +1,5 @@
-use super::map;
-use crate::{EnvironmentFact, FactIdentity, FactValue, Subject};
+use super::GitBranchFactMapper;
+use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -12,24 +12,42 @@ fn folder() -> Subject {
     }
 }
 
+fn make_sut() -> GitBranchFactMapper {
+    GitBranchFactMapper { subject: folder() }
+}
+
 #[test]
-fn map_reads_the_branch_git_printed() {
-    let facts = map("feat/environment\n", &folder(), now());
+fn map_reads_the_branch_git_printed_as_a_fact_about_its_subject() {
+    let inspection = make_sut().map("feat/environment\n", now());
 
     assert_eq!(
-        facts,
-        Ok(vec![EnvironmentFact {
-            identity: FactIdentity {
-                subject: folder(),
-                key: "git.branch".to_string(),
-            },
-            value: FactValue::Text("feat/environment".to_string()),
-            observed: now(),
-        }])
+        inspection,
+        Inspection {
+            facts: vec![EnvironmentFact {
+                identity: FactIdentity {
+                    subject: folder(),
+                    key: "git.branch".to_string(),
+                },
+                value: FactValue::Text("feat/environment".to_string()),
+                observed: now(),
+            }],
+            failures: vec![],
+        }
     );
 }
 
 #[test]
 fn map_reads_no_branch_when_git_printed_none() {
-    assert_eq!(map("\n", &folder(), now()), Ok(vec![]));
+    assert_eq!(make_sut().map("\n", now()), Inspection::default());
+}
+
+#[test]
+fn the_fact_it_names_is_the_branch_of_its_subject() {
+    assert_eq!(
+        make_sut().names(),
+        Some(FactIdentity {
+            subject: folder(),
+            key: "git.branch".to_string(),
+        })
+    );
 }

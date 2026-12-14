@@ -1,6 +1,8 @@
 use super::session_listing;
 use agent::{Agent, State};
-use environment::{FactIdentity, FactValue, FailureKind, SavedFact, SourceFailure, Subject};
+use environment::{
+    FactCachePolicy, FactIdentity, FactValue, FailureKind, SavedFact, SourceFailure, Subject,
+};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -10,6 +12,12 @@ fn now() -> SystemTime {
 
 fn ago(seconds: u64) -> SystemTime {
     now() - Duration::from_secs(seconds)
+}
+
+fn policy() -> FactCachePolicy {
+    FactCachePolicy {
+        max_age: Duration::from_secs(60 * 60),
+    }
 }
 
 fn saved(session: &str, key: &str, value: &str, since: SystemTime) -> SavedFact {
@@ -39,6 +47,7 @@ fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
             saved("01a2", "agent.folder", "/work", ago(60)),
             saved("01a2", "agent.state", "working", ago(30)),
         ]),
+        policy(),
         now(),
     );
     assert_eq!(
@@ -59,6 +68,7 @@ fn state_of(word: &str) -> Option<State> {
             saved("01a2", "session.state", "live", ago(60)),
             saved("01a2", "agent.state", word, ago(30)),
         ]),
+        policy(),
         now(),
     )
     .agents
@@ -88,6 +98,7 @@ fn a_session_that_ended_is_not_listed() {
             saved("01b7", "session.state", "live", ago(60)),
             saved("01b7", "agent.state", "idle", ago(60)),
         ]),
+        policy(),
         now(),
     );
     let sessions: Vec<_> = listing.agents.iter().map(|agent| &agent.session).collect();
@@ -98,6 +109,7 @@ fn a_session_that_ended_is_not_listed() {
 fn a_session_with_no_session_state_is_not_listed() {
     let listing = session_listing(
         Ok(vec![saved("01a2", "agent.state", "working", ago(30))]),
+        policy(),
         now(),
     );
     assert_eq!(listing.agents, []);
@@ -110,6 +122,7 @@ fn saved_facts_that_cannot_be_read_are_a_failure_of_the_listing() {
             kind: FailureKind::Unavailable,
             message: "saved facts: disk full".to_string(),
         }),
+        policy(),
         now(),
     );
     assert_eq!(listing.failures, ["saved facts: disk full"]);
@@ -122,6 +135,7 @@ fn a_session_whose_folder_was_not_reported_is_listed_without_one() {
             saved("01a2", "session.state", "live", ago(60)),
             saved("01a2", "agent.state", "idle", ago(60)),
         ]),
+        policy(),
         now(),
     );
     assert_eq!(listing.agents[0].folder, None);
@@ -135,6 +149,7 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() 
             observed_at(saved("01a2", "agent.state", "retrying", ago(30)), ago(20)),
             saved("01a2", "agent.tool_call", "running", ago(5)),
         ]),
+        policy(),
         now(),
     );
     assert_eq!(
@@ -147,10 +162,28 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() 
 fn a_live_session_with_no_agent_state_is_listed_as_unknown() {
     let listing = session_listing(
         Ok(vec![saved("01a2", "session.state", "live", ago(60))]),
+        policy(),
         now(),
     );
     assert_eq!(
         (listing.agents[0].state.clone(), listing.agents[0].since),
         (None, ago(60))
+    );
+}
+
+#[test]
+fn a_session_heard_from_too_long_ago_is_unknown_since_it_was_last_heard_from() {
+    let last_heard = now() - policy().max_age - Duration::from_secs(1);
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", last_heard),
+            saved("01a2", "agent.state", "working", last_heard),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        (listing.agents[0].state.clone(), listing.agents[0].since),
+        (None, last_heard)
     );
 }

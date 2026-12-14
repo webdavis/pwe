@@ -210,3 +210,19 @@ fn history_prints_every_saved_fact_since_the_beginning_as_one_line_of_json() {
     assert_eq!(answer.error, "");
     assert_eq!(answer.exit_code, 0);
 }
+
+#[test]
+fn history_that_could_not_be_read_is_a_failure_without_control_characters() {
+    let inspector = finding(vec![], &[]);
+    let history = history_of(Err("saved facts: \u{1b}[2Jgone".to_string()));
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history,
+    };
+
+    let answer = sut.run(&["history", "--output", "json"]).unwrap();
+
+    assert_eq!(answer.output, "");
+    assert_eq!(answer.error, "pwe: saved facts: [2Jgone\n");
+    assert_eq!(answer.exit_code, 1);
+}

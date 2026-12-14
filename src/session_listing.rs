@@ -45,7 +45,7 @@ fn agent(
     let mut agent = Agent::new(harness.to_string(), session.to_string(), heard);
     if policy.allows(heard, now)
         && let Some(fact) = find(facts, "agent.state")
-        && let Some(state) = text(fact).and_then(|word| known_state(word, facts))
+        && let Some(state) = known_state(fact, facts)
     {
         agent.state = Some(state);
         agent.since = fact.since;
@@ -56,8 +56,8 @@ fn agent(
     Some(agent)
 }
 
-fn known_state(word: &str, facts: &[&SavedFact]) -> Option<State> {
-    match word {
+fn known_state(state: &SavedFact, facts: &[&SavedFact]) -> Option<State> {
+    match text(state)? {
         "idle" => Some(State::Idle),
         "working" => Some(State::Working),
         "blocked" => Some(State::Blocked {
@@ -66,7 +66,10 @@ fn known_state(word: &str, facts: &[&SavedFact]) -> Option<State> {
         }),
         "done" => Some(State::Done),
         "error" => Some(State::Error {
-            message: text_of(facts, "agent.error").map(str::to_string),
+            message: find(facts, "agent.error")
+                .filter(|error| error.observed >= state.since)
+                .and_then(text)
+                .map(str::to_string),
         }),
         _ => None,
     }

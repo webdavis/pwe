@@ -272,3 +272,20 @@ fn an_agent_in_error_is_listed_with_the_error_its_harness_reported() {
         })
     );
 }
+
+#[test]
+fn the_error_of_an_earlier_run_is_not_the_error_of_this_one() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.error", "529 overloaded", ago(50)),
+            saved("01a2", "agent.state", "error", ago(10)),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        listing.agents[0].state,
+        Some(State::Error { message: None })
+    );
+}

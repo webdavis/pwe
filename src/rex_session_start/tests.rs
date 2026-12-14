@@ -170,3 +170,17 @@ fn rex_that_fails_gives_its_failure() {
 
     assert_eq!(sut.text("omp"), Err(refused));
 }
+
+#[test]
+fn rex_that_prints_nothing_but_blanks_is_unreadable() {
+    let runner = runner("1\n", " \n\t\n");
+    let sut = make_sut(&runner);
+
+    let failure = sut.text("omp").unwrap_err();
+
+    assert_eq!(failure.kind, FailureKind::Unreadable);
+    assert!(
+        failure.message.contains("no session-start text"),
+        "{failure:?}"
+    );
+}

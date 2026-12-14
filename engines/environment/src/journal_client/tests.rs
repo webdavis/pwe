@@ -82,3 +82,23 @@ fn fetch_leaves_a_line_still_being_written_for_the_next_fetch() {
     assert_eq!(first, Ok("one\n".to_string()));
     assert_eq!(second, Ok("two\n".to_string()));
 }
+
+#[test]
+fn fetch_that_fails_on_one_journal_names_it_and_loses_no_line_of_the_others() {
+    let reader = ReaderFake::holding(&[("a.jsonl", "one\n")]);
+    reader
+        .files
+        .borrow_mut()
+        .insert("b.jsonl".to_string(), Err("permission denied".to_string()));
+    let sut = make_sut(&reader);
+    let failed = sut.fetch();
+    reader.write("b.jsonl", "two\n");
+
+    let recovered = sut.fetch();
+
+    assert_eq!(
+        failed,
+        Err("/journal/b.jsonl: permission denied".to_string())
+    );
+    assert_eq!(recovered, Ok("one\ntwo\n".to_string()));
+}

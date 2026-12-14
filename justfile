@@ -9,3 +9,6 @@ check:
 
 diagram:
     scripts/generate-architecture-diagram.sh
+
+check-omp-extension:
+    cd extensions/omp && bun install --frozen-lockfile && bun run verify

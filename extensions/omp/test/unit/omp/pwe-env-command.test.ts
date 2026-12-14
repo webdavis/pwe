@@ -21,7 +21,7 @@ describe("PweEnvCommand", () => {
     const { inspector, notified, run } = makeSUT();
     inspector.inspection = {
       facts: [{ subject: { type: "folder", path: "/work" }, key: "git.branch", value: "main", observedMs: 1000 }],
-      failures: [{ message: "saved facts: disk full" }],
+      failures: [{ kind: "unavailable", message: "saved facts: disk full" }],
     };
 
     await run();

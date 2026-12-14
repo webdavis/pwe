@@ -14,7 +14,10 @@ export interface EnvironmentFact {
   observedMs: number;
 }
 
-export type InspectionFailure = { message: string } | { subject: Subject; key: string; message: string };
+export type FailureKind = "unavailable" | "refused" | "unreadable" | "lost" | "unsaved" | "unknown";
+
+export type InspectionFailure =
+  { kind: FailureKind; message: string } | { subject: Subject; key: string; kind: FailureKind; message: string };
 
 export interface Inspection {
   facts: EnvironmentFact[];

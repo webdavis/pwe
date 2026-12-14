@@ -75,22 +75,30 @@ describe("decodeInspection", () => {
     ]);
   });
 
-  test("decodes a failure naming the fact that could not be read", () => {
-    const text = answer([], [{ subject: folder, key: "git.branch", message: "git: not a repository" }]);
+  test("decodes a failure naming the fact that could not be read and its kind", () => {
+    const text = answer(
+      [],
+      [{ subject: folder, key: "git.branch", kind: "refused", message: "git: not a repository" }],
+    );
 
     const inspection = decodeInspection(text);
 
     expect(inspection.failures).toEqual([
-      { subject: { type: "folder", path: "/work" }, key: "git.branch", message: "git: not a repository" },
+      {
+        subject: { type: "folder", path: "/work" },
+        key: "git.branch",
+        kind: "refused",
+        message: "git: not a repository",
+      },
     ]);
   });
 
   test("decodes a failure about no one fact as its message alone", () => {
-    const text = answer([], [{ message: "saved facts: disk full" }]);
+    const text = answer([], [{ kind: "unavailable", message: "saved facts: disk full" }]);
 
     const inspection = decodeInspection(text);
 
-    expect(inspection.failures).toEqual([{ message: "saved facts: disk full" }]);
+    expect(inspection.failures).toEqual([{ kind: "unavailable", message: "saved facts: disk full" }]);
   });
 
   test("refuses an answer of another version with one failure saying so", () => {
@@ -100,7 +108,7 @@ describe("decodeInspection", () => {
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ message: "pwe answered in version 2; only version 1 is read" }],
+      failures: [{ kind: "unknown", message: "pwe answered in version 2; only version 1 is read" }],
     });
   });
 

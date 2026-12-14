@@ -18,10 +18,10 @@ The environment core and the agent core do not use each other.
 
 - `EnvironmentFact` is one thing that is true about the environment: its identity, its value, and when it was observed.
 - `FactValue` is text, a number, or named pieces that are each a value, such as the bytes of memory used and in all. pwe reports the plain numbers; how to show them is the choice of whatever shows them.
-- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder today; a session and a subagent come with the harness facts. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
+- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, or one session of a harness. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
 - `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. A failure carries the identity of the fact it could not read, so a reader can show that fact as unknown instead of showing nothing. A failure that is about no one fact, such as saved facts that could not be read, carries only its message. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
-- A fact mapper is one file for one question, such as the current git branch: what to ask, and `map()`, a plain function from the raw answer to facts. Nothing else learns the shape of a tool's output.
+- `<EnvironmentFactMapper>` is one question, such as the current git branch, in one file: what to ask, `names()`, the one fact it answers with if there is one, and `map()`, from the raw answer to an `Inspection`. Nothing else learns the shape of a tool's output.
 - `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads every journal in a folder through `<FileReader>` and returns the whole lines it has not returned before. A line still being written waits for the next fetch. When one journal cannot be read, the fetch fails and names it, and no line of the others is passed over.
 - `encode()` is a plain function from an `Inspection` to JSON, and `encode_history()` from saved facts to JSON. `encode_value()` and `decode_value()` write and read one value, which is how the store keeps it.
 - `SavedFact` is a value a fact held: its identity, the value, since when, and when it was last observed.
@@ -32,7 +32,7 @@ Five inspectors implement `<EnvironmentInspector>`:
 
 | Inspector | Built from | What `inspect()` does |
 | --- | --- | --- |
-| `ExternalEnvironmentInspector` | a client, a subject, a fact mapper's key and `map()`, a clock | Fetches, then maps. |
+| `ExternalEnvironmentInspector` | a client, a fact mapper, a clock | Fetches, then has the fact mapper map the answer. A fetch that fails is reported with the fact the fact mapper names. |
 | `LocalEnvironmentInspector` | a store, a policy, a clock | Returns the saved facts the policy allows, each observed when it was last seen. |
 | `CompositeEnvironmentInspector` | many inspectors | Asks each and returns every fact. One that fails does not hide the others. |
 | `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector. Saves a value that began, continues a saved value found again, and saves nothing for a fact no newer than the saved one. A fact it could not save is still returned, beside a failure that names it. |
@@ -57,8 +57,8 @@ Adding a fact is one new fact mapper file and its lines in `main.rs`.
 An agent program is the only thing that knows what its agents are doing, so it says so itself, as it happens.
 
 1. A small piece of pwe runs inside the harness: an extension for omp, hooks for Claude Code and Codex.
-2. On each event, such as a turn starting or a tool call ending, it appends one line to a journal file. Each session has its own journal, and each line carries a running number.
-3. `JournalEnvironmentClient` reads the new lines. The harness's fact mapper maps each line, on its own, to the facts it establishes, each with the time the harness observed it.
+2. On each event, such as a turn starting or a tool call ending, it appends one line of JSON to a journal file. Each session has its own journal. Each line carries the format's version, a running number, the time, the harness, the session and the harness's own name for the event. The time never repeats within a journal, so two events are never taken for one.
+3. `JournalEnvironmentClient` reads the new lines. The harness's fact mapper maps each line, on its own, to the facts it establishes, each with the time the harness observed it. `OmpEventFactMapper` reads `agent.state` (`idle`, `working`, `ended`), `agent.folder`, `agent.name`, `agent.parent` and `agent.tool_call` (the call, its tool, its command and whether it is running, finished or failed). A line it cannot read, an event it does not know and a gap in the running numbers are each reported.
 4. `SavingEnvironmentInspector` saves them.
 
 The newest saved fact for a key is what is true now. The earlier ones are the history.
@@ -95,14 +95,14 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-12. `LocalFileReader`, the omp fact mapper, the saved example journal lines.
-13. The service.
+13. `LocalFileReader` and the service, and showing saved session facts in `pwe env list`.
 14. The extension's reporting, and the command that installs it.
 15. The extension's showing.
 16. An end-to-end test against a real omp session.
 
 ## Undecided
 
-- Two facts with one identity and one observed time: the second is taken for a repeat and not saved. A harness that can report two states in one millisecond needs its running number in the comparison.
-- Whether an agent's state comes from the agent core, fed by the journal through `<StatusSource>`, or becomes an environment fact. It must be settled before the omp fact mapper.
+- A gap in a session's running numbers is noticed only among the lines read together. A gap that falls between two reads is noticed when the journals are next read from the top.
+- omp's events for an agent that is blocked on an approval or a question are not mapped yet.
+- An agent's state from its harness is an environment fact (`agent.state`). Whether the agent core's `pwe agent list` should also be fed from it through `<StatusSource>` is open.
 - `docs/architecture.md` names the shared readers `<Disk>` and `<Programs>`. This plan names them `<FileReader>` and `<CommandRunner>`. One pair of names should remain.

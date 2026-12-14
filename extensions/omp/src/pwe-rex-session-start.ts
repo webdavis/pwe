@@ -6,6 +6,8 @@ export class PweRexSessionStart implements RexSessionStart {
 
   async text(): Promise<RexSessionStartAnswer> {
     const outcome = await this.runner.run(["pwe", "rex", "session-start", "--agent", "omp"]);
+    if (outcome.code !== 0)
+      return { kind: "failure", message: `pwe rex session-start exited ${outcome.code}: ${outcome.stderr.trim()}` };
     return { kind: "text", text: outcome.stdout };
   }
 }

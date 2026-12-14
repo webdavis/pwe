@@ -18,4 +18,13 @@ describe("PweRexSessionStart", () => {
     expect(runner.ran).toEqual([["pwe", "rex", "session-start", "--agent", "omp"]]);
     expect(answer).toEqual({ kind: "text", text: "You're running in a Rex terminal.\n" });
   });
+
+  test("answers a pwe that exits with an error with a failure saying why", async () => {
+    const { sessionStart, runner } = makeSUT();
+    runner.outcome = { stdout: "", stderr: "pwe: rex: no server\n", code: 1 };
+
+    const answer = await sessionStart.text();
+
+    expect(answer).toEqual({ kind: "failure", message: "pwe rex session-start exited 1: pwe: rex: no server" });
+  });
 });

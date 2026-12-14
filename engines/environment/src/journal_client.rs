@@ -24,11 +24,15 @@ impl<'a> JournalEnvironmentClient<'a> {
 
 impl EnvironmentClient for JournalEnvironmentClient<'_> {
     fn fetch(&self) -> Result<String, String> {
-        let mut read = self.read.borrow_mut();
+        let mut read = self.read.borrow().clone();
         let mut lines = String::new();
         for name in self.reader.entries(&self.folder)? {
+            let file = self.folder.join(&name);
             let offset = read.get(&name).copied().unwrap_or(0);
-            let added = self.reader.read_from(&self.folder.join(&name), offset)?;
+            let added = self
+                .reader
+                .read_from(&file, offset)
+                .map_err(|error| format!("{}: {error}", file.display()))?;
             let whole = added
                 .iter()
                 .rposition(|byte| *byte == b'\n')
@@ -36,6 +40,7 @@ impl EnvironmentClient for JournalEnvironmentClient<'_> {
             lines.push_str(&String::from_utf8_lossy(&added[..whole]));
             read.insert(name, offset + whole as u64);
         }
+        self.read.replace(read);
         Ok(lines)
     }
 }

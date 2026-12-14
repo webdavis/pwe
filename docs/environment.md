@@ -88,7 +88,7 @@ Adding an agent program is one query file and that program's hooks.
 
 The extension shows pwe's facts inside omp and reports omp's events to pwe. It is written in TypeScript and holds no rules.
 
-- **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list --output json` through `<CommandRunner>` (`OmpCommandRunner`) and decodes the JSON. A plain function turns facts into rows, and `EnvironmentPanel` draws them.
+- **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list --output json` through `<CommandRunner>` (`OmpCommandRunner`) and has a plain function decode the JSON. It decodes what pwe printed even when pwe exits 1, and never throws. A subject of a type it does not know is kept as unknown and shown as such. A second plain function turns an inspection into lines of text, and `/pwe-env` prints them. That is all the display there is until the real one is designed.
 - **Reporting**: `OmpEventObserver` is the only file that touches omp. It listens for seven of omp's events, has a plain function turn each payload into a `HarnessEvent`, and hands it to `<HarnessEventReporter>`. `JournalHarnessEventReporter` numbers it, gives it a time that never repeats, and appends it to that session's journal through `<FileAppender>`. A switch to another session starts that session's journal. An append that fails is swallowed, so the harness is never broken; pwe sees the gap in the numbers.
 - **Installing**: the extension is an omp plugin. `omp plugin link extensions/omp` loads it from a checkout.
 - **`index.ts`**: builds the real types and hands them to each other.
@@ -114,7 +114,6 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-15. The extension's showing.
 16. An end-to-end test against a real omp session.
 
 ## Undecided

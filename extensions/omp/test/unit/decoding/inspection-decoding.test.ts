@@ -1,0 +1,101 @@
+import { describe, expect, test } from "bun:test";
+import { decodeInspection } from "../../../src/inspection-decoding.ts";
+
+const folder = { type: "folder", path: "/work" };
+
+function answer(facts: object[], failures: object[] = []): string {
+  return JSON.stringify({ version: 1, facts, failures });
+}
+
+describe("decodeInspection", () => {
+  test("decodes a fact whose value is text", () => {
+    const text = answer([{ subject: folder, key: "git.branch", value: "main", observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection).toEqual({
+      facts: [{ subject: { type: "folder", path: "/work" }, key: "git.branch", value: "main", observedMs: 1000 }],
+      failures: [],
+    });
+  });
+
+  test("decodes a fact whose value is a number", () => {
+    const text = answer([{ subject: folder, key: "cpu.count", value: 8.5, observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.value)).toEqual([8.5]);
+  });
+
+  test("decodes a fact whose value is named pieces, each itself a value", () => {
+    const value = { total_bytes: 16, used: { bytes: 8.5, label: "half" } };
+    const text = answer([{ subject: folder, key: "machine.memory", value, observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.value)).toEqual([value]);
+  });
+
+  test("decodes a session subject", () => {
+    const subject = { type: "session", harness: "omp", session: "01a2" };
+    const text = answer([{ subject, key: "agent.state", value: "busy", observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "session", harness: "omp", session: "01a2" }]);
+  });
+
+  test("keeps a subject of a type it does not know as unknown, naming the type", () => {
+    const subject = { type: "container", id: "c1" };
+    const text = answer([{ subject, key: "image", value: "alpine", observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "unknown", name: "container" }]);
+  });
+
+  test("decodes a failure naming the fact that could not be read", () => {
+    const text = answer([], [{ subject: folder, key: "git.branch", message: "git: not a repository" }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.failures).toEqual([
+      { subject: { type: "folder", path: "/work" }, key: "git.branch", message: "git: not a repository" },
+    ]);
+  });
+
+  test("decodes a failure about no one fact as its message alone", () => {
+    const text = answer([], [{ message: "saved facts: disk full" }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.failures).toEqual([{ message: "saved facts: disk full" }]);
+  });
+
+  test("refuses an answer of another version with one failure saying so", () => {
+    const text = JSON.stringify({ version: 2, facts: [{ anything: true }], failures: [] });
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection).toEqual({
+      facts: [],
+      failures: [{ message: "pwe answered in version 2; only version 1 is read" }],
+    });
+  });
+
+  test("refuses text that is not JSON with one failure saying so", () => {
+    const inspection = decodeInspection("error: unexpected argument");
+
+    expect(inspection.facts).toEqual([]);
+    expect(inspection.failures).toHaveLength(1);
+    expect(inspection.failures[0]!.message).toStartWith("pwe's answer is not JSON: ");
+  });
+
+  test("refuses JSON that is not an answer with one failure saying so", () => {
+    const inspection = decodeInspection("null");
+
+    expect(inspection.facts).toEqual([]);
+    expect(inspection.failures).toHaveLength(1);
+    expect(inspection.failures[0]!.message).toStartWith("pwe's answer is not readable: ");
+  });
+});

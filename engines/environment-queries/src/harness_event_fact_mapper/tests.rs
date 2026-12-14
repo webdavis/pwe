@@ -1,4 +1,4 @@
-use super::HarnessEventFactMapper;
+use super::HarnessEventEnvironmentFactMapper;
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
@@ -6,7 +6,7 @@ use environment::{
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
-    HarnessEventFactMapper::default().map(lines, SystemTime::UNIX_EPOCH)
+    HarnessEventEnvironmentFactMapper::default().map(lines, SystemTime::UNIX_EPOCH)
 }
 
 fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
@@ -42,7 +42,7 @@ fn text(value: &str) -> FactValue {
 
 #[test]
 fn it_names_no_one_fact() {
-    assert_eq!(HarnessEventFactMapper::default().names(), None);
+    assert_eq!(HarnessEventEnvironmentFactMapper::default().names(), None);
 }
 
 #[test]
@@ -167,7 +167,7 @@ fn events_missing_from_a_session_are_reported_by_their_numbers() {
 
 #[test]
 fn events_lost_between_two_reads_are_reported_by_their_numbers() {
-    let mapper = HarnessEventFactMapper::default();
+    let mapper = HarnessEventEnvironmentFactMapper::default();
     mapper.map(
         &line(1, 6_000, "01a2", r#""event":"agent_start""#),
         SystemTime::UNIX_EPOCH,

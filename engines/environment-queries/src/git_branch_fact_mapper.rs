@@ -8,11 +8,11 @@ use std::time::SystemTime;
 
 pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
-pub struct GitBranchFactMapper {
+pub struct GitBranchEnvironmentFactMapper {
     pub subject: Subject,
 }
 
-impl EnvironmentFactMapper for GitBranchFactMapper {
+impl EnvironmentFactMapper for GitBranchEnvironmentFactMapper {
     fn names(&self) -> Option<FactIdentity> {
         Some(FactIdentity {
             subject: self.subject.clone(),

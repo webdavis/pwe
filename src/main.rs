@@ -25,12 +25,12 @@ use environment::{
     ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
-    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
-    harness_event_fact_mapper::HarnessEventFactMapper, machine_load_fact_mapper,
-    machine_load_fact_mapper::MachineLoadFactMapper, machine_memory_fact_mapper,
-    machine_memory_fact_mapper::MachineMemoryFactMapper, machine_storage_fact_mapper,
-    machine_storage_fact_mapper::MachineStorageFactMapper, machine_swap_fact_mapper,
-    machine_swap_fact_mapper::MachineSwapFactMapper,
+    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
+    harness_event_fact_mapper::HarnessEventEnvironmentFactMapper, machine_load_fact_mapper,
+    machine_load_fact_mapper::MachineLoadEnvironmentFactMapper, machine_memory_fact_mapper,
+    machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper, machine_storage_fact_mapper,
+    machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper, machine_swap_fact_mapper,
+    machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
 use interval_pause::IntervalPause;
 use local_file_reader::LocalFileReader;
@@ -64,7 +64,7 @@ fn main() -> ExitCode {
         runner: &runner,
         command: git_branch_fact_mapper::COMMAND,
     };
-    let branch_mapper = GitBranchFactMapper {
+    let branch_mapper = GitBranchEnvironmentFactMapper {
         subject: Subject::Folder {
             path: std::env::current_dir()
                 .map(|folder| folder.to_string_lossy().into_owned())
@@ -82,7 +82,7 @@ fn main() -> ExitCode {
     };
     let memory = ExternalEnvironmentInspector {
         client: &memory_client,
-        mapper: &MachineMemoryFactMapper,
+        mapper: &MachineMemoryEnvironmentFactMapper,
         clock: &clock,
     };
     let swap_client = CommandEnvironmentClient {
@@ -91,7 +91,7 @@ fn main() -> ExitCode {
     };
     let swap = ExternalEnvironmentInspector {
         client: &swap_client,
-        mapper: &MachineSwapFactMapper,
+        mapper: &MachineSwapEnvironmentFactMapper,
         clock: &clock,
     };
     let load_client = CommandEnvironmentClient {
@@ -100,7 +100,7 @@ fn main() -> ExitCode {
     };
     let load = ExternalEnvironmentInspector {
         client: &load_client,
-        mapper: &MachineLoadFactMapper,
+        mapper: &MachineLoadEnvironmentFactMapper,
         clock: &clock,
     };
     let storage_client = CommandEnvironmentClient {
@@ -109,7 +109,7 @@ fn main() -> ExitCode {
     };
     let storage = ExternalEnvironmentInspector {
         client: &storage_client,
-        mapper: &MachineStorageFactMapper,
+        mapper: &MachineStorageEnvironmentFactMapper,
         clock: &clock,
     };
     let environment = CompositeEnvironmentInspector {
@@ -151,7 +151,7 @@ fn main() -> ExitCode {
     let reader = LocalFileReader;
     let journals =
         JournalEnvironmentClient::new(&reader, state.as_deref().map(|state| state.join("journal")));
-    let events = HarnessEventFactMapper::default();
+    let events = HarnessEventEnvironmentFactMapper::default();
     let harnesses = ExternalEnvironmentInspector {
         client: &journals,
         mapper: &events,

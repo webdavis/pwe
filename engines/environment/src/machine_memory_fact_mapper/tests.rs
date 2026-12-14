@@ -1,5 +1,8 @@
 use super::MachineMemoryFactMapper;
-use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
+use crate::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
+};
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
@@ -46,6 +49,23 @@ fn map_reads_what_memory_pressure_printed_as_bytes_in_all_and_in_use() {
                 observed: SystemTime::UNIX_EPOCH,
             }],
             failures: vec![],
+        }
+    );
+}
+
+#[test]
+fn an_answer_it_cannot_read_is_a_failure_that_names_the_memory_of_this_machine() {
+    let inspection = MachineMemoryFactMapper.map("The system has plenty.", SystemTime::UNIX_EPOCH);
+
+    assert_eq!(MachineMemoryFactMapper.names(), Some(memory()));
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: Some(memory()),
+                message: "memory_pressure: unreadable answer".to_string(),
+            }],
         }
     );
 }

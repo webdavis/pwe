@@ -74,6 +74,9 @@ fn words_rex_does_not_have_are_left_to_the_caller() {
         &["get"],
         &["get", "keys"],
         &["get", "loader", "extra"],
+        &["session-start"],
+        &["session-start", "--agent"],
+        &["session-start", "omp"],
     ] {
         assert_eq!(rex(installed()).run(words), None, "{words:?}");
     }

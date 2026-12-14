@@ -34,7 +34,8 @@ export class OmpUsageReader implements UsageReader {
 
   async read(): Promise<UsageReport | undefined> {
     const { model, sessionManager, modelRegistry } = this.omp;
-    modelRegistry.authStorage.oauth.accounts(model!.provider, sessionManager.getSessionId());
+    if (!model) return undefined;
+    modelRegistry.authStorage.oauth.accounts(model.provider, sessionManager.getSessionId());
     await modelRegistry.authStorage.usage.reports({
       baseUrlResolver: (provider) => modelRegistry.getProviderBaseUrl?.(provider),
     });

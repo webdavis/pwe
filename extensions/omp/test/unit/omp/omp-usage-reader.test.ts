@@ -19,4 +19,11 @@ describe("OmpUsageReader", () => {
       { reports: { limitedTo: {}, baseUrl: "https://anthropic.example" } },
     ]);
   });
+
+  test("reads nothing without a model", async () => {
+    const { sut, omp } = makeSUT();
+    omp.model = undefined;
+
+    expect([await sut.read(), omp.messages]).toEqual([undefined, []]);
+  });
 });

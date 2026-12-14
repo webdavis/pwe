@@ -105,8 +105,8 @@ fn list_prints_each_failure_as_an_error_line_naming_its_fact_and_exits_1() {
         answer.output,
         concat!(
             r#"{"version":1,"facts":[],"failures":["#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"git: not found"},"#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"gh: no token"}"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"git: not found"},"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"gh: no token"}"#,
             r#"]}"#,
             "\n"
         )

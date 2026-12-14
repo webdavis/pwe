@@ -343,3 +343,28 @@ fn service_get_launch_agent_runs_this_pwe_and_logs_in_the_home_folder() {
         printed.output
     );
 }
+
+#[test]
+fn env_list_keeps_no_facts_under_a_state_home_that_is_not_absolute() {
+    let outside = Outside::new("relative-state");
+    outside.runner.answers("git", Ok("main\n"));
+    let root = CompositionRoot {
+        xdg_state_home: Some("relative-state-home".into()),
+        ..outside.root()
+    };
+
+    let listed = root.run(&[
+        "env".to_string(),
+        "list".to_string(),
+        "--output".to_string(),
+        "json".to_string(),
+    ]);
+
+    assert!(
+        listed
+            .error
+            .contains("pwe: git.branch: not saved: saved facts: no folder to keep them in\n"),
+        "{}",
+        listed.error
+    );
+}

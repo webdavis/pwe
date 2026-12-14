@@ -8,6 +8,7 @@ use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
 use crate::service_command::ServiceCommand;
 use crate::sqlite_fact_store::SQLiteFactStore;
+use crate::state_folder::state_folder;
 use environment::{
     Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
     EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
@@ -61,15 +62,11 @@ impl CompositionRoot<'_> {
         let environment = CompositeEnvironmentInspector {
             inspectors: &[&branch],
         };
-        let state = self
-            .xdg_state_home
-            .as_ref()
-            .map(PathBuf::from)
-            .or_else(|| home.map(|home| home.join(".local/state")));
+        let state = state_folder(self.xdg_state_home.as_deref(), home);
         let facts = SQLiteFactStore::at(
             state
                 .as_deref()
-                .map(|state| state.join("pwe/environment.sqlite")),
+                .map(|state| state.join("environment.sqlite")),
         );
         let saving = SavingEnvironmentInspector {
             inner: &environment,
@@ -99,7 +96,7 @@ impl CompositionRoot<'_> {
         };
         let journals = JournalEnvironmentClient::new(
             self.reader,
-            state.as_deref().map(|state| state.join("pwe/journal")),
+            state.as_deref().map(|state| state.join("journal")),
         );
         let events = OmpEventFactMapper::default();
         let omp = ExternalEnvironmentInspector {

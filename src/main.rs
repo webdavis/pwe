@@ -12,6 +12,7 @@ mod rex_command;
 mod rex_config;
 mod service_command;
 mod sqlite_fact_store;
+mod state_folder;
 mod stderr_watch_log;
 mod system_clock;
 

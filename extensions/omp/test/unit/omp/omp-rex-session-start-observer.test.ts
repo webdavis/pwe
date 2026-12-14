@@ -49,4 +49,17 @@ describe("OmpRexSessionStartObserver", () => {
       },
     ]);
   });
+
+  test("/rex-session-start shows the text sent", async () => {
+    const { omp } = makeSUT();
+
+    await omp.runCommand("rex-session-start");
+
+    expect(omp.notified).toEqual([
+      {
+        message: "rex-session-start: sent Rex's session-start text:\n\nYou're running in a Rex terminal.\n",
+        type: "info",
+      },
+    ]);
+  });
 });

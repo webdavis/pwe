@@ -12,7 +12,13 @@ fn ago(seconds: u64) -> SystemTime {
 }
 
 fn agent(folder: &str, state: State, since: SystemTime) -> Agent {
-    Agent::new(PathBuf::from(folder), state, since)
+    Agent::new(
+        "omp".to_string(),
+        "01a2".to_string(),
+        PathBuf::from(folder),
+        state,
+        since,
+    )
 }
 
 #[test]

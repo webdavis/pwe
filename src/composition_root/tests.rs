@@ -44,7 +44,7 @@ struct ReaderStub {
 }
 
 impl FileReader for ReaderStub {
-    fn entries(&self, folder: &Path) -> Result<Vec<String>, String> {
+    fn entries(&self, folder: &Path) -> Result<Vec<String>, SourceFailure> {
         let mut names: Vec<String> = self
             .files
             .lock()
@@ -57,7 +57,7 @@ impl FileReader for ReaderStub {
         Ok(names)
     }
 
-    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, String> {
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
         Ok(self.files.lock().unwrap()[file][offset as usize..].to_vec())
     }
 }

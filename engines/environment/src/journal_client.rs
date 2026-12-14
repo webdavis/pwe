@@ -30,13 +30,17 @@ impl EnvironmentClient for JournalEnvironmentClient<'_> {
             .ok_or("journals: no folder to read them from")?;
         let mut read = self.read.borrow().clone();
         let mut lines = String::new();
-        for name in self.reader.entries(folder)? {
+        for name in self
+            .reader
+            .entries(folder)
+            .map_err(|failure| failure.message)?
+        {
             let file = folder.join(&name);
             let offset = read.get(&name).copied().unwrap_or(0);
             let added = self
                 .reader
                 .read_from(&file, offset)
-                .map_err(|error| format!("{}: {error}", file.display()))?;
+                .map_err(|failure| format!("{}: {}", file.display(), failure.message))?;
             let whole = added
                 .iter()
                 .rposition(|byte| *byte == b'\n')

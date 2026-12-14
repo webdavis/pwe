@@ -78,4 +78,14 @@ describe("toHarnessEvent", () => {
 
     expect(event).toEqual({ session: "01a2", event: "tool_execution_start", call: "toolu_1", tool: "bash", command });
   });
+
+  test("maps tool_execution_end to an event saying whether the tool failed", () => {
+    const event = toHarnessEvent(
+      "tool_execution_end",
+      { toolCallId: "toolu_1", toolName: "bash", isError: true },
+      mainSession,
+    );
+
+    expect(event).toEqual({ session: "01a2", event: "tool_execution_end", call: "toolu_1", tool: "bash", failed: true });
+  });
 });

@@ -3,7 +3,7 @@ mod tests;
 
 use crate::{
     EnvironmentFact, EnvironmentInspector, FactChange, FactIdentity, FactStore, FactValue,
-    Inspection, InspectionFailure, SavedFact,
+    FailureKind, Inspection, InspectionFailure, SavedFact,
 };
 use std::collections::HashMap;
 use std::time::SystemTime;
@@ -19,7 +19,7 @@ impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
         let saving = self
             .store
             .insert(&|saved| changes(saved, &inspection.facts));
-        if let Err(error) = saving {
+        if let Err(failure) = saving {
             let mut unsaved: Vec<FactIdentity> = vec![];
             for fact in &inspection.facts {
                 if !unsaved.contains(&fact.identity) {
@@ -30,7 +30,8 @@ impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
                 .failures
                 .extend(unsaved.into_iter().map(|identity| InspectionFailure {
                     identity: Some(identity),
-                    message: format!("not saved: {error}"),
+                    kind: FailureKind::Unsaved,
+                    message: format!("not saved: {}", failure.message),
                 }));
         }
         inspection

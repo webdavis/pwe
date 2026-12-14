@@ -2,7 +2,8 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, FactValue, Inspection, InspectionFailure, SavedFact, Subject, to_milliseconds,
+    EnvironmentFact, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact, Subject,
+    to_milliseconds,
 };
 
 pub fn encode(inspection: &Inspection) -> String {
@@ -43,14 +44,25 @@ fn encode_fact(fact: &EnvironmentFact) -> String {
 }
 
 fn encode_failure(failure: &InspectionFailure) -> String {
+    let kind = text(kind_name(failure.kind));
     match &failure.identity {
         Some(identity) => format!(
-            r#"{{"subject":{},"key":{},"message":{}}}"#,
+            r#"{{"subject":{},"key":{},"kind":{kind},"message":{}}}"#,
             encode_subject(&identity.subject),
             text(&identity.key),
             text(&failure.message)
         ),
-        None => format!(r#"{{"message":{}}}"#, text(&failure.message)),
+        None => format!(r#"{{"kind":{kind},"message":{}}}"#, text(&failure.message)),
+    }
+}
+
+fn kind_name(kind: FailureKind) -> &'static str {
+    match kind {
+        FailureKind::Unavailable => "unavailable",
+        FailureKind::Refused => "refused",
+        FailureKind::Unreadable => "unreadable",
+        FailureKind::Lost => "lost",
+        FailureKind::Unsaved => "unsaved",
     }
 }
 

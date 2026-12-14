@@ -1,7 +1,7 @@
 use super::ScopedEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::time::SystemTime;
 
@@ -66,6 +66,7 @@ fn inspect_returns_only_the_facts_about_subjects_in_its_scope() {
 fn inspect_drops_a_failure_that_names_a_fact_outside_its_scope() {
     let failure = |identity: Option<FactIdentity>| InspectionFailure {
         identity,
+        kind: FailureKind::Refused,
         message: "not found".to_string(),
     };
 

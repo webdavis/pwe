@@ -1,20 +1,23 @@
 use super::LocalEnvironmentInspector;
 use crate::{
     Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity,
-    FactStore, FactValue, InspectionFailure, SavedFact, Subject,
+    FactStore, FactValue, FailureKind, InspectionFailure, SavedFact, SourceFailure, Subject,
 };
 use std::time::{Duration, SystemTime};
 
 struct StoreStub {
-    saved: Result<Vec<SavedFact>, String>,
+    saved: Result<Vec<SavedFact>, SourceFailure>,
 }
 
 impl FactStore for StoreStub {
-    fn retrieve(&self) -> Result<Vec<SavedFact>, String> {
+    fn retrieve(&self) -> Result<Vec<SavedFact>, SourceFailure> {
         self.saved.clone()
     }
 
-    fn insert(&self, _changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
+    fn insert(
+        &self,
+        _changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>,
+    ) -> Result<(), SourceFailure> {
         Ok(())
     }
 }
@@ -98,7 +101,10 @@ fn inspect_leaves_out_a_saved_fact_older_than_its_policy_allows() {
 #[test]
 fn inspect_reports_a_store_it_could_not_read_as_a_failure_that_names_no_fact() {
     let store = StoreStub {
-        saved: Err("saved facts: disk gone".to_string()),
+        saved: Err(SourceFailure {
+            kind: FailureKind::Unreadable,
+            message: "saved facts: disk gone".to_string(),
+        }),
     };
     let sut = make_sut(&store);
 
@@ -109,6 +115,7 @@ fn inspect_reports_a_store_it_could_not_read_as_a_failure_that_names_no_fact() {
         inspection.failures,
         vec![InspectionFailure {
             identity: None,
+            kind: FailureKind::Unreadable,
             message: "saved facts: disk gone".to_string(),
         }]
     );

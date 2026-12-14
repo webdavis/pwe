@@ -37,7 +37,7 @@ describe("PweEnvironmentInspector", () => {
     expect(inspection.facts.map((f) => f.key)).toEqual(["git.branch"]);
   });
 
-  test("turns a usage failure into one failure saying why", async () => {
+  test("turns a usage failure into one refused failure saying why", async () => {
     const { inspector, runner } = makeSUT();
     runner.outcome = { stdout: "", stderr: "error: unexpected argument '--output'\n", code: 2 };
 
@@ -45,11 +45,11 @@ describe("PweEnvironmentInspector", () => {
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ message: "pwe env list exited 2: error: unexpected argument '--output'" }],
+      failures: [{ kind: "refused", message: "pwe env list exited 2: error: unexpected argument '--output'" }],
     });
   });
 
-  test("turns a runner that fails into one failure saying why, never throwing", async () => {
+  test("turns a runner that fails into one unavailable failure saying why, never throwing", async () => {
     const { inspector, runner } = makeSUT();
     runner.run = async () => {
       throw new Error("pwe: command not found");
@@ -59,7 +59,7 @@ describe("PweEnvironmentInspector", () => {
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ message: "could not run pwe env list: pwe: command not found" }],
+      failures: [{ kind: "unavailable", message: "could not run pwe env list: pwe: command not found" }],
     });
   });
 });

@@ -59,7 +59,9 @@ impl EnvCommand<'_> {
     fn history(&self) -> Answer {
         match self.history.retrieve(SystemTime::UNIX_EPOCH) {
             Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
-            Err(error) => Answer::runtime_failure(format!("pwe: {}\n", printable(&error))),
+            Err(failure) => {
+                Answer::runtime_failure(format!("pwe: {}\n", printable(&failure.message)))
+            }
         }
     }
 }

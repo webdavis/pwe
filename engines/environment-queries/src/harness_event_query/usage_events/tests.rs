@@ -1,7 +1,7 @@
 use crate::harness_event_query::HarnessEventEnvironmentQuery;
 use environment::{
-    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -42,6 +42,7 @@ fn pieces(named: &[(&str, &str)]) -> FactValue {
 fn failure(message: &str) -> InspectionFailure {
     InspectionFailure {
         identity: None,
+        kind: FailureKind::Unreadable,
         message: message.to_string(),
     }
 }

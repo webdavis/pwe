@@ -71,7 +71,7 @@ describe("presentInspection", () => {
 
     const lines = presentInspection({
       facts: [fact("image", "alpine", c1), fact("image", "debian", c2)],
-      failures: [{ subject: c1, key: "image", message: "gone" }],
+      failures: [{ subject: c1, key: "image", kind: "refused", message: "gone" }],
     });
 
     expect(lines).toEqual([
@@ -87,8 +87,8 @@ describe("presentInspection", () => {
     const lines = presentInspection({
       facts: [fact("cpu.count", 8)],
       failures: [
-        { subject: work, key: "git.branch", message: "git: not a repository\n" },
-        { message: "saved facts: disk full" },
+        { subject: work, key: "git.branch", kind: "refused", message: "git: not a repository\n" },
+        { kind: "unavailable", message: "saved facts: disk full" },
       ],
     });
 
@@ -103,7 +103,7 @@ describe("presentInspection", () => {
   test("marks a fact as remembered when a failure names it", () => {
     const lines = presentInspection({
       facts: [fact("git.branch", "main"), fact("git.branch", "dev", { type: "folder", path: "/other" })],
-      failures: [{ subject: work, key: "git.branch", message: "git: not a repository" }],
+      failures: [{ subject: work, key: "git.branch", kind: "refused", message: "git: not a repository" }],
     });
 
     expect(lines).toEqual([

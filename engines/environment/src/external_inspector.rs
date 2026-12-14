@@ -15,11 +15,12 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
         match self.client.fetch() {
             Ok(answer) => self.query.map(&answer, self.clock.now()),
-            Err(message) => Inspection {
+            Err(failure) => Inspection {
                 facts: vec![],
                 failures: vec![InspectionFailure {
                     identity: self.query.sole_identity(),
-                    message,
+                    kind: failure.kind,
+                    message: failure.message,
                 }],
             },
         }

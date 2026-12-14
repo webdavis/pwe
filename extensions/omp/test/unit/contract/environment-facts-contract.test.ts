@@ -20,8 +20,16 @@ describe("the pinned environment facts contract", () => {
         },
       ],
       failures: [
-        { subject: work, key: "git.branch", message: "git: not a repository\n" },
-        { message: "saved facts: disk full" },
+        { subject: work, key: "git.branch", kind: "refused", message: "git: not a repository\n" },
+        { kind: "unavailable", message: "saved facts: disk full" },
+        {
+          subject: { type: "machine" },
+          key: "machine.memory",
+          kind: "unreadable",
+          message: "memory_pressure: unreadable answer",
+        },
+        { kind: "lost", message: "journal: session 01a2 lost events 2 to 3" },
+        { subject: work, key: "git.branch", kind: "unsaved", message: "not saved: disk full" },
       ],
     });
   });

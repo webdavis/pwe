@@ -61,3 +61,20 @@ fn asks_rex_for_the_agents_text_with_session_naming_on() {
         ]
     );
 }
+
+fn rex_run(runner: &RunnerSpy) -> Vec<String> {
+    runner.runs.borrow().last().unwrap().clone()
+}
+
+#[test]
+fn asks_rex_with_session_naming_off_when_the_rex_app_has_it_off() {
+    let runner = runner("0\n", "You are in Rex.\n");
+    let sut = make_sut(&runner);
+
+    let _ = sut.text("omp");
+
+    assert_eq!(
+        rex_run(&runner).last().unwrap(),
+        "--feature-session-naming=false"
+    );
+}

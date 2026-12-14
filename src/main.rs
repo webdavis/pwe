@@ -28,6 +28,7 @@ use environment::{
 };
 use environment_queries::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
+    github_pull_request_fact_mapper::GitHubPullRequestEnvironmentFactMapper,
     harness_event_fact_mapper::HarnessEventEnvironmentFactMapper,
     machine_load_fact_mapper::MachineLoadEnvironmentFactMapper,
     machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper,
@@ -165,11 +166,31 @@ fn main() -> ExitCode {
         }
         .run();
     };
+    let record_github = || {
+        let facts = SQLiteFactStore::at(saved.clone());
+        let (github_client, github_mapper) =
+            GitHubPullRequestEnvironmentFactMapper::with_client(&runner);
+        let github = ExternalEnvironmentInspector {
+            client: &github_client,
+            mapper: &github_mapper,
+            clock: &clock,
+        };
+        let recording = SavingEnvironmentInspector {
+            inner: &github,
+            store: &facts,
+        };
+        EnvironmentWatch {
+            inspector: &recording,
+            pause: &IntervalPause::EVERY_MINUTE,
+            log: &StderrWatchLog,
+        }
+        .run();
+    };
     let service_log = home
         .as_deref()
         .map(|home| home.join("Library/Logs/pwe-service.log"));
     let service = ServiceCommand {
-        watches: &[&record_harnesses],
+        watches: &[&record_harnesses, &record_github],
         pwe: pwe.as_deref(),
         log: service_log.as_deref(),
     };

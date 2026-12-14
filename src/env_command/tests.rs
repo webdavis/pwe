@@ -1,8 +1,10 @@
 use super::EnvCommand;
 use crate::command::Command;
 use environment::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection, InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentInspector, FactHistory, FactIdentity, Inspection,
+    InspectionFailure, SavedFact, Subject,
 };
+use std::cell::Cell;
 use std::time::SystemTime;
 
 struct InspectorStub {
@@ -12,6 +14,25 @@ struct InspectorStub {
 impl EnvironmentInspector for InspectorStub {
     fn inspect(&self) -> Inspection {
         self.inspection.clone()
+    }
+}
+
+struct HistorySpy {
+    asked_since: Cell<Option<SystemTime>>,
+    history: Result<Vec<SavedFact>, String>,
+}
+
+impl FactHistory for HistorySpy {
+    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, String> {
+        self.asked_since.set(Some(since));
+        self.history.clone()
+    }
+}
+
+fn history_of(history: Result<Vec<SavedFact>, String>) -> HistorySpy {
+    HistorySpy {
+        asked_since: Cell::new(None),
+        history,
     }
 }
 
@@ -59,6 +80,7 @@ fn list_prints_the_facts_its_inspector_found_as_one_line_of_json() {
     let inspector = finding(vec![branch()], &[]);
     let sut = EnvCommand {
         inspector: &inspector,
+        history: &history_of(Ok(vec![])),
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
@@ -73,6 +95,7 @@ fn list_prints_each_failure_as_an_error_line_naming_its_fact_and_exits_1() {
     let inspector = finding(vec![], &["git: not found", "gh: no token"]);
     let sut = EnvCommand {
         inspector: &inspector,
+        history: &history_of(Ok(vec![])),
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
@@ -99,6 +122,7 @@ fn list_prints_a_failure_without_its_control_characters() {
     let inspector = finding(vec![], &["git: \u{1b}[2Jgone"]);
     let sut = EnvCommand {
         inspector: &inspector,
+        history: &history_of(Ok(vec![])),
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
@@ -111,6 +135,7 @@ fn words_env_does_not_have_are_left_to_the_caller() {
     let inspector = finding(vec![], &[]);
     let sut = EnvCommand {
         inspector: &inspector,
+        history: &history_of(Ok(vec![])),
     };
 
     for words in [&[][..], &["list", "extra"], &["show"]] {
@@ -123,6 +148,7 @@ fn list_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is(
     let inspector = finding(vec![branch()], &[]);
     let sut = EnvCommand {
         inspector: &inspector,
+        history: &history_of(Ok(vec![])),
     };
 
     let answer = sut.run(&["list"]).unwrap();
@@ -148,9 +174,39 @@ fn list_prints_a_failure_that_names_no_fact_as_its_message_alone() {
     };
     let sut = EnvCommand {
         inspector: &inspector,
+        history: &history_of(Ok(vec![])),
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
 
     assert_eq!(answer.error, "pwe: saved facts: disk full\n");
+}
+
+#[test]
+fn history_prints_every_saved_fact_since_the_beginning_as_one_line_of_json() {
+    let inspector = finding(vec![], &[]);
+    let history = history_of(Ok(vec![SavedFact {
+        identity: branch().identity,
+        value: "main".to_string(),
+        since: SystemTime::UNIX_EPOCH,
+        observed: SystemTime::UNIX_EPOCH,
+    }]));
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history,
+    };
+
+    let answer = sut.run(&["history", "--output", "json"]).unwrap();
+
+    assert_eq!(history.asked_since.get(), Some(SystemTime::UNIX_EPOCH));
+    assert_eq!(
+        answer.output,
+        concat!(
+            r#"{"version":1,"history":[{"subject":{"type":"folder","path":"/work"},"#,
+            r#""key":"git.branch","value":"main","since_ms":0,"observed_ms":0}]}"#,
+            "\n"
+        )
+    );
+    assert_eq!(answer.error, "");
+    assert_eq!(answer.exit_code, 0);
 }

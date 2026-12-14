@@ -319,3 +319,110 @@ fn events_lost_between_two_reads_are_reported_by_their_numbers() {
         vec![failure("journal: session 01a2 lost events 2 to 2")]
     );
 }
+
+fn account_fact(key: &str, value: FactValue, at_ms: u64) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Account {
+                provider: "anthropic".to_string(),
+                account: "me@example.com".to_string(),
+            },
+            key: key.to_string(),
+        },
+        value,
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
+    }
+}
+
+fn numbers(named: &[(&str, f64)]) -> FactValue {
+    FactValue::Pieces(
+        named
+            .iter()
+            .map(|(name, number)| (name.to_string(), FactValue::Number(*number)))
+            .collect::<BTreeMap<_, _>>(),
+    )
+}
+
+const USAGE: &str = concat!(
+    r#""event":"usage","provider":"anthropic","account":"me@example.com","plan":"Max 20x","#,
+    r#""windows":[{"id":"5h","used_percent":42,"duration_ms":18000000,"resets_at_ms":9000},"#,
+    r#"{"id":"7d","tier":"fable","used_percent":5.5,"duration_ms":604800000}]"#
+);
+
+#[test]
+fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
+    let inspection = map(&line(4, 7_000, "01a2", USAGE));
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                account_fact("quota.plan", text("Max 20x"), 7_000),
+                account_fact(
+                    "quota.5h",
+                    numbers(&[
+                        ("used_percent", 42.0),
+                        ("duration_ms", 18_000_000.0),
+                        ("resets_at_ms", 9_000.0),
+                    ]),
+                    7_000
+                ),
+                account_fact(
+                    "quota.7d.fable",
+                    numbers(&[("used_percent", 5.5), ("duration_ms", 604_800_000.0)]),
+                    7_000
+                ),
+            ],
+            failures: vec![],
+        }
+    );
+}
+
+#[test]
+fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
+    let inspection = map(&line(
+        4,
+        7_000,
+        "01a2",
+        r#""event":"usage","provider":"anthropic","account":"me@example.com","in_use":true,"windows":[]"#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact(
+            "01a2",
+            "agent.account",
+            pieces(&[("account", "me@example.com"), ("provider", "anthropic")]),
+            7_000
+        )]
+    );
+}
+
+#[test]
+fn a_usage_report_it_cannot_read_is_reported_whole() {
+    for rest in [
+        r#""event":"usage","account":"me@example.com","windows":[]"#,
+        r#""event":"usage","provider":"anthropic","account":"me@example.com""#,
+        r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"id":"5h"}]"#,
+        r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"used_percent":1}]"#,
+    ] {
+        let inspection = map(&line(4, 7_000, "01a2", rest));
+
+        assert_eq!(inspection.facts, vec![], "{rest}");
+        assert_eq!(
+            inspection.failures,
+            vec![failure("journal: unreadable usage report")],
+            "{rest}"
+        );
+    }
+}
+
+#[test]
+fn the_saved_example_usage_reports_map_to_the_saved_example_facts() {
+    let inspection = map(include_str!("../../../../contract/omp-usage-events.jsonl"));
+
+    assert_eq!(
+        format!("{}\n", crate::encode(&inspection)),
+        include_str!("../../../../contract/omp-usage-facts.json")
+    );
+}

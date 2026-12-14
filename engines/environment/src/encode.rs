@@ -71,6 +71,11 @@ pub fn encode_value(value: &FactValue) -> String {
 pub fn encode_subject(subject: &Subject) -> String {
     match subject {
         Subject::Folder { path } => format!(r#"{{"type":"folder","path":{}}}"#, text(path)),
+        Subject::Account { provider, account } => format!(
+            r#"{{"type":"account","provider":{},"account":{}}}"#,
+            text(provider),
+            text(account)
+        ),
         Subject::Machine => r#"{"type":"machine"}"#.to_string(),
         Subject::Session { harness, session } => format!(
             r#"{{"type":"session","harness":{},"session":{}}}"#,

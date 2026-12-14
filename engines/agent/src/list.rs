@@ -23,7 +23,7 @@ pub fn list(mut agents: Vec<Agent>, failures: Vec<String>, now: SystemTime) -> L
 
 fn need(state: Option<&State>) -> u8 {
     match state {
-        Some(State::Blocked) => 0,
+        Some(State::Blocked { .. }) => 0,
         Some(State::Error) => 1,
         Some(State::Done) => 2,
         Some(State::Working) => 3,

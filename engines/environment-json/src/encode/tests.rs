@@ -59,7 +59,7 @@ fn each_fact_carries_its_subject_its_key_its_value_and_when_it_was_observed() {
 }
 
 #[test]
-fn each_failure_carries_the_fact_it_names_and_its_message() {
+fn each_failure_carries_the_fact_it_names_its_kind_and_its_message() {
     let inspection = Inspection {
         facts: vec![],
         failures: vec![failure("git: not found"), failure("gh: no token")],
@@ -69,8 +69,8 @@ fn each_failure_carries_the_fact_it_names_and_its_message() {
         encode(&inspection),
         concat!(
             r#"{"version":1,"facts":[],"failures":["#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"git: not found"},"#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"gh: no token"}"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"git: not found"},"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"gh: no token"}"#,
             r#"]}"#
         )
     );
@@ -89,7 +89,7 @@ fn quotes_backslashes_and_control_characters_are_escaped() {
             r#"{"version":1,"facts":["#,
             r#"{"subject":{"type":"folder","path":"/work"},"key":"a\"b","value":"c\\d\u000a","observed_ms":0}"#,
             r#"],"failures":["#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","message":"tab\u0009and\u0001"}"#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"tab\u0009and\u0001"}"#,
             r#"]}"#
         )
     );
@@ -115,6 +115,24 @@ fn the_saved_example_is_what_encode_writes() {
                 kind: FailureKind::Unavailable,
                 message: "saved facts: disk full".to_string(),
             },
+            InspectionFailure {
+                identity: Some(FactIdentity {
+                    subject: Subject::Machine,
+                    key: "machine.memory".to_string(),
+                }),
+                kind: FailureKind::Unreadable,
+                message: "memory_pressure: unreadable answer".to_string(),
+            },
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Lost,
+                message: "journal: session 01a2 lost events 2 to 3".to_string(),
+            },
+            InspectionFailure {
+                kind: FailureKind::Unsaved,
+                message: "not saved: disk full".to_string(),
+                ..failure("")
+            },
         ],
     };
 
@@ -125,7 +143,7 @@ fn the_saved_example_is_what_encode_writes() {
 }
 
 #[test]
-fn a_failure_that_names_no_fact_carries_only_its_message() {
+fn a_failure_that_names_no_fact_carries_only_its_kind_and_its_message() {
     let inspection = Inspection {
         facts: vec![],
         failures: vec![InspectionFailure {
@@ -137,7 +155,7 @@ fn a_failure_that_names_no_fact_carries_only_its_message() {
 
     assert_eq!(
         encode(&inspection),
-        r#"{"version":1,"facts":[],"failures":[{"message":"saved facts: disk full"}]}"#
+        r#"{"version":1,"facts":[],"failures":[{"kind":"unavailable","message":"saved facts: disk full"}]}"#
     );
 }
 

@@ -90,3 +90,12 @@ fn a_session_that_ended_is_not_listed() {
     let sessions: Vec<_> = listing.agents.iter().map(|agent| &agent.session).collect();
     assert_eq!(sessions, ["01b7"]);
 }
+
+#[test]
+fn a_session_with_no_session_state_is_not_listed() {
+    let listing = session_listing(
+        Ok(vec![saved("01a2", "agent.state", "working", ago(30))]),
+        now(),
+    );
+    assert_eq!(listing.agents, []);
+}

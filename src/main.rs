@@ -23,7 +23,8 @@ use environment::{
     ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
     ScopedEnvironmentInspector, Subject, git_branch_query, git_branch_query::GitBranchQuery,
-    machine_memory_query, machine_memory_query::MachineMemoryQuery, machine_swap_query,
+    machine_load_query, machine_load_query::MachineLoadQuery, machine_memory_query,
+    machine_memory_query::MachineMemoryQuery, machine_swap_query,
     machine_swap_query::MachineSwapQuery, omp_event_query::OmpEventQuery,
 };
 use interval_pause::IntervalPause;
@@ -88,8 +89,17 @@ fn main() -> ExitCode {
         query: &MachineSwapQuery,
         clock: &clock,
     };
+    let load_client = CommandEnvironmentClient {
+        runner: &runner,
+        command: machine_load_query::COMMAND,
+    };
+    let load = ExternalEnvironmentInspector {
+        client: &load_client,
+        query: &MachineLoadQuery,
+        clock: &clock,
+    };
     let environment = CompositeEnvironmentInspector {
-        inspectors: &[&branch, &memory, &swap],
+        inspectors: &[&branch, &memory, &swap, &load],
     };
     let state = state_folder(
         std::env::var_os("XDG_STATE_HOME").as_deref(),

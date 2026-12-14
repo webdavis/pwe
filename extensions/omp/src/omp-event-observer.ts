@@ -2,8 +2,6 @@ import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import { toHarnessEvent, type OmpPayload, type OmpSession } from "./harness-event-mapping.ts";
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
 import type { OmpFailureReporter } from "./omp-failure-reporter.ts";
-import type { UsageReader } from "./usage-reader.ts";
-import type { UsageReporter } from "./usage-reporter.ts";
 
 const EVENTS = [
   "session_start",
@@ -19,8 +17,6 @@ export class OmpEventObserver {
   constructor(
     private readonly reporter: HarnessEventReporter,
     private readonly failures: OmpFailureReporter,
-    private readonly usage: UsageReporter,
-    private readonly readerOf: (ctx: ExtensionContext) => UsageReader,
   ) {}
 
   observe(omp: Pick<ExtensionAPI, "on">): void {
@@ -30,12 +26,8 @@ export class OmpEventObserver {
 
   private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void {
     try {
-      const journalName = name === "session_switch" ? "session_start" : name;
-      const session = sessionOf(ctx);
-      const event = toHarnessEvent(journalName, payload, session);
+      const event = toHarnessEvent(name === "session_switch" ? "session_start" : name, payload, sessionOf(ctx));
       if (event) this.reporter.report(event);
-      if ((journalName === "session_start" || journalName === "agent_end") && session.agent?.kind !== "sub")
-        this.usage.report(session.id, this.readerOf(ctx)).catch((error) => this.failures.report("usage", error, ctx));
     } catch (error) {
       this.failures.report(name, error, ctx);
     }

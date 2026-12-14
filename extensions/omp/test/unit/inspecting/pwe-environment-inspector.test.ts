@@ -27,4 +27,13 @@ describe("PweEnvironmentInspector", () => {
       failures: [],
     });
   });
+
+  test("decodes what pwe printed even when it exits 1 for failures", async () => {
+    const { inspector, runner } = makeSUT();
+    runner.outcome = { stdout: answer, stderr: "", code: 1 };
+
+    const inspection = await inspector.inspect();
+
+    expect(inspection.facts.map((f) => f.key)).toEqual(["git.branch"]);
+  });
 });

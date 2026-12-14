@@ -281,3 +281,35 @@ fn when_the_newest_of_two_waits_ends_the_agent_is_waiting_for_the_other() {
         )]
     );
 }
+
+#[test]
+fn a_wait_left_open_when_the_agent_ended_does_not_keep_its_next_run_blocked() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_1","tool":"bash""#,
+    ) + &line(
+        2,
+        6_100,
+        "01a2",
+        r#""event":"agent_end","outcome":"aborted""#,
+    ) + &line(3, 6_200, "01a2", r#""event":"agent_start""#)
+        + &line(
+            4,
+            6_300,
+            "01a2",
+            r#""event":"user_wait_start","reason":"plan_review""#,
+        )
+        + &line(
+            5,
+            6_400,
+            "01a2",
+            r#""event":"user_wait_end","reason":"plan_review""#,
+        );
+
+    assert_eq!(
+        map(&lines).facts.last(),
+        Some(&fact("01a2", "agent.state", text("working"), 6_400))
+    );
+}

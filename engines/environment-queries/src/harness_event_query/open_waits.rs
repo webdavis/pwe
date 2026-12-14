@@ -25,6 +25,10 @@ impl OpenWaits {
                     Some(_) => Vec::new(),
                 }
             }
+            Some("agent_end") => {
+                self.of(event).clear();
+                Vec::new()
+            }
             _ => Vec::new(),
         }
     }

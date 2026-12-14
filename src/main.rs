@@ -2,27 +2,40 @@ mod agent_command;
 mod agent_view;
 mod command;
 mod env_command;
+mod failure_line;
+mod interval_pause;
+mod local_file_reader;
 mod printable;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod service_command;
 mod sqlite_fact_store;
+mod state_folder;
+mod stderr_watch_log;
 mod system_clock;
 
 use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector,
-    FactCachePolicy, FallbackEnvironmentInspector, LocalEnvironmentInspector,
-    SavingEnvironmentInspector, Subject, git_branch_query, git_branch_query::GitBranchQuery,
+    CommandEnvironmentClient, CompositeEnvironmentInspector, EnvironmentWatch,
+    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
+    JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
+    ScopedEnvironmentInspector, Subject, git_branch_query, git_branch_query::GitBranchQuery,
+    omp_event_query::OmpEventQuery,
 };
+use interval_pause::IntervalPause;
+use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
+use service_command::ServiceCommand;
 use sqlite_fact_store::SQLiteFactStore;
+use state_folder::state_folder;
 use std::process::ExitCode;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
+use stderr_watch_log::StderrWatchLog;
 use system_clock::SystemClock;
 
 fn main() -> ExitCode {
@@ -59,9 +72,14 @@ fn main() -> ExitCode {
     let environment = CompositeEnvironmentInspector {
         inspectors: &[&branch],
     };
+    let state = state_folder(
+        std::env::var_os("XDG_STATE_HOME").as_deref(),
+        home.as_deref(),
+    );
     let facts = SQLiteFactStore::at(
-        home.as_deref()
-            .map(|home| home.join(".local/state/pwe/environment.sqlite")),
+        state
+            .as_deref()
+            .map(|state| state.join("environment.sqlite")),
     );
     let saving = SavingEnvironmentInspector {
         inner: &environment,
@@ -69,21 +87,56 @@ fn main() -> ExitCode {
     };
     let remembered = LocalEnvironmentInspector {
         store: &facts,
-        policy: FactCachePolicy {
-            max_age: Duration::from_secs(24 * 60 * 60),
-        },
+        policy: FactCachePolicy::ONE_DAY,
         clock: &clock,
     };
     let falling_back = FallbackEnvironmentInspector {
         primary: &saving,
         fallback: &remembered,
     };
+    let sessions = ScopedEnvironmentInspector {
+        inner: &remembered,
+        scope: Subject::is_session,
+    };
+    let listed = CompositeEnvironmentInspector {
+        inspectors: &[&falling_back, &sessions],
+    };
     let env = EnvCommand {
-        inspector: &falling_back,
+        inspector: &listed,
         history: &facts,
     };
+    let reader = LocalFileReader;
+    let journals =
+        JournalEnvironmentClient::new(&reader, state.as_deref().map(|state| state.join("journal")));
+    let events = OmpEventQuery::default();
+    let omp = ExternalEnvironmentInspector {
+        client: &journals,
+        query: &events,
+        clock: &clock,
+    };
+    let reported = CompositeEnvironmentInspector {
+        inspectors: &[&omp],
+    };
+    let recording = SavingEnvironmentInspector {
+        inner: &reported,
+        store: &facts,
+    };
+    let pause = IntervalPause::EVERY_SECOND;
+    let watch = EnvironmentWatch {
+        inspector: &recording,
+        pause: &pause,
+        log: &StderrWatchLog,
+    };
+    let service_log = home
+        .as_deref()
+        .map(|home| home.join("Library/Logs/pwe-service.log"));
+    let service = ServiceCommand {
+        watch: &watch,
+        pwe: pwe.as_deref(),
+        log: service_log.as_deref(),
+    };
     let answer = Commands {
-        nouns: &[&rex, &agents, &env],
+        nouns: &[&rex, &agents, &env, &service],
     }
     .run(&arguments);
     print!("{}", answer.output);

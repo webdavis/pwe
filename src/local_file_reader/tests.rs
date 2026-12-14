@@ -1,0 +1,46 @@
+use super::LocalFileReader;
+use environment::FileReader;
+use std::path::PathBuf;
+
+fn scratch(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("pwe-reader-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+#[test]
+fn entries_are_the_names_of_the_files_in_a_folder_in_order() {
+    let folder = scratch("entries");
+    std::fs::write(folder.join("b.jsonl"), "").unwrap();
+    std::fs::write(folder.join("a.jsonl"), "").unwrap();
+    std::fs::create_dir(folder.join("nested")).unwrap();
+
+    let entries = LocalFileReader.entries(&folder);
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(
+        entries,
+        Ok(vec!["a.jsonl".to_string(), "b.jsonl".to_string()])
+    );
+}
+
+#[test]
+fn a_folder_that_is_not_there_has_no_entries() {
+    let folder = scratch("missing").join("never-made");
+
+    assert_eq!(LocalFileReader.entries(&folder), Ok(vec![]));
+}
+
+#[test]
+fn read_from_returns_what_a_file_holds_after_an_offset() {
+    let folder = scratch("read");
+    std::fs::write(folder.join("a.jsonl"), "one\ntwo\n").unwrap();
+
+    let read = LocalFileReader.read_from(&folder.join("a.jsonl"), 4);
+    let missing = LocalFileReader.read_from(&folder.join("b.jsonl"), 0);
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(read, Ok(b"two\n".to_vec()));
+    assert!(missing.is_err());
+}

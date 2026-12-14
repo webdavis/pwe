@@ -20,7 +20,9 @@ pub mod omp_event_query;
 mod query;
 mod saved_fact;
 mod saving_inspector;
+mod scoped_inspector;
 mod subject;
+mod watch;
 
 pub use client::EnvironmentClient;
 pub use clock::Clock;
@@ -42,4 +44,6 @@ pub use local_inspector::LocalEnvironmentInspector;
 pub use query::EnvironmentQuery;
 pub use saved_fact::{FactChange, SavedFact};
 pub use saving_inspector::SavingEnvironmentInspector;
+pub use scoped_inspector::ScopedEnvironmentInspector;
 pub use subject::Subject;
+pub use watch::{EnvironmentWatch, Pause, WatchLog};

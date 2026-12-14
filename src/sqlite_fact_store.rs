@@ -83,6 +83,8 @@ impl SQLiteFactStore {
 fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, String> {
     opened
         .and_then(|connection| {
+            connection.busy_timeout(Duration::from_secs(5))?;
+            connection.pragma_update(None, "journal_mode", "WAL")?;
             connection.execute_batch(SCHEMA)?;
             Ok(connection)
         })

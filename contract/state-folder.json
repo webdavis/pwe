@@ -1,0 +1,10 @@
+[
+  { "xdg_state_home": "/xdg/state", "home": "/home/user", "state_folder": "/xdg/state/pwe" },
+  { "xdg_state_home": null, "home": "/home/user", "state_folder": "/home/user/.local/state/pwe" },
+  { "xdg_state_home": "", "home": "/home/user", "state_folder": "/home/user/.local/state/pwe" },
+  { "xdg_state_home": "relative/state", "home": "/home/user", "state_folder": "/home/user/.local/state/pwe" },
+  { "xdg_state_home": "/xdg/state", "home": null, "state_folder": "/xdg/state/pwe" },
+  { "xdg_state_home": null, "home": null, "state_folder": null },
+  { "xdg_state_home": "", "home": null, "state_folder": null },
+  { "xdg_state_home": "relative/state", "home": null, "state_folder": null }
+]

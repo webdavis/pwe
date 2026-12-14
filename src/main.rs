@@ -131,7 +131,14 @@ fn main() -> ExitCode {
         pause: &pause,
         log: &StderrWatchLog,
     };
-    let service = ServiceCommand { watch: &watch };
+    let service_log = home
+        .as_deref()
+        .map(|home| home.join("Library/Logs/pwe-service.log"));
+    let service = ServiceCommand {
+        watch: &watch,
+        pwe: pwe.as_deref(),
+        log: service_log.as_deref(),
+    };
     let answer = Commands {
         nouns: &[&rex, &agents, &env, &service],
     }

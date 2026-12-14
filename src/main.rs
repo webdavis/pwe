@@ -11,6 +11,7 @@ mod rex_command;
 mod rex_config;
 mod service_command;
 mod sqlite_fact_store;
+mod state_folder;
 mod stderr_watch_log;
 mod system_clock;
 
@@ -31,7 +32,7 @@ use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
 use service_command::ServiceCommand;
 use sqlite_fact_store::SQLiteFactStore;
-use std::path::PathBuf;
+use state_folder::state_folder;
 use std::process::ExitCode;
 use std::time::{Duration, SystemTime};
 use stderr_watch_log::StderrWatchLog;
@@ -71,13 +72,14 @@ fn main() -> ExitCode {
     let environment = CompositeEnvironmentInspector {
         inspectors: &[&branch],
     };
-    let state = std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| home.as_deref().map(|home| home.join(".local/state")));
+    let state = state_folder(
+        std::env::var_os("XDG_STATE_HOME").as_deref(),
+        home.as_deref(),
+    );
     let facts = SQLiteFactStore::at(
         state
             .as_deref()
-            .map(|state| state.join("pwe/environment.sqlite")),
+            .map(|state| state.join("environment.sqlite")),
     );
     let saving = SavingEnvironmentInspector {
         inner: &environment,
@@ -106,10 +108,8 @@ fn main() -> ExitCode {
         history: &facts,
     };
     let reader = LocalFileReader;
-    let journals = JournalEnvironmentClient::new(
-        &reader,
-        state.as_deref().map(|state| state.join("pwe/journal")),
-    );
+    let journals =
+        JournalEnvironmentClient::new(&reader, state.as_deref().map(|state| state.join("journal")));
     let events = OmpEventQuery::default();
     let omp = ExternalEnvironmentInspector {
         client: &journals,

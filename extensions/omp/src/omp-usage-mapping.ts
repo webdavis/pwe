@@ -1,5 +1,5 @@
 import type { OmpUsageLimit, OmpUsageReport } from "./omp-usage-reader.ts";
-import type { UsageLimit, UsageReport } from "./usage-report.ts";
+import type { UsageAccount, UsageLimit, UsageReport } from "./usage-report.ts";
 
 export function toUsageReport(
   reports: OmpUsageReport[],
@@ -9,10 +9,21 @@ export function toUsageReport(
   return {
     accounts: reports.map((report) => ({
       provider: report.provider,
+      ...identityOf(report),
       inUse: report.provider === provider && report.metadata?.credentialId === credentialId,
       limits: report.limits.map(limitOf),
     })),
   };
+}
+
+function identityOf({ metadata }: OmpUsageReport): Pick<UsageAccount, "plan" | "email"> {
+  const plan = textOf(metadata?.subscriptionPlan);
+  const email = textOf(metadata?.email);
+  return { ...(plan === undefined ? {} : { plan }), ...(email === undefined ? {} : { email }) };
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
 }
 
 function limitOf({ window, amount, scope }: OmpUsageLimit): UsageLimit {

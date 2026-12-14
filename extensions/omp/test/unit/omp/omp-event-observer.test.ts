@@ -96,7 +96,7 @@ describe("OmpEventObserver", () => {
 
   test("reports usage after the event that read it", async () => {
     const { omp, reporter, reader } = makeSUT();
-    reader.report = { accounts: [{ provider: "anthropic", email: "me@example.com", inUse: true, limits: [] }] };
+    reader.report = { accounts: [{ provider: "anthropic", account: "me@example.com", inUse: true, limits: [] }] };
 
     omp.emit("agent_end");
     await settled();

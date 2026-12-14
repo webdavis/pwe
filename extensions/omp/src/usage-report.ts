@@ -6,7 +6,7 @@ export interface UsageLimit {
 
 export interface UsageAccount {
   provider: string;
-  email?: string;
+  account?: string;
   plan?: string;
   inUse: boolean;
   limits: UsageLimit[];

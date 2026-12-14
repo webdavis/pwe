@@ -106,13 +106,13 @@ describe("OmpUsageReader", () => {
     ]);
   });
 
-  test("gives a Claude account's plan and email", async () => {
+  test("gives a Claude account's plan and names the account by its email", async () => {
     const { sut, omp } = makeSUT();
     omp.reports = [aReport({ metadata: { subscriptionPlan: "Max 20x", email: "owner@example.com" } })];
 
     const report = await sut.read();
 
-    expect(report?.accounts[0]).toMatchObject({ plan: "Max 20x", email: "owner@example.com" });
+    expect(report?.accounts[0]).toMatchObject({ plan: "Max 20x", account: "owner@example.com" });
   });
 
   test("gives a Codex account's plan", async () => {

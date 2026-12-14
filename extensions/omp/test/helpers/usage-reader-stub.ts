@@ -7,7 +7,7 @@ export class UsageReaderStub implements UsageReader {
     accounts: [
       {
         provider: "anthropic",
-        email: "me@example.com",
+        account: "me@example.com",
         inUse: true,
         limits: [{ window: { id: "5h", durationMs: 18_000_000 }, usedFraction: 0.42 }],
       },

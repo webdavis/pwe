@@ -50,4 +50,15 @@ describe("UsageReporting", () => {
 
     expect(reader.reads).toBe(0);
   });
+
+  test("reads usage at most once every 60 seconds", async () => {
+    const { sut, clock, reader } = makeSUT();
+
+    for (const time of [1_000, 60_999, 61_000, 120_000]) {
+      clock.time = time;
+      await sut.notice("agent_end", main, reader);
+    }
+
+    expect(reader.reads).toBe(2);
+  });
 });

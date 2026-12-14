@@ -9,9 +9,9 @@ pub const COMMAND: &[&str] = &["memory_pressure"];
 
 const KEY: &str = "machine.memory";
 
-pub struct MachineMemoryFactMapper;
+pub struct MachineMemoryEnvironmentFactMapper;
 
-impl EnvironmentFactMapper for MachineMemoryFactMapper {
+impl EnvironmentFactMapper for MachineMemoryEnvironmentFactMapper {
     fn names(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }

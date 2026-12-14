@@ -9,9 +9,9 @@ pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.loadavg", "hw.logicalcpu"];
 
 const KEY: &str = "machine.load";
 
-pub struct MachineLoadFactMapper;
+pub struct MachineLoadEnvironmentFactMapper;
 
-impl EnvironmentFactMapper for MachineLoadFactMapper {
+impl EnvironmentFactMapper for MachineLoadEnvironmentFactMapper {
     fn names(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }

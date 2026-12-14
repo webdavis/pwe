@@ -9,9 +9,9 @@ pub const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];
 
 const KEY: &str = "machine.storage";
 
-pub struct MachineStorageFactMapper;
+pub struct MachineStorageEnvironmentFactMapper;
 
-impl EnvironmentFactMapper for MachineStorageFactMapper {
+impl EnvironmentFactMapper for MachineStorageEnvironmentFactMapper {
     fn names(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }

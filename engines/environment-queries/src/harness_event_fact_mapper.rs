@@ -13,11 +13,11 @@ use std::collections::HashMap;
 use std::time::{Duration, SystemTime};
 
 #[derive(Default)]
-pub struct HarnessEventFactMapper {
+pub struct HarnessEventEnvironmentFactMapper {
     numbered: RefCell<HashMap<(String, String), u64>>,
 }
 
-impl EnvironmentFactMapper for HarnessEventFactMapper {
+impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
     fn names(&self) -> Option<FactIdentity> {
         None
     }

@@ -1,4 +1,4 @@
-use super::MachineMemoryFactMapper;
+use super::MachineMemoryEnvironmentFactMapper;
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
@@ -15,8 +15,8 @@ fn memory() -> FactIdentity {
 
 #[test]
 fn map_reads_what_memory_pressure_printed_as_bytes_in_all_and_in_use() {
-    let inspection =
-        MachineMemoryFactMapper.map(include_str!("memory_pressure.txt"), SystemTime::UNIX_EPOCH);
+    let inspection = MachineMemoryEnvironmentFactMapper
+        .map(include_str!("memory_pressure.txt"), SystemTime::UNIX_EPOCH);
 
     assert_eq!(
         inspection,
@@ -55,9 +55,10 @@ fn map_reads_what_memory_pressure_printed_as_bytes_in_all_and_in_use() {
 
 #[test]
 fn an_answer_it_cannot_read_is_a_failure_that_names_the_memory_of_this_machine() {
-    let inspection = MachineMemoryFactMapper.map("The system has plenty.", SystemTime::UNIX_EPOCH);
+    let inspection =
+        MachineMemoryEnvironmentFactMapper.map("The system has plenty.", SystemTime::UNIX_EPOCH);
 
-    assert_eq!(MachineMemoryFactMapper.names(), Some(memory()));
+    assert_eq!(MachineMemoryEnvironmentFactMapper.names(), Some(memory()));
     assert_eq!(
         inspection,
         Inspection {

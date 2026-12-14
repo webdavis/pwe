@@ -1,4 +1,4 @@
-use super::GitBranchFactMapper;
+use super::GitBranchEnvironmentFactMapper;
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
 };
@@ -14,8 +14,8 @@ fn folder() -> Subject {
     }
 }
 
-fn make_sut() -> GitBranchFactMapper {
-    GitBranchFactMapper { subject: folder() }
+fn make_sut() -> GitBranchEnvironmentFactMapper {
+    GitBranchEnvironmentFactMapper { subject: folder() }
 }
 
 #[test]

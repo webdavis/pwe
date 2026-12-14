@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
+use crate::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
+};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -16,8 +19,12 @@ impl EnvironmentFactMapper for OmpEventFactMapper {
     fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
         let mut inspection = Inspection::default();
         for line in answer.lines().filter(|line| !line.trim().is_empty()) {
-            if let Some(event) = Event::read(line) {
-                inspection.facts.extend(event.facts());
+            match Event::read(line) {
+                Some(event) => inspection.facts.extend(event.facts()),
+                None => inspection.failures.push(InspectionFailure {
+                    identity: None,
+                    message: format!("omp journal: unreadable line: {line}"),
+                }),
             }
         }
         inspection

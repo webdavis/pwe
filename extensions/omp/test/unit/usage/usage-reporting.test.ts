@@ -61,4 +61,13 @@ describe("UsageReporting", () => {
 
     expect(reader.reads).toBe(2);
   });
+
+  test("writes nothing when the read finds no usage", async () => {
+    const { sut, reporter, reader } = makeSUT();
+    reader.report = undefined;
+
+    await sut.notice("session_start", main, reader);
+
+    expect(reporter.reported).toEqual([]);
+  });
 });

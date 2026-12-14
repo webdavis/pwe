@@ -21,6 +21,7 @@ export class UsageReporting {
     if (now - this.lastReadMs < INTERVAL_MS) return;
     this.lastReadMs = now;
     const report = await reader.read();
-    for (const event of toUsageEvents(report!, session.id)) this.reporter.report(event);
+    if (!report) return;
+    for (const event of toUsageEvents(report, session.id)) this.reporter.report(event);
   }
 }

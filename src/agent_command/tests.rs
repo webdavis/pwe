@@ -33,6 +33,21 @@ fn list_shows_the_listing_it_is_handed() {
 }
 
 #[test]
+fn list_with_output_json_prints_the_listing_as_versioned_json() {
+    let list = one_agent;
+    let agents = AgentCommand {
+        list: &list,
+        home: None,
+    };
+    let answer = agents.run(&["list", "--output", "json"]).unwrap();
+    let json: serde_json::Value = serde_json::from_str(&answer.output).unwrap();
+    assert_eq!(
+        (&json["version"], &json["agents"][0]["session"]),
+        (&serde_json::json!(1), &serde_json::json!("01a2"))
+    );
+}
+
+#[test]
 fn words_agent_does_not_have_are_left_to_the_caller() {
     let list = one_agent;
     let agents = AgentCommand {

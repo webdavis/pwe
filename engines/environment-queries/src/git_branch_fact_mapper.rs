@@ -2,14 +2,30 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
+    FactValue, Inspection, Subject,
 };
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
+const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
 pub struct GitBranchEnvironmentFactMapper {
     pub subject: Subject,
+}
+
+impl GitBranchEnvironmentFactMapper {
+    pub fn with_client(
+        runner: &dyn CommandRunner,
+        subject: Subject,
+    ) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self { subject },
+        )
+    }
 }
 
 impl EnvironmentFactMapper for GitBranchEnvironmentFactMapper {

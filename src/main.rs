@@ -19,17 +19,16 @@ use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CommandEnvironmentClient, CompositeEnvironmentInspector, EnvironmentWatch,
-    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
-    JournalEnvironmentClient, LocalEnvironmentInspector, SavingEnvironmentInspector,
-    ScopedEnvironmentInspector, Subject,
+    CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy,
+    FallbackEnvironmentInspector, JournalEnvironmentClient, LocalEnvironmentInspector,
+    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
-    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
-    harness_event_fact_mapper::HarnessEventEnvironmentFactMapper, machine_load_fact_mapper,
-    machine_load_fact_mapper::MachineLoadEnvironmentFactMapper, machine_memory_fact_mapper,
-    machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper, machine_storage_fact_mapper,
-    machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper, machine_swap_fact_mapper,
+    git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
+    harness_event_fact_mapper::HarnessEventEnvironmentFactMapper,
+    machine_load_fact_mapper::MachineLoadEnvironmentFactMapper,
+    machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper,
+    machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
 use interval_pause::IntervalPause;
@@ -60,56 +59,42 @@ fn main() -> ExitCode {
     };
     let runner = ProcessCommandRunner;
     let clock = SystemClock;
-    let branch_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: git_branch_fact_mapper::COMMAND,
-    };
-    let branch_mapper = GitBranchEnvironmentFactMapper {
-        subject: Subject::Folder {
+    let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
+        &runner,
+        Subject::Folder {
             path: std::env::current_dir()
                 .map(|folder| folder.to_string_lossy().into_owned())
                 .unwrap_or_default(),
         },
-    };
+    );
     let branch = ExternalEnvironmentInspector {
         client: &branch_client,
         mapper: &branch_mapper,
         clock: &clock,
     };
-    let memory_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_memory_fact_mapper::COMMAND,
-    };
+    let (memory_client, memory_mapper) = MachineMemoryEnvironmentFactMapper::with_client(&runner);
     let memory = ExternalEnvironmentInspector {
         client: &memory_client,
-        mapper: &MachineMemoryEnvironmentFactMapper,
+        mapper: &memory_mapper,
         clock: &clock,
     };
-    let swap_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_swap_fact_mapper::COMMAND,
-    };
+    let (swap_client, swap_mapper) = MachineSwapEnvironmentFactMapper::with_client(&runner);
     let swap = ExternalEnvironmentInspector {
         client: &swap_client,
-        mapper: &MachineSwapEnvironmentFactMapper,
+        mapper: &swap_mapper,
         clock: &clock,
     };
-    let load_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_load_fact_mapper::COMMAND,
-    };
+    let (load_client, load_mapper) = MachineLoadEnvironmentFactMapper::with_client(&runner);
     let load = ExternalEnvironmentInspector {
         client: &load_client,
-        mapper: &MachineLoadEnvironmentFactMapper,
+        mapper: &load_mapper,
         clock: &clock,
     };
-    let storage_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: machine_storage_fact_mapper::COMMAND,
-    };
+    let (storage_client, storage_mapper) =
+        MachineStorageEnvironmentFactMapper::with_client(&runner);
     let storage = ExternalEnvironmentInspector {
         client: &storage_client,
-        mapper: &MachineStorageEnvironmentFactMapper,
+        mapper: &storage_mapper,
         clock: &clock,
     };
     let environment = CompositeEnvironmentInspector {

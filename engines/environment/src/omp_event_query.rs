@@ -117,7 +117,10 @@ impl Event {
         }
         Ok(match self.text("event") {
             Some("session_start") => {
-                let mut facts = vec![self.state("idle")];
+                let mut facts = vec![
+                    self.fact("session.state", FactValue::Text("live".to_string())),
+                    self.state("idle"),
+                ];
                 for (key, name) in [
                     ("agent.folder", "folder"),
                     ("agent.name", "agent"),

@@ -244,3 +244,18 @@ fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
         ]
     );
 }
+
+#[test]
+fn an_agent_whose_run_was_aborted_is_idle() {
+    let inspection = map(&line(
+        3,
+        7_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"aborted""#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact("01a2", "agent.state", text("idle"), 7_000)]
+    );
+}

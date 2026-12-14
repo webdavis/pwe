@@ -21,7 +21,7 @@ The environment core and the agent core do not use each other.
 - `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. A failure carries the identity of the fact it could not read, so a reader can show that fact as unknown instead of showing nothing. A failure that is about no one fact, such as saved facts that could not be read, carries only its message. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
 - A fact mapper is one file for one question, such as the current git branch: what to ask, and `map()`, a plain function from the raw answer to facts. Nothing else learns the shape of a tool's output.
-- `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads a harness's journal through `<FileReader>` and returns the entries it has not returned before.
+- `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads every journal in a folder through `<FileReader>` and returns the whole lines it has not returned before. A line still being written waits for the next fetch. When one journal cannot be read, the fetch fails and names it, and no line of the others is passed over.
 - `encode()` is a plain function from an `Inspection` to JSON, and `encode_history()` from saved facts to JSON.
 - `SavedFact` is a value a fact held: its identity, the value, since when, and when it was last observed.
 - `<FactStore>` keeps saved facts. `retrieve()` returns the newest for each identity. `insert()` takes changes: a value that began, or a saved value observed again. `<FactHistory>` returns the saved facts since a given time.
@@ -94,8 +94,7 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-11. `<FileReader>`, `LocalFileReader`, `JournalEnvironmentClient`, the saved example journal lines.
-12. The omp fact mapper.
+12. `LocalFileReader`, the omp fact mapper, the saved example journal lines.
 13. The service.
 14. The extension's reporting, and the command that installs it.
 15. The extension's showing.

@@ -4,7 +4,7 @@
 
 The picture is drawn from `docs/architecture.json`. `<Name>` is a trait. `name()` is a plain function.
 
-The environment engine, which reports facts about the owner's development environment for `pwe env list`, is described in `docs/environment.md`. The picture does not show it yet.
+The environment engine, which reports facts about the owner's development environment for `pwe env list`, is described in `docs/environment.md`. Its facts are the one source of agent state: `pwe agent list` reads the facts the harnesses reported. The picture does not show the environment engine yet, and still shows the harnesses and status sources the agent core no longer has.
 
 ## Packages
 
@@ -20,49 +20,38 @@ An engine gets its own package under `engines/`, and so does each part of an eng
 
 ## The core
 
-- `Agent` is one running session of one agent program: which program, its folder, its `State` and when that state began, and where known its session, title and process. A harness makes one with `Agent::new` from the folder, state and time, the only way the compiler allows outside the core; every other fact starts unknown, so a new fact touches no harness. `list()` fills in the program from the harness's name.
-- `<Harness>` is one agent program, such as omp. It lists its agents and reports each fact it can know.
-- `<StatusSource>` is anything else that knows an agent's state, such as Rex.
-- An ability only some programs have, such as sending a message, gets its own small trait that only those harnesses implement.
-- `list()` asks every harness and every source and returns a `Listing`: the agents, the time it was made, and each harness or source that failed. It changes nothing. Ages and `idle` both use that one time.
-- An implementation is named after its trait with words added: `OmpHarness`.
+- `Agent` is one live session of an agent program, as its harness reported it: the harness, the session, and where known its folder, its `State` and when that state began, and for a subagent its name and the session that started it. `Agent::new` makes one from the harness, the session and a time, the only way the compiler allows outside the core; every other fact starts unknown, so a new fact touches no caller.
+- `State` is one of the five states a harness reports: `idle`, `working`, `blocked` with what it waits for, `done`, and `error` with the error. `word()` names it. An agent whose state pwe cannot tell has none.
+- `list()` takes the agents, the failures and the time, and returns a `Listing` with the agents in order of need. It changes nothing.
 
-The core takes every fact as a value, the current time included.
-
-`list()` joins what a harness and a source say about the same agent, matched by process where both know it, otherwise by session where both know it. When the two answers fit together, it keeps the more specific one: Rex `idle` and a file's `stopped` give `stopped`. When they truly conflict, the program's live report wins over its files, with two exceptions: a harness's `ended` always stands, because a source's record can outlive the process, and a harness's `failed` with a source's `working` is `retrying`. A program reporting it is blocked for a reason pwe does not know gives `needs you`.
+The core takes every fact as a value, the current time included, and depends on nothing: the environment packages and the agent core do not use each other.
 
 ## The program
 
-- **Harness module**: one per agent program (`OmpHarness`, `ClaudeCodeHarness`, `CodexHarness`). It holds that program's paths, commands and rules, and reaches the machine only through the readers. A fact only one program has stays inside its module. It uses what the program reports before working a state out from its files.
-- **Readers**: `<FileReader>` and `<CommandRunner>`, from the environment core, shared by every harness and every environment query. `LocalFileReader` reads and `ProcessCommandRunner` runs. They hold no rules.
-- **Rex source**: runs the `rex` program. Rex's socket waits until a view needs live updates.
-- **Presentation**: a plain function per view, from a `Listing` to what is shown. Each row shows how long its agent has been in its state, such as `finished 2m`. Text read from an agent program's files is printed with its control characters removed, so it cannot steer the terminal.
-- **Command line**: each noun implements `<Command>` (`RexCommand`, `AgentCommand`) and gives its words and its lines of help. `Commands` hands the words to the noun and is not itself a `<Command>`. An answer carries the output, the error text and the exit code. `AgentCommand` holds a function that returns a `Listing`, so a list fed later by a background process changes only `main.rs`; its tests hand it a made-up one.
-- **Failures**: when a harness or source fails, `pwe agent list` shows the agents it read, prints one error line for each failure, and exits 1.
+- **Agents from facts**: `session_listing()` is a plain function from the newest saved facts, as `<FactStore>` returns them, to a `Listing`. It lists every session whose `session.state` is `live`, so a session that ended, or that has no `session.state`, is left out. Its state is `agent.state` and began at that fact's `since`; a blocked agent carries the `reason` and `tool` of `agent.wait`, and an agent in error carries `agent.error` when that was observed since the error began. A harness reports only on events and never reports the end of a session it did not see end, so when the session was last heard from, its newest fact's `observed`, is longer ago than the `FactCachePolicy` allows, or its state is a word pwe does not know, pwe claims no state: the agent is listed with none, since it was last heard from. `main.rs` hands it one day, the age `pwe env list` also stops showing a saved fact at. Saved facts that cannot be read are the listing's failure.
+- **Readers**: `<FileReader>` and `<CommandRunner>`, from the environment core, shared by every environment query. `LocalFileReader` reads and `ProcessCommandRunner` runs. They hold no rules.
+- **Presentation**: a plain function per view, from a `Listing` to what is shown. `agent_view()` prints one row per agent: its state, how long it has been in it, such as `done 2m`, its harness, its folder, its session, and then the subagent's name and the session that started it, what a blocked agent waits for, the error, or for an agent with no state `unknown` and when it was last heard from. `agent_json()` prints the listing as JSON for `--output json`, with a version number; `contract/agent-list.json` holds a saved example. A value that is unknown is left out of the JSON. Text a harness reported is printed with its control characters removed, so it cannot steer the terminal.
+- **Command line**: each noun implements `<Command>` (`RexCommand`, `AgentCommand`) and gives its words and its lines of help. `Commands` hands the words to the noun and is not itself a `<Command>`. An answer carries the output, the error text and the exit code. `AgentCommand` holds a function that returns a `Listing`; `main.rs` hands it one that asks `session_listing()` about the saved facts, and its tests hand it a made-up one.
+- **Failures**: when the saved facts cannot be read, `pwe agent list` prints one error line and exits 1, in both forms.
 - **`main.rs`**: builds the real types and hands them to each other. It is the only file that names them. It hands over raw values, even a missing one, and the code that receives a value decides what to do without it.
 
-Adding an agent program is one new harness module and its lines in `main.rs`.
+Adding an agent program is its hooks and one query in the environment queries package, described in `docs/environment.md`; `pwe agent list` needs no change.
 
 ## Agent states
 
 | State | Meaning |
 | --- | --- |
-| `idle` | `finished` or `stopped` for 10 minutes or more. |
-| `finished` | Its last turn completed less than 10 minutes ago. |
-| `stopped` | Its last turn was cut off before completing. |
-| `working` | In a turn, and known not to be waiting. |
-| `needs you` | In a turn and stopped until the owner acts, with the kind and the text when known. |
-| `busy` | In a turn; pwe cannot tell whether it is working or waiting. |
-| `retrying` | A model request failed and the program is trying again. |
-| `failed` | A turn ended in an error. |
-| `ended` | The session's process is gone. |
+| `idle` | The session started, or its last run was aborted, and nothing runs. |
+| `working` | A run is going on and nothing waits on the owner. |
+| `blocked` | The agent waits on the owner: an approval, an answer or a plan review. |
+| `done` | Its last run finished. |
+| `error` | Its last run ended in an error. |
 
-1. **Show only what pwe can capture.** A state is offered for a program once a test recorded in `docs/agent-states.md` shows pwe reading it correctly. Combining several facts counts.
-2. **Choose the best source for each state separately.** A program's own files, Rex and hooks each see things the others miss.
-3. **When pwe cannot tell, say `busy`.**
-4. **List by need:** `needs you`, `failed`, `finished`, `stopped`, `retrying`, `working`, `busy`, `idle`, `ended`; newest first within a state.
+An agent with no state is shown as `unknown`.
 
-The 10 minutes lives in one place in the core, and tests do not repeat the number. The owner came back to 92% of finished omp turns within 10 minutes, 87% within 5 and 96% within 30.
+1. **Show only what the harness reported.** The state is the newest `agent.state` fact, the same one `pwe env list` shows, so the two never disagree about one agent.
+2. **When pwe cannot tell, claim no state.**
+3. **List by need:** `blocked`, `error`, `done`, `working`, `idle`, unknown; newest first within a state.
 
 ## Rejected
 
@@ -70,6 +59,8 @@ The 10 minutes lives in one place in the core, and tests do not repeat the numbe
 | --- | --- |
 | A `just check` search that keeps program names out of the core | The core cannot use the program: it does not depend on it, so the build fails. The word "omp" in a core string harms nothing. |
 | The core reading a program's files itself | Its tests would touch disk, and each new program would add its own case to the core. |
+| Feeding the agent core from a harness's own session files, a harness and a status source per program, joined by rules | A second model of agent state beside the facts, with nine states, so `pwe agent list` and `pwe env list` could disagree about one agent. The harness reports its state as it happens. |
+| Turning `done` into `idle` after 10 minutes | `pwe env list` would still say `done`. |
 | A joined harness that is itself a `<Harness>` | `list()` walks a plain list. |
 | One reader trait per harness | It puts each program's paths and commands in code no test reaches. |
 | A view trait, view model or presenter type | One view exists. Add the trait when one running program feeds two live views. |
@@ -84,9 +75,7 @@ The 10 minutes lives in one place in the core, and tests do not repeat the numbe
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-4. `OmpHarness`, from omp's own files.
-5. A Rex status source.
-6. `ClaudeCodeHarness`.
-7. `CodexHarness`, after its hooks are tested with its background server on. It gives each window's process id, since Rex can join a Codex window by nothing else.
-8. omp's relay, as a source: `omp collab list` says when an agent needs input, and omp's files cover each agent the relay does not list. It needs a relay program kept running; retest on the current omp first.
-9. Hooks, as a third source, offered as an optional pwe install that says which states it adds.
+4. A Rex query: what Rex reports of each agent's pane, as facts.
+5. Claude Code's hooks and their query.
+6. Codex's hooks and their query, after its hooks are tested with its background server on. It gives each window's process id, since Rex can join a Codex window by nothing else.
+7. omp's relay, as a query: `omp collab list` says when an agent needs input. It needs a relay program kept running; retest on the current omp first.

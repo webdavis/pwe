@@ -1,4 +1,5 @@
 mod agent_command;
+mod agent_json;
 mod agent_view;
 mod command;
 mod env_command;
@@ -11,6 +12,7 @@ mod rex_command;
 mod rex_config;
 mod rex_session_start;
 mod service_command;
+mod session_listing;
 mod sqlite_fact_store;
 mod state_folder;
 mod stderr_watch_log;
@@ -20,9 +22,9 @@ use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy,
-    FallbackEnvironmentInspector, JournalEnvironmentClient, LocalEnvironmentInspector,
-    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
+    Clock, CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector,
+    FactCachePolicy, FactStore, FallbackEnvironmentInspector, JournalEnvironmentClient,
+    LocalEnvironmentInspector, SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
     git_branch_query::GitBranchEnvironmentQuery, harness_event_query::HarnessEventEnvironmentQuery,
@@ -38,10 +40,10 @@ use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
 use rex_session_start::RexSessionStart;
 use service_command::ServiceCommand;
+use session_listing::session_listing;
 use sqlite_fact_store::SQLiteFactStore;
 use state_folder::state_folder;
 use std::process::ExitCode;
-use std::time::SystemTime;
 use stderr_watch_log::StderrWatchLog;
 use system_clock::SystemClock;
 
@@ -49,11 +51,6 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let pwe = std::env::current_exe().ok();
     let home = std::env::home_dir();
-    let list = || agent::list(&[], &[], SystemTime::now());
-    let agents = AgentCommand {
-        list: &list,
-        home: home.as_deref(),
-    };
     let runner = ProcessCommandRunner;
     let clock = SystemClock;
     let (branch_client, branch_query) = GitBranchEnvironmentQuery::with_client(
@@ -105,6 +102,17 @@ fn main() -> ExitCode {
             .as_deref()
             .map(|state| state.join("environment.sqlite")),
     );
+    let list = || {
+        session_listing(
+            FactStore::retrieve(&facts),
+            FactCachePolicy::ONE_DAY,
+            clock.now(),
+        )
+    };
+    let agents = AgentCommand {
+        list: &list,
+        home: home.as_deref(),
+    };
     let saving = SavingEnvironmentInspector {
         inner: &environment,
         store: &facts,

@@ -11,6 +11,10 @@ const EVENTS = [
   "tool_execution_start",
   "tool_execution_end",
   "session_shutdown",
+  "tool_approval_requested",
+  "tool_approval_resolved",
+  "plan_review_requested",
+  "plan_review_resolved",
 ] as const;
 
 export class OmpEventObserver {

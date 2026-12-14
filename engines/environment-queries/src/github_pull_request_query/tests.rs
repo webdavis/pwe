@@ -1,0 +1,258 @@
+use super::GitHubPullRequestEnvironmentQuery;
+use environment::{
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
+};
+use serde_json::{Value, json};
+use std::time::SystemTime;
+
+fn lantern(number: u64) -> Subject {
+    Subject::PullRequest {
+        repository: "example-owner/lantern".to_string(),
+        number,
+    }
+}
+
+fn fact(subject: &Subject, key: &str, value: &str) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: subject.clone(),
+            key: key.to_string(),
+        },
+        value: FactValue::Text(value.to_string()),
+        observed: SystemTime::UNIX_EPOCH,
+    }
+}
+
+fn pull_request(number: u64) -> Value {
+    json!({
+        "repository": {"nameWithOwner": "example-owner/lantern"},
+        "number": number,
+        "title": "Add a lamp to the porch",
+        "url": format!("https://github.com/example-owner/lantern/pull/{number}"),
+        "state": "OPEN",
+        "isDraft": false,
+        "reviewDecision": "CHANGES_REQUESTED",
+        "mergeStateStatus": "BLOCKED",
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "PENDING"}}}]}
+    })
+}
+
+fn answer(mine: Vec<Value>, reviewing: Vec<Value>) -> String {
+    json!({"data": {
+        "mine": {"issueCount": mine.len(), "nodes": mine},
+        "reviewing": {"issueCount": reviewing.len(), "nodes": reviewing}
+    }})
+    .to_string()
+}
+
+fn mapped(answer: &str) -> Inspection {
+    GitHubPullRequestEnvironmentQuery.map(answer, SystemTime::UNIX_EPOCH)
+}
+
+#[test]
+fn map_reads_each_of_my_open_pull_requests_as_what_github_said_in_lower_case_words() {
+    let inspection = mapped(&answer(vec![pull_request(25)], vec![]));
+
+    let pull = lantern(25);
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                fact(&pull, "pull_request.state", "open"),
+                fact(&pull, "pull_request.draft", "false"),
+                fact(&pull, "pull_request.review_decision", "changes_requested"),
+                fact(&pull, "pull_request.merge_state", "blocked"),
+                fact(&pull, "pull_request.checks", "pending"),
+                fact(&pull, "pull_request.review_requested", "false"),
+                fact(&pull, "pull_request.title", "Add a lamp to the porch"),
+                fact(
+                    &pull,
+                    "pull_request.url",
+                    "https://github.com/example-owner/lantern/pull/25"
+                ),
+            ],
+            failures: vec![],
+        }
+    );
+}
+
+#[test]
+fn a_review_decision_or_checks_github_leaves_null_are_absent() {
+    let mut pull_request = pull_request(25);
+    pull_request["reviewDecision"] = Value::Null;
+    pull_request["commits"]["nodes"][0]["commit"]["statusCheckRollup"] = Value::Null;
+
+    let keys: Vec<String> = mapped(&answer(vec![pull_request], vec![]))
+        .facts
+        .into_iter()
+        .map(|fact| fact.identity.key)
+        .collect();
+
+    assert_eq!(
+        keys,
+        [
+            "pull_request.state",
+            "pull_request.draft",
+            "pull_request.merge_state",
+            "pull_request.review_requested",
+            "pull_request.title",
+            "pull_request.url",
+        ]
+    );
+}
+
+#[test]
+fn map_reads_the_saved_real_answer_from_github() {
+    let inspection = mapped(include_str!("pull_requests.json"));
+
+    let failing = lantern(25);
+    let passing = lantern(20);
+    let draft = Subject::PullRequest {
+        repository: "example-owner/harbor".to_string(),
+        number: 1,
+    };
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                fact(&failing, "pull_request.state", "open"),
+                fact(&failing, "pull_request.draft", "false"),
+                fact(&failing, "pull_request.merge_state", "unstable"),
+                fact(&failing, "pull_request.checks", "failure"),
+                fact(&failing, "pull_request.review_requested", "false"),
+                fact(&failing, "pull_request.title", "Add a lamp to the porch"),
+                fact(
+                    &failing,
+                    "pull_request.url",
+                    "https://github.com/example-owner/lantern/pull/25"
+                ),
+                fact(&passing, "pull_request.state", "open"),
+                fact(&passing, "pull_request.draft", "false"),
+                fact(&passing, "pull_request.merge_state", "clean"),
+                fact(&passing, "pull_request.checks", "success"),
+                fact(&passing, "pull_request.review_requested", "false"),
+                fact(
+                    &passing,
+                    "pull_request.title",
+                    "Keep the porch lamp on at night"
+                ),
+                fact(
+                    &passing,
+                    "pull_request.url",
+                    "https://github.com/example-owner/lantern/pull/20"
+                ),
+                fact(&draft, "pull_request.state", "open"),
+                fact(&draft, "pull_request.draft", "true"),
+                fact(&draft, "pull_request.merge_state", "unknown"),
+                fact(&draft, "pull_request.review_requested", "false"),
+                fact(&draft, "pull_request.title", "Paint the harbor wall"),
+                fact(
+                    &draft,
+                    "pull_request.url",
+                    "https://github.com/example-owner/harbor/pull/1"
+                ),
+            ],
+            failures: vec![],
+        }
+    );
+}
+
+#[test]
+fn a_pull_request_where_my_review_is_requested_says_so() {
+    let inspection = mapped(&answer(vec![], vec![pull_request(7)]));
+
+    assert!(
+        inspection
+            .facts
+            .contains(&fact(&lantern(7), "pull_request.review_requested", "true"))
+    );
+}
+
+#[test]
+fn an_answer_that_carries_errors_is_refused_even_beside_data() {
+    let mut answer: Value = serde_json::from_str(&answer(vec![pull_request(25)], vec![])).unwrap();
+    answer["errors"] = json!([
+        {"message": "API rate limit exceeded"},
+        {"message": "Something went wrong"}
+    ]);
+
+    let inspection = mapped(&answer.to_string());
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                kind: FailureKind::Refused,
+                message: "gh api graphql: API rate limit exceeded; Something went wrong"
+                    .to_string(),
+            }],
+        }
+    );
+}
+
+#[test]
+fn an_answer_it_cannot_understand_is_unreadable() {
+    let mut nameless = pull_request(25);
+    nameless["repository"] = Value::Null;
+
+    for answer in [
+        "gh: not json".to_string(),
+        json!({"data": {"mine": {"nodes": []}}}).to_string(),
+        answer(vec![nameless], vec![]),
+    ] {
+        assert_eq!(
+            mapped(&answer),
+            Inspection {
+                facts: vec![],
+                failures: vec![InspectionFailure {
+                    identity: None,
+                    kind: FailureKind::Unreadable,
+                    message: "gh api graphql: unreadable answer".to_string(),
+                }],
+            }
+        );
+    }
+}
+
+#[test]
+fn what_github_reports_is_about_pull_requests() {
+    let reports = GitHubPullRequestEnvironmentQuery::reports;
+
+    assert!(reports(&lantern(25)));
+    assert!(!reports(&Subject::Folder {
+        path: "/work".to_string(),
+    }));
+    assert!(!reports(&Subject::Machine));
+}
+
+#[test]
+fn pull_requests_beyond_what_one_answer_holds_are_reported_as_lost_beside_those_read() {
+    let one = answer(vec![pull_request(25)], vec![]);
+    let mut counted: Value = serde_json::from_str(&one).unwrap();
+    counted["data"]["mine"]["issueCount"] = json!(112);
+    counted["data"]["reviewing"]["issueCount"] = json!(3);
+
+    let inspection = mapped(&counted.to_string());
+
+    assert_eq!(inspection.facts, mapped(&one).facts);
+    assert_eq!(
+        inspection.failures,
+        vec![
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Lost,
+                message: "gh api graphql: 111 of 112 of my open pull requests left out"
+                    .to_string(),
+            },
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Lost,
+                message: "gh api graphql: 3 of 3 open pull requests where my review is requested left out"
+                    .to_string(),
+            },
+        ]
+    );
+}

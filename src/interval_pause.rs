@@ -9,6 +9,10 @@ impl IntervalPause {
     pub const EVERY_SECOND: Self = Self {
         interval: Duration::from_secs(1),
     };
+
+    pub const EVERY_MINUTE: Self = Self {
+        interval: Duration::from_secs(60),
+    };
 }
 
 impl Pause for IntervalPause {

@@ -1,0 +1,80 @@
+{
+  "data": {
+    "mine": {
+      "issueCount": 3,
+      "nodes": [
+        {
+          "repository": {
+            "nameWithOwner": "example-owner/lantern"
+          },
+          "number": 25,
+          "title": "Add a lamp to the porch",
+          "url": "https://github.com/example-owner/lantern/pull/25",
+          "state": "OPEN",
+          "isDraft": false,
+          "reviewDecision": null,
+          "mergeStateStatus": "UNSTABLE",
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "FAILURE"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "repository": {
+            "nameWithOwner": "example-owner/lantern"
+          },
+          "number": 20,
+          "title": "Keep the porch lamp on at night",
+          "url": "https://github.com/example-owner/lantern/pull/20",
+          "state": "OPEN",
+          "isDraft": false,
+          "reviewDecision": null,
+          "mergeStateStatus": "CLEAN",
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": {
+                    "state": "SUCCESS"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "repository": {
+            "nameWithOwner": "example-owner/harbor"
+          },
+          "number": 1,
+          "title": "Paint the harbor wall",
+          "url": "https://github.com/example-owner/harbor/pull/1",
+          "state": "OPEN",
+          "isDraft": true,
+          "reviewDecision": null,
+          "mergeStateStatus": "UNKNOWN",
+          "commits": {
+            "nodes": [
+              {
+                "commit": {
+                  "statusCheckRollup": null
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reviewing": {
+      "issueCount": 0,
+      "nodes": []
+    }
+  }
+}

@@ -27,7 +27,9 @@ use environment::{
     LocalEnvironmentInspector, SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
-    git_branch_query::GitBranchEnvironmentQuery, harness_event_query::HarnessEventEnvironmentQuery,
+    git_branch_query::GitBranchEnvironmentQuery,
+    github_pull_request_query::GitHubPullRequestEnvironmentQuery,
+    harness_event_query::HarnessEventEnvironmentQuery,
     machine_load_query::MachineLoadEnvironmentQuery,
     machine_memory_query::MachineMemoryEnvironmentQuery,
     machine_storage_query::MachineStorageEnvironmentQuery,
@@ -97,11 +99,10 @@ fn main() -> ExitCode {
         std::env::var_os("XDG_STATE_HOME").as_deref(),
         home.as_deref(),
     );
-    let facts = SQLiteFactStore::at(
-        state
-            .as_deref()
-            .map(|state| state.join("environment.sqlite")),
-    );
+    let saved = state
+        .as_deref()
+        .map(|state| state.join("environment.sqlite"));
+    let facts = SQLiteFactStore::at(saved.clone());
     let list = || {
         session_listing(
             FactStore::retrieve(&facts),
@@ -130,40 +131,73 @@ fn main() -> ExitCode {
         inner: &remembered,
         scope: HarnessEventEnvironmentQuery::reports,
     };
+    let recent = LocalEnvironmentInspector {
+        store: &facts,
+        policy: FactCachePolicy::FIVE_MINUTES,
+        clock: &clock,
+    };
+    let pull_requests = ScopedEnvironmentInspector {
+        inner: &recent,
+        scope: GitHubPullRequestEnvironmentQuery::reports,
+    };
     let listed = CompositeEnvironmentInspector {
-        inspectors: &[&falling_back, &sessions],
+        inspectors: &[&falling_back, &sessions, &pull_requests],
     };
     let env = EnvCommand {
         inspector: &listed,
         history: &facts,
     };
     let reader = LocalFileReader;
-    let journals =
-        JournalEnvironmentClient::new(&reader, state.as_deref().map(|state| state.join("journal")));
-    let events = HarnessEventEnvironmentQuery::default();
-    let harnesses = ExternalEnvironmentInspector {
-        client: &journals,
-        query: &events,
-        clock: &clock,
+    let record_harnesses = || {
+        let facts = SQLiteFactStore::at(saved.clone());
+        let journals = JournalEnvironmentClient::new(
+            &reader,
+            state.as_deref().map(|state| state.join("journal")),
+        );
+        let events = HarnessEventEnvironmentQuery::default();
+        let harnesses = ExternalEnvironmentInspector {
+            client: &journals,
+            query: &events,
+            clock: &clock,
+        };
+        let reported = CompositeEnvironmentInspector {
+            inspectors: &[&harnesses],
+        };
+        let recording = SavingEnvironmentInspector {
+            inner: &reported,
+            store: &facts,
+        };
+        EnvironmentWatch {
+            inspector: &recording,
+            pause: &IntervalPause::EVERY_SECOND,
+            log: &StderrWatchLog,
+        }
+        .run();
     };
-    let reported = CompositeEnvironmentInspector {
-        inspectors: &[&harnesses],
-    };
-    let recording = SavingEnvironmentInspector {
-        inner: &reported,
-        store: &facts,
-    };
-    let pause = IntervalPause::EVERY_SECOND;
-    let watch = EnvironmentWatch {
-        inspector: &recording,
-        pause: &pause,
-        log: &StderrWatchLog,
+    let record_github = || {
+        let facts = SQLiteFactStore::at(saved.clone());
+        let (github_client, github_query) = GitHubPullRequestEnvironmentQuery::with_client(&runner);
+        let github = ExternalEnvironmentInspector {
+            client: &github_client,
+            query: &github_query,
+            clock: &clock,
+        };
+        let recording = SavingEnvironmentInspector {
+            inner: &github,
+            store: &facts,
+        };
+        EnvironmentWatch {
+            inspector: &recording,
+            pause: &IntervalPause::EVERY_MINUTE,
+            log: &StderrWatchLog,
+        }
+        .run();
     };
     let service_log = home
         .as_deref()
         .map(|home| home.join("Library/Logs/pwe-service.log"));
     let service = ServiceCommand {
-        watch: &watch,
+        watches: &[&record_harnesses, &record_github],
         pwe: pwe.as_deref(),
         log: service_log.as_deref(),
     };

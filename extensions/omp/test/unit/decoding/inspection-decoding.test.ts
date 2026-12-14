@@ -64,6 +64,17 @@ describe("decodeInspection", () => {
     ]);
   });
 
+  test("decodes a pull request subject", () => {
+    const subject = { type: "pull_request", repository: "example-owner/lantern", number: 25 };
+    const text = answer([{ subject, key: "pull_request.state", value: "open", observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.subject)).toEqual([
+      { type: "pull_request", repository: "example-owner/lantern", number: 25 },
+    ]);
+  });
+
   test("keeps a subject of a type it does not know as unknown, naming the type and keeping it whole", () => {
     const subject = { type: "container", id: "c1" };
     const text = answer([{ subject, key: "image", value: "alpine", observed_ms: 1000 }]);

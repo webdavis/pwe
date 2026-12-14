@@ -44,11 +44,12 @@ fn client_answering(answer: &str) -> ClientSpy {
 
 fn answer_as_fact(
     answer: &str,
-    _subject: &Subject,
+    subject: &Subject,
     observed: SystemTime,
 ) -> Result<Vec<EnvironmentFact>, String> {
     Ok(vec![EnvironmentFact {
         identity: FactIdentity {
+            subject: subject.clone(),
             key: "answer".to_string(),
         },
         value: answer.to_string(),
@@ -131,6 +132,7 @@ fn subject_as_fact(
     let Subject::Folder { path } = subject;
     Ok(vec![EnvironmentFact {
         identity: FactIdentity {
+            subject: subject.clone(),
             key: "subject".to_string(),
         },
         value: path.clone(),

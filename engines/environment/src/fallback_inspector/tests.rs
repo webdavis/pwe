@@ -34,6 +34,13 @@ fn fact(key: &str) -> EnvironmentFact {
     }
 }
 
+fn failure(key: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: Some(identity(key)),
+        message: "not found".to_string(),
+    }
+}
+
 fn finding(facts: Vec<EnvironmentFact>, failures: Vec<InspectionFailure>) -> InspectorSpy {
     InspectorSpy {
         inspections: Cell::new(0),
@@ -54,4 +61,19 @@ fn inspect_returns_what_its_primary_found_without_asking_its_fallback() {
 
     assert_eq!(inspection, primary.inspection);
     assert_eq!(fallback.inspections.get(), 0);
+}
+
+#[test]
+fn inspect_adds_the_fallback_fact_for_a_fact_its_primary_could_not_read() {
+    let primary = finding(vec![fact("git.head")], vec![failure("git.branch")]);
+    let fallback = finding(vec![fact("git.branch")], vec![]);
+    let sut = FallbackEnvironmentInspector {
+        primary: &primary,
+        fallback: &fallback,
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![fact("git.head"), fact("git.branch")]);
+    assert_eq!(inspection.failures, vec![failure("git.branch")]);
 }

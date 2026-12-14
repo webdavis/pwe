@@ -87,3 +87,11 @@ fn a_session_subject_names_its_harness_and_its_session_and_is_read_back() {
     assert_eq!(encode_subject(&subject), json);
     assert_eq!(decode_subject(json), Ok(subject));
 }
+
+#[test]
+fn the_machine_subject_has_no_parts_and_is_read_back() {
+    let json = r#"{"type":"machine"}"#;
+
+    assert_eq!(encode_subject(&Subject::Machine), json);
+    assert_eq!(decode_subject(json), Ok(Subject::Machine));
+}

@@ -52,6 +52,7 @@ impl EnvironmentQuery for OmpEventQuery {
 
 struct Event {
     json: Value,
+    harness: String,
     session: String,
     sequence: u64,
     observed: SystemTime,
@@ -61,6 +62,7 @@ impl Event {
     fn read(line: &str) -> Option<Self> {
         let json: Value = serde_json::from_str(line).ok()?;
         Some(Self {
+            harness: json.get("harness")?.as_str()?.to_string(),
             session: json.get("session")?.as_str()?.to_string(),
             sequence: json.get("sequence")?.as_u64()?,
             observed: SystemTime::UNIX_EPOCH + Duration::from_millis(json.get("at_ms")?.as_u64()?),
@@ -76,7 +78,7 @@ impl Event {
         EnvironmentFact {
             identity: FactIdentity {
                 subject: Subject::Session {
-                    harness: "omp".to_string(),
+                    harness: self.harness.clone(),
                     session: self.session.clone(),
                 },
                 key: key.to_string(),

@@ -77,6 +77,28 @@ fn it_names_no_one_fact() {
 }
 
 #[test]
+fn a_fact_is_about_the_session_of_the_harness_the_line_names() {
+    let inspection = map(
+        r#"{"version":1,"sequence":1,"at_ms":6000,"harness":"claude","session":"c9","event":"agent_start"}"#,
+    );
+
+    assert_eq!(
+        inspection.facts,
+        vec![EnvironmentFact {
+            identity: FactIdentity {
+                subject: Subject::Session {
+                    harness: "claude".to_string(),
+                    session: "c9".to_string(),
+                },
+                key: "agent.state".to_string(),
+            },
+            value: text("working"),
+            observed: SystemTime::UNIX_EPOCH + Duration::from_millis(6_000),
+        }]
+    );
+}
+
+#[test]
 fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
     let inspection = map(&line(
         1,

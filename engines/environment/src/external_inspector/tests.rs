@@ -83,3 +83,20 @@ fn inspect_reports_a_failure_of_its_client() {
     assert_eq!(inspection.facts, vec![]);
     assert_eq!(inspection.failures, vec!["git: not found".to_string()]);
 }
+
+fn unreadable(_answer: &str, _observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
+    Err("unreadable answer".to_string())
+}
+
+#[test]
+fn inspect_reports_an_answer_its_map_cannot_read() {
+    let client = client_answering("???");
+    let sut = ExternalEnvironmentInspector {
+        map: unreadable,
+        ..make_sut(&client)
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.failures, vec!["unreadable answer".to_string()]);
+}

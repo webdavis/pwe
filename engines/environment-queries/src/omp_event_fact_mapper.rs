@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{
+use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
 };

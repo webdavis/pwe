@@ -1,5 +1,5 @@
 use super::RexSessionStart;
-use environment::{CommandRunner, SourceFailure};
+use environment::{CommandRunner, FailureKind, SourceFailure};
 use std::cell::RefCell;
 
 struct RunnerSpy {
@@ -77,4 +77,29 @@ fn asks_rex_with_session_naming_off_when_the_rex_app_has_it_off() {
         rex_run(&runner).last().unwrap(),
         "--feature-session-naming=false"
     );
+}
+
+#[test]
+fn leaves_session_naming_to_rex_when_the_rex_app_setting_cannot_be_read() {
+    for setting in [
+        Err(SourceFailure {
+            kind: FailureKind::Refused,
+            message: "defaults: does not exist".to_string(),
+        }),
+        Ok("maybe\n".to_string()),
+    ] {
+        let runner = RunnerSpy {
+            setting,
+            ..runner("", "You are in Rex.\n")
+        };
+        let sut = make_sut(&runner);
+
+        let text = sut.text("omp");
+
+        assert_eq!(text, Ok("You are in Rex.\n".to_string()));
+        assert_eq!(
+            rex_run(&runner),
+            vec!["rex", "__internal", "session-start", "--agent", "omp"]
+        );
+    }
 }

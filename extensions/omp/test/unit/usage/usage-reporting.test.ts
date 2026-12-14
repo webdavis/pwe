@@ -41,4 +41,13 @@ describe("UsageReporting", () => {
 
     expect(reader.reads).toBe(1);
   });
+
+  test("reads no usage for a subagent", async () => {
+    const { sut, reader } = makeSUT();
+    const subagent: OmpSession = { id: "01b7", folder: "/work", agent: { kind: "sub", id: "EnvFixes" } };
+
+    await sut.notice("session_start", subagent, reader);
+
+    expect(reader.reads).toBe(0);
+  });
 });

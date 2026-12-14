@@ -115,6 +115,15 @@ describe("OmpUsageReader", () => {
     expect(report?.accounts[0]).toMatchObject({ plan: "Max 20x", account: "owner@example.com" });
   });
 
+  test("names an account without an email by omp's credential id", async () => {
+    const { sut, omp } = makeSUT();
+    omp.reports = [aReport({ metadata: { credentialId: 3 } })];
+
+    const report = await sut.read();
+
+    expect(report?.accounts[0]?.account).toBe("credential 3");
+  });
+
   test("gives a Codex account's plan", async () => {
     const { sut, omp } = makeSUT();
     omp.reports = [aReport({ provider: "openai-codex", metadata: { planType: "pro" } })];

@@ -2,19 +2,23 @@
 mod tests;
 
 use agent::{Agent, Listing, State, list};
-use environment::{FactValue, SavedFact, SourceFailure, Subject};
+use environment::{FactCachePolicy, FactValue, SavedFact, SourceFailure, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
-pub fn session_listing(saved: Result<Vec<SavedFact>, SourceFailure>, now: SystemTime) -> Listing {
+pub fn session_listing(
+    saved: Result<Vec<SavedFact>, SourceFailure>,
+    policy: FactCachePolicy,
+    now: SystemTime,
+) -> Listing {
     match saved {
-        Ok(saved) => list(agents(&saved), vec![], now),
+        Ok(saved) => list(agents(&saved, policy, now), vec![], now),
         Err(failure) => list(vec![], vec![failure.message], now),
     }
 }
 
-fn agents(saved: &[SavedFact]) -> Vec<Agent> {
+fn agents(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<Agent> {
     let mut sessions: BTreeMap<(&str, &str), Vec<&SavedFact>> = BTreeMap::new();
     for fact in saved {
         if let Subject::Session { harness, session } = &fact.identity.subject {
@@ -23,17 +27,24 @@ fn agents(saved: &[SavedFact]) -> Vec<Agent> {
     }
     sessions
         .into_iter()
-        .filter_map(|((harness, session), facts)| agent(harness, session, &facts))
+        .filter_map(|((harness, session), facts)| agent(harness, session, &facts, policy, now))
         .collect()
 }
 
-fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
+fn agent(
+    harness: &str,
+    session: &str,
+    facts: &[&SavedFact],
+    policy: FactCachePolicy,
+    now: SystemTime,
+) -> Option<Agent> {
     if find(facts, "session.state").and_then(text) != Some("live") {
         return None;
     }
     let heard = facts.iter().map(|fact| fact.observed).max()?;
     let mut agent = Agent::new(harness.to_string(), session.to_string(), heard);
-    if let Some(fact) = find(facts, "agent.state")
+    if policy.allows(heard, now)
+        && let Some(fact) = find(facts, "agent.state")
         && let Some(state) = text(fact).and_then(known_state)
     {
         agent.state = Some(state);

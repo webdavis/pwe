@@ -97,7 +97,13 @@ impl CompositionRoot<'_> {
                 .as_deref()
                 .map(|state| state.join("environment.sqlite")),
         );
-        let list = || session_listing(FactStore::retrieve(&facts), self.clock.now());
+        let list = || {
+            session_listing(
+                FactStore::retrieve(&facts),
+                FactCachePolicy::ONE_DAY,
+                self.clock.now(),
+            )
+        };
         let agents = AgentCommand { list: &list, home };
         let saving = SavingEnvironmentInspector {
             inner: &environment,

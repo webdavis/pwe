@@ -18,6 +18,7 @@ mod journal_client;
 mod local_inspector;
 mod machine;
 pub mod machine_memory_query;
+pub mod machine_swap_query;
 pub mod omp_event_query;
 mod query;
 mod saved_fact;

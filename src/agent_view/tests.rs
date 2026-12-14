@@ -177,3 +177,14 @@ fn a_blocked_agent_shows_what_it_waits_for() {
         );
     }
 }
+
+#[test]
+fn an_agent_in_error_shows_the_error_without_its_control_characters() {
+    let error = State::Error {
+        message: Some("529 \u{1b}[31moverloaded".to_string()),
+    };
+    assert_eq!(
+        row_of(agent("omp", "/a", error, ago(1)), None),
+        "error  1s  omp  /a  01a2  529 [31moverloaded\n"
+    );
+}

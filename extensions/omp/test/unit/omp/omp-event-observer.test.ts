@@ -72,4 +72,16 @@ describe("OmpEventObserver", () => {
       { session: "01a2", event: "report_failed", failed_event: "agent_start", error: "disk full" },
     ]);
   });
+
+  test("tells the user once when it cannot report even the failure", () => {
+    const { omp, reporter } = makeSUT();
+    reporter.report = () => {
+      throw new Error("disk full");
+    };
+
+    omp.emit("agent_start");
+    omp.emit("agent_end");
+
+    expect(omp.notified).toEqual([{ message: "pwe cannot report omp events: disk full", type: "error" }]);
+  });
 });

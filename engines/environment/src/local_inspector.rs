@@ -11,11 +11,13 @@ pub struct LocalEnvironmentInspector<'a> {
 
 impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
+        let now = self.clock.now();
         let facts = self
             .store
             .retrieve()
             .unwrap_or_default()
             .into_iter()
+            .filter(|saved| self.policy.allows(saved.observed, now))
             .map(|saved| EnvironmentFact {
                 identity: saved.identity,
                 value: saved.value,

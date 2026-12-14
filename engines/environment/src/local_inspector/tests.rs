@@ -82,3 +82,15 @@ fn inspect_returns_each_saved_fact_as_observed_when_it_was_last_seen() {
     );
     assert_eq!(inspection.failures, vec![]);
 }
+
+#[test]
+fn inspect_leaves_out_a_saved_fact_older_than_its_policy_allows() {
+    let store = StoreStub {
+        saved: Ok(vec![saved("too.old", 899), saved("just.fresh", 900)]),
+    };
+    let sut = make_sut(&store);
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![fact("just.fresh", 900)]);
+}

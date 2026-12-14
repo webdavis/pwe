@@ -41,12 +41,16 @@ export function toHarnessEvents(name: string, payload: OmpPayload, session: OmpS
     ];
   const approval = APPROVAL_WAITS[name];
   if (approval) return [{ session: session.id, event: approval, reason: "approval", call, tool }];
-  if (name === "tool_execution_start") {
-    const start = toolStart(call, tool, payload, session);
-    if (tool !== "ask") return [start];
-    return [start, { session: session.id, event: "user_wait_start", reason: "question", call, tool }];
-  }
-  return [{ session: session.id, event: "tool_execution_end", call, tool, failed: payload.isError === true }];
+  if (name === "tool_execution_start")
+    return [toolStart(call, tool, payload, session), ...question(session.id, "user_wait_start", call, tool)];
+  return [
+    ...question(session.id, "user_wait_end", call, tool),
+    { session: session.id, event: "tool_execution_end", call, tool, failed: payload.isError === true },
+  ];
+}
+
+function question(session: string, event: "user_wait_start" | "user_wait_end", call: string, tool: string) {
+  return tool === "ask" ? [{ session, event, reason: "question", call, tool } as const] : [];
 }
 
 function sessionStart(session: OmpSession): HarnessEvent {

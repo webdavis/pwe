@@ -1,5 +1,8 @@
 use super::ScopedEnvironmentInspector;
-use crate::{EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, Subject};
+use crate::{
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
+};
 use std::time::SystemTime;
 
 struct InspectorStub {
@@ -57,4 +60,26 @@ fn inspect_returns_only_the_facts_about_subjects_in_its_scope() {
     });
 
     assert_eq!(inspection.facts, vec![fact(session())]);
+}
+
+#[test]
+fn inspect_drops_a_failure_that_names_a_fact_outside_its_scope() {
+    let failure = |identity: Option<FactIdentity>| InspectionFailure {
+        identity,
+        message: "not found".to_string(),
+    };
+
+    let inspection = inspect(Inspection {
+        facts: vec![],
+        failures: vec![
+            failure(Some(folder())),
+            failure(Some(session())),
+            failure(None),
+        ],
+    });
+
+    assert_eq!(
+        inspection.failures,
+        vec![failure(Some(session())), failure(None)]
+    );
 }

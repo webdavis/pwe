@@ -65,8 +65,14 @@ impl Event {
         match self.text("event") {
             Some("session_start") => {
                 let mut facts = vec![self.state("idle")];
-                if let Some(folder) = self.text("folder") {
-                    facts.push(self.fact("agent.folder", FactValue::Text(folder.to_string())));
+                for (key, name) in [
+                    ("agent.folder", "folder"),
+                    ("agent.name", "agent"),
+                    ("agent.parent", "parent"),
+                ] {
+                    if let Some(text) = self.text(name) {
+                        facts.push(self.fact(key, FactValue::Text(text.to_string())));
+                    }
                 }
                 facts
             }

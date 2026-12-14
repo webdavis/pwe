@@ -39,6 +39,18 @@ fn observed_at(fact: SavedFact, observed: SystemTime) -> SavedFact {
     SavedFact { observed, ..fact }
 }
 
+fn with_pieces(fact: SavedFact, pieces: &[(&str, &str)]) -> SavedFact {
+    SavedFact {
+        value: FactValue::Pieces(
+            pieces
+                .iter()
+                .map(|(name, piece)| (name.to_string(), FactValue::Text(piece.to_string())))
+                .collect(),
+        ),
+        ..fact
+    }
+}
+
 #[test]
 fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     let listing = session_listing(
@@ -81,7 +93,13 @@ fn each_state_a_harness_reports_is_the_agent_state() {
     for (word, state) in [
         ("idle", State::Idle),
         ("working", State::Working),
-        ("blocked", State::Blocked),
+        (
+            "blocked",
+            State::Blocked {
+                reason: None,
+                tool: None,
+            },
+        ),
         ("done", State::Done),
         ("error", State::Error),
     ] {
@@ -206,5 +224,32 @@ fn a_subagent_is_listed_with_its_name_and_the_session_that_started_it() {
             listing.agents[0].parent.as_deref()
         ),
         (Some("EnvFixes"), Some("01a2"))
+    );
+}
+
+#[test]
+fn a_blocked_agent_is_listed_with_what_it_waits_for() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "blocked", ago(10)),
+            with_pieces(
+                saved("01a2", "agent.wait", "", ago(10)),
+                &[
+                    ("reason", "approval"),
+                    ("call", "toolu_1"),
+                    ("tool", "bash"),
+                ],
+            ),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        listing.agents[0].state,
+        Some(State::Blocked {
+            reason: Some("approval".to_string()),
+            tool: Some("bash".to_string()),
+        })
     );
 }

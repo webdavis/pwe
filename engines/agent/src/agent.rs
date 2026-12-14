@@ -6,7 +6,10 @@ pub enum State {
     Idle,
     Done,
     Working,
-    Blocked,
+    Blocked {
+        reason: Option<String>,
+        tool: Option<String>,
+    },
     Error,
 }
 

@@ -33,7 +33,15 @@ fn row_of(agent: Agent, home: Option<&Path>) -> String {
 
 #[test]
 fn each_agent_is_a_row_with_its_columns_lined_up() {
-    let waiting = agent("omp", "/Users/me/pwe", State::Blocked, ago(180));
+    let waiting = agent(
+        "omp",
+        "/Users/me/pwe",
+        State::Blocked {
+            reason: None,
+            tool: None,
+        },
+        ago(180),
+    );
     let working = agent("claude", "/tmp/x", State::Working, ago(5));
     assert_eq!(
         agent_view(&listing(vec![waiting, working], vec![]), None),
@@ -50,7 +58,13 @@ fn each_state_is_shown_by_the_word_the_harness_facts_use() {
     for (state, word) in [
         (State::Idle, "idle"),
         (State::Working, "working"),
-        (State::Blocked, "blocked"),
+        (
+            State::Blocked {
+                reason: None,
+                tool: None,
+            },
+            "blocked",
+        ),
         (State::Done, "done"),
         (State::Error, "error"),
     ] {

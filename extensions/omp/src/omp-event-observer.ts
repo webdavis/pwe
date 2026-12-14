@@ -3,7 +3,7 @@ import { toHarnessEvent, type OmpPayload, type OmpSession } from "./harness-even
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
 import type { OmpFailureReporter } from "./omp-failure-reporter.ts";
 import type { UsageReader } from "./usage-reader.ts";
-import type { UsageReporting } from "./usage-reporting.ts";
+import type { UsageReporter } from "./usage-reporter.ts";
 
 const EVENTS = [
   "session_start",
@@ -19,7 +19,7 @@ export class OmpEventObserver {
   constructor(
     private readonly reporter: HarnessEventReporter,
     private readonly failures: OmpFailureReporter,
-    private readonly usage: UsageReporting,
+    private readonly usage: UsageReporter,
     private readonly readerOf: (ctx: ExtensionContext) => UsageReader,
   ) {}
 

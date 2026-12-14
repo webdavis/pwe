@@ -5,7 +5,7 @@ import { HarnessEventReporterSpy } from "../../helpers/harness-event-reporter-sp
 import { ClockStub } from "../../helpers/clock-stub.ts";
 import { OmpEventsSpy } from "../../helpers/omp-events-spy.ts";
 import { UsageReaderStub } from "../../helpers/usage-reader-stub.ts";
-import { UsageReporting } from "../../../src/usage-reporting.ts";
+import { IntervalUsageReporter } from "../../../src/interval-usage-reporter.ts";
 
 function makeSUT() {
   const omp = new OmpEventsSpy();
@@ -15,7 +15,7 @@ function makeSUT() {
   new OmpEventObserver(
     reporter,
     new OmpFailureReporter(reporter),
-    new UsageReporting(reporter, new ClockStub()),
+    new IntervalUsageReporter(reporter, new ClockStub()),
     () => reader,
   ).observe(omp);
   return { omp, reporter, reader };

@@ -27,6 +27,15 @@ impl Command for EnvCommand<'_> {
 
     fn run(&self, _words: &[&str]) -> Option<Answer> {
         let inspection = self.inspector.inspect();
-        Some(Answer::success(format!("{}\n", encode(&inspection))))
+        let error: String = inspection
+            .failures
+            .iter()
+            .map(|failure| format!("pwe: {failure}\n"))
+            .collect();
+        Some(Answer {
+            output: format!("{}\n", encode(&inspection)),
+            exit_code: if error.is_empty() { 0 } else { 1 },
+            error,
+        })
     }
 }

@@ -173,3 +173,34 @@ fn inspect_compares_each_fact_with_the_one_found_before_it() {
         ]
     );
 }
+
+#[test]
+fn inspect_reports_each_fact_its_store_could_not_save_and_still_returns_it() {
+    let broken = Err("disk full".to_string());
+    for (saved, insertion) in [
+        (broken.clone(), Ok(())),
+        (Ok(vec![]), Err("disk full".to_string())),
+    ] {
+        let inner = finding(vec![observed("main", 10), observed("main", 20)]);
+        let store = StoreSpy {
+            saved,
+            inserted: RefCell::new(vec![]),
+            insertion,
+        };
+        let sut = SavingEnvironmentInspector {
+            inner: &inner,
+            store: &store,
+        };
+
+        let inspection = sut.inspect();
+
+        assert_eq!(inspection.facts, inner.inspection.facts);
+        assert_eq!(
+            inspection.failures,
+            vec![InspectionFailure {
+                identity: branch(),
+                message: "not saved: disk full".to_string(),
+            }]
+        );
+    }
+}

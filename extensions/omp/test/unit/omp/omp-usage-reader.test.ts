@@ -79,4 +79,17 @@ describe("OmpUsageReader", () => {
 
     expect(report?.accounts.map(({ inUse }) => inUse)).toEqual([true]);
   });
+
+  test("marks no account in use while several are logged in and none is in use", async () => {
+    const { sut, omp } = makeSUT();
+    omp.reports = [FIRST, SECOND];
+    omp.accounts = [
+      { credentialId: 1, active: false },
+      { credentialId: 2, active: false },
+    ];
+
+    const report = await sut.read();
+
+    expect(report?.accounts.map(({ inUse }) => inUse)).toEqual([false, false]);
+  });
 });

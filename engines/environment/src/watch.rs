@@ -19,8 +19,13 @@ pub struct EnvironmentWatch<'a> {
 
 impl EnvironmentWatch<'_> {
     pub fn run(&self) {
+        let mut last = vec![];
         loop {
-            self.inspector.inspect();
+            let failures = self.inspector.inspect().failures;
+            if failures != last {
+                self.log.record(&failures);
+                last = failures;
+            }
             if !self.pause.wait() {
                 return;
             }

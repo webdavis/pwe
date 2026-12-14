@@ -51,7 +51,7 @@ fn text(value: &str) -> FactValue {
 }
 
 #[test]
-fn a_session_that_started_is_idle_in_its_folder_when_the_harness_saw_it() {
+fn a_session_that_started_is_live_with_an_idle_agent_in_its_folder_when_the_harness_saw_it() {
     let inspection = map(&line(
         1,
         5_000,
@@ -63,6 +63,7 @@ fn a_session_that_started_is_idle_in_its_folder_when_the_harness_saw_it() {
         inspection,
         Inspection {
             facts: vec![
+                fact("01a2", "session.state", text("live"), 5_000),
                 fact("01a2", "agent.state", text("idle"), 5_000),
                 fact("01a2", "agent.folder", text("/work"), 5_000),
             ],
@@ -129,7 +130,7 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
     ));
 
     assert_eq!(
-        inspection.facts[2..],
+        inspection.facts[3..],
         [
             fact("01b7", "agent.name", text("EnvFixes"), 5_000),
             fact("01b7", "agent.parent", text("01a2"), 5_000),

@@ -71,3 +71,28 @@ fn map_reads_each_of_my_open_pull_requests_as_what_github_said_in_lower_case_wor
         }
     );
 }
+
+#[test]
+fn a_review_decision_or_checks_github_leaves_null_are_absent() {
+    let mut pull_request = pull_request(25);
+    pull_request["reviewDecision"] = Value::Null;
+    pull_request["commits"]["nodes"][0]["commit"]["statusCheckRollup"] = Value::Null;
+
+    let keys: Vec<String> = mapped(&answer(vec![pull_request], vec![]))
+        .facts
+        .into_iter()
+        .map(|fact| fact.identity.key)
+        .collect();
+
+    assert_eq!(
+        keys,
+        [
+            "pull_request.state",
+            "pull_request.draft",
+            "pull_request.merge_state",
+            "pull_request.review_requested",
+            "pull_request.title",
+            "pull_request.url",
+        ]
+    );
+}

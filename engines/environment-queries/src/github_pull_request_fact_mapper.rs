@@ -64,41 +64,41 @@ fn pull_request(node: &Value, observed: SystemTime) -> Option<Vec<EnvironmentFac
         repository: text(node.pointer("/repository/nameWithOwner")?)?,
         number: node.get("number")?.as_u64()?,
     };
+    let checks = match node.pointer("/commits/nodes/0/commit/statusCheckRollup")? {
+        Value::Null => None,
+        rollup => Some(word(rollup.get("state")?)?),
+    };
     let values = [
-        ("pull_request.state", word(node.get("state")?)?),
+        ("pull_request.state", Some(word(node.get("state")?)?)),
         (
             "pull_request.draft",
-            node.get("isDraft")?.as_bool()?.to_string(),
+            Some(node.get("isDraft")?.as_bool()?.to_string()),
         ),
         (
             "pull_request.review_decision",
-            word(node.get("reviewDecision")?)?,
+            word_or_null(node.get("reviewDecision")?)?,
         ),
         (
             "pull_request.merge_state",
-            word(node.get("mergeStateStatus")?)?,
+            Some(word(node.get("mergeStateStatus")?)?),
         ),
-        (
-            "pull_request.checks",
-            word(
-                node.pointer("/commits/nodes/0/commit/statusCheckRollup")?
-                    .get("state")?,
-            )?,
-        ),
-        ("pull_request.review_requested", false.to_string()),
-        ("pull_request.title", text(node.get("title")?)?),
-        ("pull_request.url", text(node.get("url")?)?),
+        ("pull_request.checks", checks),
+        ("pull_request.review_requested", Some(false.to_string())),
+        ("pull_request.title", Some(text(node.get("title")?)?)),
+        ("pull_request.url", Some(text(node.get("url")?)?)),
     ];
     Some(
         values
             .into_iter()
-            .map(|(key, value)| EnvironmentFact {
-                identity: FactIdentity {
-                    subject: subject.clone(),
-                    key: key.to_string(),
-                },
-                value: FactValue::Text(value),
-                observed,
+            .filter_map(|(key, value)| {
+                Some(EnvironmentFact {
+                    identity: FactIdentity {
+                        subject: subject.clone(),
+                        key: key.to_string(),
+                    },
+                    value: FactValue::Text(value?),
+                    observed,
+                })
             })
             .collect(),
     )
@@ -110,4 +110,11 @@ fn text(value: &Value) -> Option<String> {
 
 fn word(value: &Value) -> Option<String> {
     value.as_str().map(str::to_lowercase)
+}
+
+fn word_or_null(value: &Value) -> Option<Option<String>> {
+    match value {
+        Value::Null => Some(None),
+        other => word(other).map(Some),
+    }
 }

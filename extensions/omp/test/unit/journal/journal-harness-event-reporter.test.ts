@@ -35,4 +35,15 @@ describe("JournalHarnessEventReporter", () => {
 
     expect(appender.lines("/state/pwe/journal/omp-01a2.jsonl").map((l) => l.sequence)).toEqual([1, 2, 3]);
   });
+
+  test("keeps at_ms strictly rising when the clock stalls or steps back", () => {
+    const { reporter, appender, clock } = makeSUT();
+
+    for (const time of [1000, 1000, 990, 1005]) {
+      clock.time = time;
+      reporter.report({ session: "01a2", event: "agent_start" });
+    }
+
+    expect(appender.lines("/state/pwe/journal/omp-01a2.jsonl").map((l) => l.at_ms)).toEqual([1000, 1001, 1002, 1005]);
+  });
 });

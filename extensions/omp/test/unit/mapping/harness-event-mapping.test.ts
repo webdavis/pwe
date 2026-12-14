@@ -100,4 +100,8 @@ describe("toHarnessEvent", () => {
       failed: true,
     });
   });
+
+  test("ignores events outside the journal's six", () => {
+    expect(toHarnessEvent("turn_end", {}, mainSession)).toBeUndefined();
+  });
 });

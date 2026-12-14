@@ -34,7 +34,7 @@ fn agents_are_listed_by_need_and_newest_first_within_a_state() {
             agent("working-newer", State::Working, ago(10)),
             agent("done", State::Done, ago(1)),
             agent("idle", State::Idle, ago(1)),
-            agent("error", State::Error, ago(1)),
+            agent("error", State::Error { message: None }, ago(1)),
             agent(
                 "blocked",
                 State::Blocked {

@@ -65,7 +65,9 @@ fn known_state(word: &str, facts: &[&SavedFact]) -> Option<State> {
             tool: piece_of(facts, "agent.wait", "tool"),
         }),
         "done" => Some(State::Done),
-        "error" => Some(State::Error),
+        "error" => Some(State::Error {
+            message: text_of(facts, "agent.error").map(str::to_string),
+        }),
         _ => None,
     }
 }

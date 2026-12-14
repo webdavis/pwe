@@ -101,7 +101,7 @@ fn each_state_a_harness_reports_is_the_agent_state() {
             },
         ),
         ("done", State::Done),
-        ("error", State::Error),
+        ("error", State::Error { message: None }),
     ] {
         assert_eq!(state_of(word), Some(state), "{word}");
     }
@@ -250,6 +250,25 @@ fn a_blocked_agent_is_listed_with_what_it_waits_for() {
         Some(State::Blocked {
             reason: Some("approval".to_string()),
             tool: Some("bash".to_string()),
+        })
+    );
+}
+
+#[test]
+fn an_agent_in_error_is_listed_with_the_error_its_harness_reported() {
+    let listing = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "error", ago(10)),
+            saved("01a2", "agent.error", "529 overloaded", ago(10)),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        listing.agents[0].state,
+        Some(State::Error {
+            message: Some("529 overloaded".to_string())
         })
     );
 }

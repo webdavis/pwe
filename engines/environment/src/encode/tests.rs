@@ -65,3 +65,16 @@ fn quotes_backslashes_and_control_characters_are_escaped() {
         )
     );
 }
+
+#[test]
+fn the_saved_example_is_what_encode_writes() {
+    let inspection = Inspection {
+        facts: vec![fact("git.branch", "feat/\"quoted\"", 1_765_670_400_000)],
+        failures: vec!["git: not a repository\n".to_string()],
+    };
+
+    assert_eq!(
+        format!("{}\n", encode(&inspection)),
+        include_str!("../../../../contract/environment-facts.json")
+    );
+}

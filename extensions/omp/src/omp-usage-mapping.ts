@@ -1,4 +1,4 @@
-import type { OmpUsageLimit, OmpUsageReport } from "./omp-usage-reader.ts";
+import type { OmpUsageLimit, OmpUsageReport } from "./omp-usage.ts";
 import type { UsageAccount, UsageLimit, UsageReport } from "./usage-report.ts";
 
 export function toUsageReport(

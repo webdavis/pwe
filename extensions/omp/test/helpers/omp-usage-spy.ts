@@ -1,4 +1,4 @@
-import type { OmpUsageContext, OmpUsageLimit, OmpUsageReport } from "../../src/omp-usage-reader.ts";
+import type { OmpUsageContext, OmpUsageLimit, OmpUsageReport } from "../../src/omp-usage.ts";
 
 export function aLimit(overrides: Partial<OmpUsageLimit> = {}): OmpUsageLimit {
   return {

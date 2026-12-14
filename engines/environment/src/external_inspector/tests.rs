@@ -70,10 +70,10 @@ fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
 
 fn failure(message: &str) -> InspectionFailure {
     InspectionFailure {
-        identity: FactIdentity {
+        identity: Some(FactIdentity {
             subject: folder(),
             key: "answer".to_string(),
-        },
+        }),
         message: message.to_string(),
     }
 }

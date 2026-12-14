@@ -1,7 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{FactChange, FactHistory, FactStore, FactValue, SavedFact, Subject};
+use environment::{
+    FactChange, FactHistory, FactStore, SavedFact, Subject, decode_value, encode_value,
+};
 use rusqlite::{Connection, Params, Row, params};
 use std::cell::OnceCell;
 use std::path::PathBuf;
@@ -116,7 +118,7 @@ impl FactStore for SQLiteFactStore {
                                 subject_type,
                                 subject_path,
                                 fact.identity.key,
-                                value_column(&fact.value),
+                                encode_value(&fact.value),
                                 milliseconds(fact.observed)
                             ],
                         )
@@ -178,16 +180,10 @@ fn saved_fact(columns: Columns) -> Result<SavedFact, String> {
             subject: subject(&subject_type, subject_path)?,
             key,
         },
-        value: FactValue::Text(value),
+        value: decode_value(&value).map_err(|error| format!("saved facts: {error}"))?,
         since: time(since_ms),
         observed: time(observed_ms),
     })
-}
-
-fn value_column(value: &FactValue) -> &str {
-    match value {
-        FactValue::Text(text) => text,
-    }
 }
 
 fn subject_columns(subject: &Subject) -> (&'static str, &str) {

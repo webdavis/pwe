@@ -19,6 +19,7 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
                 facts: vec![],
                 failures: vec![InspectionFailure {
                     identity: self.query.sole_identity(),
+                    kind: failure.kind,
                     message: failure.message,
                 }],
             },

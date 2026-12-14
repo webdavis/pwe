@@ -3,7 +3,7 @@ mod tests;
 
 use crate::{
     EnvironmentFact, EnvironmentInspector, FactChange, FactIdentity, FactStore, FactValue,
-    Inspection, InspectionFailure, SavedFact,
+    FailureKind, Inspection, InspectionFailure, SavedFact,
 };
 use std::collections::HashMap;
 use std::time::SystemTime;
@@ -30,6 +30,7 @@ impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
                 .failures
                 .extend(unsaved.into_iter().map(|identity| InspectionFailure {
                     identity: Some(identity),
+                    kind: FailureKind::Unsaved,
                     message: format!("not saved: {}", failure.message),
                 }));
         }

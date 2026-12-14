@@ -1,5 +1,5 @@
 use environment::{
-    EnvironmentFact, FactIdentity, FactValue, Inspection, InspectionFailure, Subject,
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure, Subject,
 };
 use std::time::SystemTime;
 
@@ -34,6 +34,7 @@ pub fn inspection(
             facts: vec![],
             failures: vec![InspectionFailure {
                 identity: Some(identity(key)),
+                kind: FailureKind::Unreadable,
                 message: format!("{source}: unreadable answer"),
             }],
         },

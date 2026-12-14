@@ -1,6 +1,7 @@
 use super::{encode, encode_history};
 use environment::{
-    EnvironmentFact, FactIdentity, FactValue, Inspection, InspectionFailure, SavedFact, Subject,
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure,
+    SavedFact, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -26,6 +27,7 @@ fn failure(message: &str) -> InspectionFailure {
             },
             key: "git.branch".to_string(),
         }),
+        kind: FailureKind::Refused,
         message: message.to_string(),
     }
 }
@@ -110,6 +112,7 @@ fn the_saved_example_is_what_encode_writes() {
             failure("git: not a repository\n"),
             InspectionFailure {
                 identity: None,
+                kind: FailureKind::Unavailable,
                 message: "saved facts: disk full".to_string(),
             },
         ],
@@ -127,6 +130,7 @@ fn a_failure_that_names_no_fact_carries_only_its_message() {
         facts: vec![],
         failures: vec![InspectionFailure {
             identity: None,
+            kind: FailureKind::Unavailable,
             message: "saved facts: disk full".to_string(),
         }],
     };

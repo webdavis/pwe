@@ -60,6 +60,7 @@ fn mapped(text: &str, observed: SystemTime) -> Inspection {
         }],
         failures: vec![InspectionFailure {
             identity: None,
+            kind: FailureKind::Unreadable,
             message: format!("half of {text} was unreadable"),
         }],
     }
@@ -101,7 +102,7 @@ fn inspect_returns_what_its_query_maps_from_the_answer_and_the_time() {
 }
 
 #[test]
-fn inspect_reports_a_failure_of_its_client_with_the_fact_its_query_names() {
+fn inspect_reports_a_failure_of_its_client_with_its_kind_and_the_fact_its_query_names() {
     let client = ClientSpy {
         fetches: Cell::new(0),
         answer: Err(SourceFailure {
@@ -118,6 +119,7 @@ fn inspect_reports_a_failure_of_its_client_with_the_fact_its_query_names() {
         inspection.failures,
         vec![InspectionFailure {
             identity: Some(answer()),
+            kind: FailureKind::Unavailable,
             message: "git: not found".to_string(),
         }]
     );

@@ -107,6 +107,16 @@ fn the_saved_example_is_what_encode_writes() {
                 ])),
                 ..fact("machine.memory", "", 1_765_670_400_000)
             },
+            EnvironmentFact {
+                identity: FactIdentity {
+                    subject: Subject::PullRequest {
+                        repository: "example-owner/lantern".to_string(),
+                        number: 25,
+                    },
+                    key: "pull_request.checks".to_string(),
+                },
+                ..fact("", "failure", 1_765_670_400_000)
+            },
         ],
         failures: vec![
             failure("git: not a repository\n"),

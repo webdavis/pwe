@@ -1,0 +1,14 @@
+import { describe, expect, test } from "bun:test";
+import { toHarnessEvents, type OmpSession } from "../../../src/harness-event-mapping.ts";
+
+const session: OmpSession = { id: "01a2", folder: "/work", agent: { kind: "main", id: "Main" } };
+
+describe("toHarnessEvents for waits on the user", () => {
+  test("maps tool_approval_requested to the start of a wait for approval of that call", () => {
+    const events = toHarnessEvents("tool_approval_requested", { toolCallId: "toolu_2", toolName: "bash" }, session);
+
+    expect(events).toEqual([
+      { session: "01a2", event: "user_wait_start", reason: "approval", call: "toolu_2", tool: "bash" },
+    ]);
+  });
+});

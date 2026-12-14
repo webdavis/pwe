@@ -32,7 +32,11 @@ fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS]
         state_word(&agent.state).to_string(),
         age(now, agent.since),
         printable(&agent.harness),
-        printable(&shown_folder(&agent.folder, home)),
+        agent
+            .folder
+            .as_deref()
+            .map(|folder| printable(&shown_folder(folder, home)))
+            .unwrap_or_default(),
     ]
 }
 

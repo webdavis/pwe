@@ -9,6 +9,7 @@ mod printable;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod rex_session_start;
 mod service_command;
 mod sqlite_fact_store;
 mod state_folder;
@@ -36,6 +37,7 @@ use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
+use rex_session_start::RexSessionStart;
 use service_command::ServiceCommand;
 use sqlite_fact_store::SQLiteFactStore;
 use state_folder::state_folder;
@@ -48,10 +50,6 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let pwe = std::env::current_exe().ok();
     let home = std::env::home_dir();
-    let rex = RexCommand {
-        config: &EmbeddedRexConfig,
-        pwe: pwe.as_deref(),
-    };
     let list = || agent::list(&[], &[], SystemTime::now());
     let agents = AgentCommand {
         list: &list,
@@ -162,6 +160,13 @@ fn main() -> ExitCode {
         watch: &watch,
         pwe: pwe.as_deref(),
         log: service_log.as_deref(),
+    };
+    let session_start = RexSessionStart { runner: &runner };
+    let session_start = |agent: &str| session_start.text(agent);
+    let rex = RexCommand {
+        config: &EmbeddedRexConfig,
+        pwe: pwe.as_deref(),
+        session_start: &session_start,
     };
     let answer = Commands {
         nouns: &[&rex, &agents, &env, &service],

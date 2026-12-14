@@ -14,6 +14,12 @@ impl EnvironmentInspector for ScopedEnvironmentInspector<'_> {
         inspection
             .facts
             .retain(|fact| (self.scope)(&fact.identity.subject));
+        inspection.failures.retain(|failure| {
+            failure
+                .identity
+                .as_ref()
+                .is_none_or(|identity| (self.scope)(&identity.subject))
+        });
         inspection
     }
 }

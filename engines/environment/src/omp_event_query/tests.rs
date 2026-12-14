@@ -212,3 +212,19 @@ fn an_event_or_a_version_it_does_not_know_is_reported_by_name() {
         ]
     );
 }
+
+#[test]
+fn events_missing_from_a_session_are_reported_by_their_numbers() {
+    let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(7, 6_050, "01b7", r#""event":"agent_start""#)
+        + &line(4, 6_100, "01a2", r#""event":"agent_end""#)
+        + &line(5, 6_200, "01a2", r#""event":"agent_start""#);
+
+    let inspection = map(&lines);
+
+    assert_eq!(inspection.facts.len(), 4);
+    assert_eq!(
+        inspection.failures,
+        vec![failure("omp journal: session 01a2 lost events 2 to 3")]
+    );
+}

@@ -6,7 +6,7 @@ use crate::{
     Subject,
 };
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, SystemTime};
 
 pub struct OmpEventQuery;
@@ -18,8 +18,24 @@ impl EnvironmentQuery for OmpEventQuery {
 
     fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
         let mut inspection = Inspection::default();
+        let mut numbered: HashMap<String, u64> = HashMap::new();
         for line in answer.lines().filter(|line| !line.trim().is_empty()) {
-            let read = Event::read(line)
+            let event = Event::read(line);
+            if let Some(event) = &event {
+                let last = numbered.insert(event.session.clone(), event.sequence);
+                if let Some(last) = last.filter(|last| event.sequence > last + 1) {
+                    inspection.failures.push(InspectionFailure {
+                        identity: None,
+                        message: format!(
+                            "omp journal: session {} lost events {} to {}",
+                            event.session,
+                            last + 1,
+                            event.sequence - 1
+                        ),
+                    });
+                }
+            }
+            let read = event
                 .ok_or_else(|| format!("unreadable line: {line}"))
                 .and_then(|event| event.facts());
             match read {
@@ -37,6 +53,7 @@ impl EnvironmentQuery for OmpEventQuery {
 struct Event {
     json: Value,
     session: String,
+    sequence: u64,
     observed: SystemTime,
 }
 
@@ -45,6 +62,7 @@ impl Event {
         let json: Value = serde_json::from_str(line).ok()?;
         Some(Self {
             session: json.get("session")?.as_str()?.to_string(),
+            sequence: json.get("sequence")?.as_u64()?,
             observed: SystemTime::UNIX_EPOCH + Duration::from_millis(json.get("at_ms")?.as_u64()?),
             json,
         })

@@ -194,3 +194,21 @@ fn a_line_it_cannot_read_is_reported_and_the_other_lines_are_still_read() {
         ]
     );
 }
+
+#[test]
+fn an_event_or_a_version_it_does_not_know_is_reported_by_name() {
+    let lines = line(1, 6_000, "01a2", r#""event":"mode_change""#)
+        + r#"{"version":2,"sequence":2,"at_ms":6100,"harness":"omp","session":"01a2","event":"agent_end"}"#
+        + "\n";
+
+    let inspection = map(&lines);
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![
+            failure("omp journal: unknown event \"mode_change\""),
+            failure("omp journal: unknown version 2"),
+        ]
+    );
+}

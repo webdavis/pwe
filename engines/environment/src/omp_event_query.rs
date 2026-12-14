@@ -19,11 +19,14 @@ impl EnvironmentQuery for OmpEventQuery {
     fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
         let mut inspection = Inspection::default();
         for line in answer.lines().filter(|line| !line.trim().is_empty()) {
-            match Event::read(line) {
-                Some(event) => inspection.facts.extend(event.facts()),
-                None => inspection.failures.push(InspectionFailure {
+            let read = Event::read(line)
+                .ok_or_else(|| format!("unreadable line: {line}"))
+                .and_then(|event| event.facts());
+            match read {
+                Ok(facts) => inspection.facts.extend(facts),
+                Err(trouble) => inspection.failures.push(InspectionFailure {
                     identity: None,
-                    message: format!("omp journal: unreadable line: {line}"),
+                    message: format!("omp journal: {trouble}"),
                 }),
             }
         }
@@ -80,8 +83,12 @@ impl Event {
         self.fact("agent.tool_call", FactValue::Pieces(pieces))
     }
 
-    fn facts(&self) -> Vec<EnvironmentFact> {
-        match self.text("event") {
+    fn facts(&self) -> Result<Vec<EnvironmentFact>, String> {
+        let version = self.json.get("version").unwrap_or(&Value::Null);
+        if version.as_u64() != Some(1) {
+            return Err(format!("unknown version {version}"));
+        }
+        Ok(match self.text("event") {
             Some("session_start") => {
                 let mut facts = vec![self.state("idle")];
                 for (key, name) in [
@@ -107,7 +114,7 @@ impl Event {
             Some("agent_start") => vec![self.state("working")],
             Some("agent_end") => vec![self.state("idle")],
             Some("session_shutdown") => vec![self.state("ended")],
-            _ => vec![],
-        }
+            other => return Err(format!("unknown event \"{}\"", other.unwrap_or_default())),
+        })
     }
 }

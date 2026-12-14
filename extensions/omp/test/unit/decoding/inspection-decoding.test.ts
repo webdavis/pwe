@@ -35,4 +35,13 @@ describe("decodeInspection", () => {
 
     expect(inspection.facts.map((f) => f.value)).toEqual([value]);
   });
+
+  test("decodes a session subject", () => {
+    const subject = { type: "session", harness: "omp", session: "01a2" };
+    const text = answer([{ subject, key: "agent.state", value: "busy", observed_ms: 1000 }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.facts.map((f) => f.subject)).toEqual([{ type: "session", harness: "omp", session: "01a2" }]);
+  });
 });

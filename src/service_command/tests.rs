@@ -47,3 +47,21 @@ fn run_watches_the_environment_until_the_watch_stops() {
     assert_eq!(inspector.inspections.get(), 1);
     assert_eq!(answer, Some(Answer::success(String::new())));
 }
+
+#[test]
+fn words_service_does_not_have_are_left_to_the_caller() {
+    let inspector = InspectorSpy {
+        inspections: Cell::new(0),
+    };
+    let watch = EnvironmentWatch {
+        inspector: &inspector,
+        pause: &StopAtOnce,
+        log: &NoLog,
+    };
+    let sut = ServiceCommand { watch: &watch };
+
+    for words in [&[][..], &["run", "extra"], &["stop"]] {
+        assert_eq!(sut.run(words), None, "{words:?}");
+    }
+    assert_eq!(inspector.inspections.get(), 0);
+}

@@ -29,7 +29,7 @@ impl EnvironmentInspector for SavingEnvironmentInspector<'_> {
             inspection
                 .failures
                 .extend(unsaved.into_iter().map(|identity| InspectionFailure {
-                    identity,
+                    identity: Some(identity),
                     message: format!("not saved: {error}"),
                 }));
         }

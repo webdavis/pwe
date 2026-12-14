@@ -25,12 +25,15 @@ fn encode_fact(fact: &EnvironmentFact) -> String {
 }
 
 fn encode_failure(failure: &InspectionFailure) -> String {
-    format!(
-        r#"{{"subject":{},"key":{},"message":{}}}"#,
-        encode_subject(&failure.identity.subject),
-        text(&failure.identity.key),
-        text(&failure.message)
-    )
+    match &failure.identity {
+        Some(identity) => format!(
+            r#"{{"subject":{},"key":{},"message":{}}}"#,
+            encode_subject(&identity.subject),
+            text(&identity.key),
+            text(&failure.message)
+        ),
+        None => format!(r#"{{"message":{}}}"#, text(&failure.message)),
+    }
 }
 
 fn encode_subject(subject: &Subject) -> String {

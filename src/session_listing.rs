@@ -23,6 +23,9 @@ pub fn session_listing(saved: Result<Vec<SavedFact>, SourceFailure>, now: System
 }
 
 fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
+    if find(facts, "session.state").and_then(text) == Some("ended") {
+        return None;
+    }
     let state = find(facts, "agent.state")?;
     let state_word = text(state)?;
     Some(Agent::new(

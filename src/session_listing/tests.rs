@@ -142,3 +142,15 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() 
         (None, ago(5))
     );
 }
+
+#[test]
+fn a_live_session_with_no_agent_state_is_listed_as_unknown() {
+    let listing = session_listing(
+        Ok(vec![saved("01a2", "session.state", "live", ago(60))]),
+        now(),
+    );
+    assert_eq!(
+        (listing.agents[0].state.clone(), listing.agents[0].since),
+        (None, ago(60))
+    );
+}

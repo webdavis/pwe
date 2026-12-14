@@ -49,7 +49,7 @@ describe("PweEnvironmentInspector", () => {
     });
   });
 
-  test("turns a runner that fails into one failure saying why, never throwing", async () => {
+  test("turns a runner that fails into one unavailable failure saying why, never throwing", async () => {
     const { inspector, runner } = makeSUT();
     runner.run = async () => {
       throw new Error("pwe: command not found");
@@ -59,7 +59,7 @@ describe("PweEnvironmentInspector", () => {
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ kind: "unknown", message: "could not run pwe env list: pwe: command not found" }],
+      failures: [{ kind: "unavailable", message: "could not run pwe env list: pwe: command not found" }],
     });
   });
 });

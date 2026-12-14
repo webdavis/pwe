@@ -39,7 +39,7 @@ pub fn facts(event: &Event) -> Option<Vec<EnvironmentFact>> {
         "agent_start" => vec![state(event, "working")],
         "agent_end" => vec![state(event, "done")],
         "user_wait_start" => vec![state(event, "blocked"), wait(event)],
-        "user_wait_end" => vec![state(event, "working")],
+        "user_wait_end" => Vec::new(),
         "session_shutdown" => {
             vec![event.fact("session.state", FactValue::Text("ended".to_string()))]
         }
@@ -47,7 +47,7 @@ pub fn facts(event: &Event) -> Option<Vec<EnvironmentFact>> {
     })
 }
 
-fn state(event: &Event, state: &str) -> EnvironmentFact {
+pub fn state(event: &Event, state: &str) -> EnvironmentFact {
     event.fact("agent.state", FactValue::Text(state.to_string()))
 }
 
@@ -57,7 +57,7 @@ fn tool_call(event: &Event, state: &str) -> EnvironmentFact {
     event.fact("agent.tool_call", FactValue::Pieces(pieces))
 }
 
-fn wait(event: &Event) -> EnvironmentFact {
+pub fn wait(event: &Event) -> EnvironmentFact {
     event.fact(
         "agent.wait",
         FactValue::Pieces(named(event, ["reason", "call", "tool"])),

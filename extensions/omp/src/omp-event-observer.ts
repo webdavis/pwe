@@ -1,4 +1,5 @@
-import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { toHarnessEvent, type OmpPayload, type OmpSession } from "./harness-event-mapping.ts";
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
 
 const EVENTS = [
@@ -15,6 +16,21 @@ export class OmpEventObserver {
   constructor(private readonly reporter: HarnessEventReporter) {}
 
   observe(omp: Pick<ExtensionAPI, "on">): void {
-    for (const name of EVENTS) omp.on(name as "agent_start", () => {});
+    for (const name of EVENTS)
+      omp.on(name as "agent_start", (payload, ctx) => this.handle(name, payload as OmpPayload, ctx));
   }
+
+  private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void {
+    const event = toHarnessEvent(name, payload, sessionOf(ctx));
+    if (event) this.reporter.report(event);
+  }
+}
+
+function sessionOf(ctx: ExtensionContext): OmpSession {
+  return {
+    id: ctx.sessionManager.getSessionId(),
+    folder: ctx.cwd,
+    agent: ctx.agent,
+    parentSessionFile: ctx.sessionManager.getHeader()?.parentSession,
+  };
 }

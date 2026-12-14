@@ -13,7 +13,7 @@ pub struct Listing {
 }
 
 pub fn list(mut agents: Vec<Agent>, failures: Vec<String>, now: SystemTime) -> Listing {
-    agents.sort_by_key(|agent| (need(&agent.state), Reverse(agent.since)));
+    agents.sort_by_key(|agent| (need(agent.state.as_ref()), Reverse(agent.since)));
     Listing {
         agents,
         failures,
@@ -21,12 +21,13 @@ pub fn list(mut agents: Vec<Agent>, failures: Vec<String>, now: SystemTime) -> L
     }
 }
 
-fn need(state: &State) -> u8 {
+fn need(state: Option<&State>) -> u8 {
     match state {
-        State::Blocked => 0,
-        State::Error => 1,
-        State::Done => 2,
-        State::Working => 3,
-        State::Idle => 4,
+        Some(State::Blocked) => 0,
+        Some(State::Error) => 1,
+        Some(State::Done) => 2,
+        Some(State::Working) => 3,
+        Some(State::Idle) => 4,
+        None => 5,
     }
 }

@@ -29,7 +29,7 @@ pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
 
 fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS] {
     [
-        state_word(&agent.state).to_string(),
+        state_word(agent.state.as_ref()).to_string(),
         age(now, agent.since),
         printable(&agent.harness),
         agent
@@ -61,13 +61,14 @@ fn table(rows: &[[String; COLUMNS]]) -> String {
         .collect()
 }
 
-fn state_word(state: &State) -> &'static str {
+fn state_word(state: Option<&State>) -> &'static str {
     match state {
-        State::Idle => "idle",
-        State::Done => "done",
-        State::Working => "working",
-        State::Blocked => "blocked",
-        State::Error => "error",
+        Some(State::Idle) => "idle",
+        Some(State::Done) => "done",
+        Some(State::Working) => "working",
+        Some(State::Blocked) => "blocked",
+        Some(State::Error) => "error",
+        None => "unknown",
     }
 }
 

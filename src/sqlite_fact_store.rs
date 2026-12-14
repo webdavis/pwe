@@ -57,7 +57,13 @@ impl SQLiteFactStore {
     fn connection(&self) -> Result<&Connection, String> {
         self.connection
             .get_or_init(|| match &self.path {
-                Some(path) => prepared(Connection::open(path)),
+                Some(path) => {
+                    if let Some(folder) = path.parent() {
+                        std::fs::create_dir_all(folder)
+                            .map_err(|error| format!("saved facts: {error}"))?;
+                    }
+                    prepared(Connection::open(path))
+                }
                 None => Err("saved facts: no folder to keep them in".to_string()),
             })
             .as_ref()

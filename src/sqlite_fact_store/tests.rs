@@ -124,3 +124,17 @@ fn a_store_with_nowhere_to_keep_facts_says_so_each_time_it_is_asked() {
     assert_eq!(sut.retrieve(), Err(nowhere.clone()));
     assert_eq!(sut.insert(&[began("git.branch", "main", 1)]), Err(nowhere));
 }
+
+#[test]
+fn facts_kept_in_a_folder_that_did_not_exist_are_there_for_the_next_store() {
+    let folder = std::env::temp_dir().join(format!("pwe-saved-facts-{}", std::process::id()));
+    let path = folder.join("state/environment.sqlite");
+
+    let inserted =
+        SQLiteFactStore::at(Some(path.clone())).insert(&[began("git.branch", "main", 7)]);
+    let retrieved = SQLiteFactStore::at(Some(path)).retrieve();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(retrieved, Ok(vec![saved("git.branch", "main", 7, 7)]));
+}

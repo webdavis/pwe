@@ -12,6 +12,7 @@ export class UsageReporting {
 
   async notice(name: string, session: OmpSession, reader: UsageReader): Promise<void> {
     if (name !== "session_start" && name !== "agent_end") return;
+    if (session.agent?.kind === "sub") return;
     const report = await reader.read();
     for (const event of toUsageEvents(report!, session.id)) this.reporter.report(event);
   }

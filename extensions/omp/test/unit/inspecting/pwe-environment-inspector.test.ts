@@ -36,4 +36,16 @@ describe("PweEnvironmentInspector", () => {
 
     expect(inspection.facts.map((f) => f.key)).toEqual(["git.branch"]);
   });
+
+  test("turns a usage failure into one failure saying why", async () => {
+    const { inspector, runner } = makeSUT();
+    runner.outcome = { stdout: "", stderr: "error: unexpected argument '--output'\n", code: 2 };
+
+    const inspection = await inspector.inspect();
+
+    expect(inspection).toEqual({
+      facts: [],
+      failures: [{ message: "pwe env list exited 2: error: unexpected argument '--output'" }],
+    });
+  });
 });

@@ -34,7 +34,11 @@ fn agent(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Agent> {
                 .unwrap_or_default(),
         ),
         match state_word {
+            "idle" => State::Idle,
             "working" => State::Working,
+            "blocked" => State::Blocked,
+            "done" => State::Done,
+            "error" => State::Error,
             _ => return None,
         },
         state.since,

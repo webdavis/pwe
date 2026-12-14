@@ -55,5 +55,11 @@ fn fetch_returns_the_failure_of_its_command() {
     let runner = runner_answering(Err("git: not a repository"));
     let sut = make_sut(&runner);
 
-    assert_eq!(sut.fetch(), Err("git: not a repository".to_string()));
+    assert_eq!(
+        sut.fetch(),
+        Err(SourceFailure {
+            kind: FailureKind::Refused,
+            message: "git: not a repository".to_string()
+        })
+    );
 }

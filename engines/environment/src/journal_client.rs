@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentClient, FileReader};
+use crate::{EnvironmentClient, FailureKind, FileReader, SourceFailure};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -23,24 +23,23 @@ impl<'a> JournalEnvironmentClient<'a> {
 }
 
 impl EnvironmentClient for JournalEnvironmentClient<'_> {
-    fn fetch(&self) -> Result<String, String> {
-        let folder = self
-            .folder
-            .as_deref()
-            .ok_or("journals: no folder to read them from")?;
+    fn fetch(&self) -> Result<String, SourceFailure> {
+        let folder = self.folder.as_deref().ok_or_else(|| SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "journals: no folder to read them from".to_string(),
+        })?;
         let mut read = self.read.borrow().clone();
         let mut lines = String::new();
-        for name in self
-            .reader
-            .entries(folder)
-            .map_err(|failure| failure.message)?
-        {
+        for name in self.reader.entries(folder)? {
             let file = folder.join(&name);
             let offset = read.get(&name).copied().unwrap_or(0);
             let added = self
                 .reader
                 .read_from(&file, offset)
-                .map_err(|failure| format!("{}: {}", file.display(), failure.message))?;
+                .map_err(|failure| SourceFailure {
+                    message: format!("{}: {}", file.display(), failure.message),
+                    ..failure
+                })?;
             let whole = added
                 .iter()
                 .rposition(|byte| *byte == b'\n')

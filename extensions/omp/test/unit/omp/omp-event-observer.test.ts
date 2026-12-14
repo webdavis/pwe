@@ -48,4 +48,13 @@ describe("OmpEventObserver", () => {
 
     expect(reporter.reported).toEqual([{ session: "01c3", event: "session_start", folder: "/work" }]);
   });
+
+  test("never throws from a handler", () => {
+    const { omp, reporter } = makeSUT();
+    reporter.report = () => {
+      throw new Error("reporter broke");
+    };
+
+    expect(() => omp.emit("agent_start")).not.toThrow();
+  });
 });

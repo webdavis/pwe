@@ -45,7 +45,7 @@ describe("PweEnvironmentInspector", () => {
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ message: "pwe env list exited 2: error: unexpected argument '--output'" }],
+      failures: [{ kind: "unknown", message: "pwe env list exited 2: error: unexpected argument '--output'" }],
     });
   });
 
@@ -59,7 +59,7 @@ describe("PweEnvironmentInspector", () => {
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ message: "could not run pwe env list: pwe: command not found" }],
+      failures: [{ kind: "unknown", message: "could not run pwe env list: pwe: command not found" }],
     });
   });
 });

@@ -1,6 +1,7 @@
 {
   "data": {
     "mine": {
+      "issueCount": 3,
       "nodes": [
         {
           "repository": {
@@ -72,6 +73,7 @@
       ]
     },
     "reviewing": {
+      "issueCount": 0,
       "nodes": []
     }
   }

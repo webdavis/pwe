@@ -39,7 +39,11 @@ fn pull_request(number: u64) -> Value {
 }
 
 fn answer(mine: Vec<Value>, reviewing: Vec<Value>) -> String {
-    json!({"data": {"mine": {"nodes": mine}, "reviewing": {"nodes": reviewing}}}).to_string()
+    json!({"data": {
+        "mine": {"issueCount": mine.len(), "nodes": mine},
+        "reviewing": {"issueCount": reviewing.len(), "nodes": reviewing}
+    }})
+    .to_string()
 }
 
 fn mapped(answer: &str) -> Inspection {
@@ -222,4 +226,33 @@ fn what_github_reports_is_about_pull_requests() {
         path: "/work".to_string(),
     }));
     assert!(!reports(&Subject::Machine));
+}
+
+#[test]
+fn pull_requests_beyond_what_one_answer_holds_are_reported_as_lost_beside_those_read() {
+    let one = answer(vec![pull_request(25)], vec![]);
+    let mut counted: Value = serde_json::from_str(&one).unwrap();
+    counted["data"]["mine"]["issueCount"] = json!(112);
+    counted["data"]["reviewing"]["issueCount"] = json!(3);
+
+    let inspection = mapped(&counted.to_string());
+
+    assert_eq!(inspection.facts, mapped(&one).facts);
+    assert_eq!(
+        inspection.failures,
+        vec![
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Lost,
+                message: "gh api graphql: 111 of 112 of my open pull requests left out"
+                    .to_string(),
+            },
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Lost,
+                message: "gh api graphql: 3 of 3 open pull requests where my review is requested left out"
+                    .to_string(),
+            },
+        ]
+    );
 }

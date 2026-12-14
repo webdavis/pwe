@@ -1,0 +1,56 @@
+use super::JournalEnvironmentClient;
+use crate::{EnvironmentClient, FileReader};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+struct ReaderFake {
+    files: RefCell<BTreeMap<String, Result<String, String>>>,
+}
+
+impl ReaderFake {
+    fn holding(files: &[(&str, &str)]) -> Self {
+        let reader = Self {
+            files: RefCell::new(BTreeMap::new()),
+        };
+        for (name, content) in files {
+            reader.write(name, content);
+        }
+        reader
+    }
+
+    fn write(&self, name: &str, content: &str) {
+        self.files
+            .borrow_mut()
+            .insert(name.to_string(), Ok(content.to_string()));
+    }
+}
+
+impl FileReader for ReaderFake {
+    fn entries(&self, folder: &Path) -> Result<Vec<String>, String> {
+        assert_eq!(folder, Path::new("/journal"));
+        Ok(self.files.borrow().keys().cloned().collect())
+    }
+
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, String> {
+        let name = file
+            .strip_prefix("/journal")
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let content = self.files.borrow()[&name].clone()?;
+        Ok(content.as_bytes()[offset as usize..].to_vec())
+    }
+}
+
+fn make_sut(reader: &ReaderFake) -> JournalEnvironmentClient<'_> {
+    JournalEnvironmentClient::new(reader, PathBuf::from("/journal"))
+}
+
+#[test]
+fn fetch_returns_the_lines_of_every_journal_in_name_order() {
+    let reader = ReaderFake::holding(&[("b.jsonl", "three\n"), ("a.jsonl", "one\ntwo\n")]);
+    let sut = make_sut(&reader);
+
+    assert_eq!(sut.fetch(), Ok("one\ntwo\nthree\n".to_string()));
+}

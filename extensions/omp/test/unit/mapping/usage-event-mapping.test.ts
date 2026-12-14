@@ -45,4 +45,12 @@ describe("toUsageEvents", () => {
       ["id", "used_percent", "duration_ms"],
     ]);
   });
+
+  test("gives the used share as an unrounded percent", () => {
+    const limits = [{ window: { id: "7d", durationMs: 604_800_000 }, usedFraction: 0.055 }];
+
+    const [event] = toUsageEvents({ accounts: [anAccount({ limits })] }, "01a2");
+
+    expect(event!.event === "usage" && event!.windows[0]!.used_percent).toBe(5.5);
+  });
 });

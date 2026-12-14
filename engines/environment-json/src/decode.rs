@@ -40,6 +40,10 @@ fn subject(json: &Value) -> Option<Subject> {
             path: part("path")?,
         }),
         "machine" => Some(Subject::Machine),
+        "pull_request" => Some(Subject::PullRequest {
+            repository: part("repository")?,
+            number: json.get("number")?.as_u64()?,
+        }),
         "session" => Some(Subject::Session {
             harness: part("harness")?,
             session: part("session")?,

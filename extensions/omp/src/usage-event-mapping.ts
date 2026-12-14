@@ -11,10 +11,10 @@ export function toUsageEvents(report: UsageReport, session: string): HarnessEven
     in_use: true,
     windows: account.limits.map((limit) => ({
       id: limit.window!.id,
-      tier: limit.tier,
+      ...(limit.tier === undefined ? {} : { tier: limit.tier }),
       used_percent: limit.usedFraction! * 100,
       duration_ms: limit.window!.durationMs,
-      resets_at_ms: limit.window!.resetsAtMs,
+      ...(limit.window!.resetsAtMs === undefined ? {} : { resets_at_ms: limit.window!.resetsAtMs }),
     })),
   }));
 }

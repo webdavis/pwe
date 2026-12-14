@@ -19,6 +19,14 @@ export function toHarnessEvent(name: string, payload: OmpPayload, session: OmpSe
     return { session: session.id, event: name };
   if (name === "session_start") return sessionStart(session);
   if (name === "tool_execution_start") return toolStart(payload, session);
+  if (name === "tool_execution_end")
+    return {
+      session: session.id,
+      event: name,
+      call: String(payload.toolCallId),
+      tool: String(payload.toolName),
+      failed: payload.isError === true,
+    };
   return undefined;
 }
 

@@ -18,16 +18,18 @@ export function toHarnessEvent(name: string, payload: OmpPayload, session: OmpSe
   if (name === "agent_start" || name === "agent_end" || name === "session_shutdown")
     return { session: session.id, event: name };
   if (name === "session_start") return sessionStart(session);
-  if (name === "tool_execution_start") return toolStart(payload, session);
-  if (name === "tool_execution_end")
+  if (name !== "tool_execution_start" && name !== "tool_execution_end") return undefined;
+  const call = payload.toolCallId;
+  const tool = payload.toolName;
+  if (typeof call !== "string" || typeof tool !== "string")
     return {
       session: session.id,
-      event: name,
-      call: String(payload.toolCallId),
-      tool: String(payload.toolName),
-      failed: payload.isError === true,
+      event: "report_failed",
+      failed_event: name,
+      error: "omp gave no tool call id or tool name",
     };
-  return undefined;
+  if (name === "tool_execution_start") return toolStart(call, tool, payload, session);
+  return { session: session.id, event: name, call, tool, failed: payload.isError === true };
 }
 
 function sessionStart(session: OmpSession): HarnessEvent {
@@ -39,20 +41,8 @@ function sessionStart(session: OmpSession): HarnessEvent {
   return event;
 }
 
-function toolStart(payload: OmpPayload, session: OmpSession): HarnessEvent {
-  if (typeof payload.toolCallId !== "string" || typeof payload.toolName !== "string")
-    return {
-      session: session.id,
-      event: "report_failed",
-      failed_event: "tool_execution_start",
-      error: "omp gave no tool call id or tool name",
-    };
-  const event: HarnessEvent = {
-    session: session.id,
-    event: "tool_execution_start",
-    call: payload.toolCallId,
-    tool: payload.toolName,
-  };
+function toolStart(call: string, tool: string, payload: OmpPayload, session: OmpSession): HarnessEvent {
+  const event: HarnessEvent = { session: session.id, event: "tool_execution_start", call, tool };
   const command = (payload.args as { command?: unknown } | undefined)?.command;
   if (payload.toolName === "bash" && typeof command === "string") event.command = command;
   return event;

@@ -112,6 +112,17 @@ describe("toHarnessEvent", () => {
     });
   });
 
+  test("maps a tool_execution_end without a call id or tool name to a failed report", () => {
+    const event = toHarnessEvent("tool_execution_end", { toolCallId: "toolu_1", isError: false }, mainSession);
+
+    expect(event).toEqual({
+      session: "01a2",
+      event: "report_failed",
+      failed_event: "tool_execution_end",
+      error: "omp gave no tool call id or tool name",
+    });
+  });
+
   test("ignores events outside the journal's six", () => {
     expect(toHarnessEvent("turn_end", {}, mainSession)).toBeUndefined();
   });

@@ -3,3 +3,9 @@ pub enum Subject {
     Folder { path: String },
     Session { harness: String, session: String },
 }
+
+impl Subject {
+    pub fn is_session(&self) -> bool {
+        matches!(self, Subject::Session { .. })
+    }
+}

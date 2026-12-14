@@ -20,6 +20,7 @@ mod local_inspector;
 pub mod omp_event_fact_mapper;
 mod saved_fact;
 mod saving_inspector;
+mod scoped_inspector;
 mod subject;
 mod watch;
 
@@ -43,5 +44,6 @@ pub use journal_client::JournalEnvironmentClient;
 pub use local_inspector::LocalEnvironmentInspector;
 pub use saved_fact::{FactChange, SavedFact};
 pub use saving_inspector::SavingEnvironmentInspector;
+pub use scoped_inspector::ScopedEnvironmentInspector;
 pub use subject::Subject;
 pub use watch::{EnvironmentWatch, Pause, WatchLog};

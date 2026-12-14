@@ -1,4 +1,6 @@
-use crate::{EnvironmentFact, FactIdentity, FactValue, Inspection, InspectionFailure, Subject};
+use environment::{
+    EnvironmentFact, FactIdentity, FactValue, Inspection, InspectionFailure, Subject,
+};
 use std::time::SystemTime;
 
 pub fn identity(key: &str) -> FactIdentity {

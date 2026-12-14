@@ -1,0 +1,206 @@
+use super::HarnessEventEnvironmentQuery;
+use environment::{
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject,
+};
+use std::time::{Duration, SystemTime};
+
+fn map(lines: &str) -> Inspection {
+    HarnessEventEnvironmentQuery::default().map(lines, SystemTime::UNIX_EPOCH)
+}
+
+fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
+    format!(
+        r#"{{"version":1,"sequence":{sequence},"at_ms":{at_ms},"harness":"omp","session":"{session}",{rest}}}"#
+    ) + "\n"
+}
+
+fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: session.to_string(),
+            },
+            key: key.to_string(),
+        },
+        value,
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
+    }
+}
+
+fn failure(message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        message: message.to_string(),
+    }
+}
+
+fn text(value: &str) -> FactValue {
+    FactValue::Text(value.to_string())
+}
+
+#[test]
+fn it_names_no_one_fact() {
+    assert_eq!(
+        HarnessEventEnvironmentQuery::default().sole_identity(),
+        None
+    );
+}
+
+#[test]
+fn a_fact_is_about_the_session_of_the_harness_the_line_names() {
+    let inspection = map(
+        r#"{"version":1,"sequence":1,"at_ms":6000,"harness":"claude","session":"c9","event":"agent_start"}"#,
+    );
+
+    assert_eq!(
+        inspection.facts,
+        vec![EnvironmentFact {
+            identity: FactIdentity {
+                subject: Subject::Session {
+                    harness: "claude".to_string(),
+                    session: "c9".to_string(),
+                },
+                key: "agent.state".to_string(),
+            },
+            value: text("working"),
+            observed: SystemTime::UNIX_EPOCH + Duration::from_millis(6_000),
+        }]
+    );
+}
+
+#[test]
+fn a_line_without_a_harness_is_reported_and_the_other_lines_are_still_read() {
+    let lines = r#"{"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
+        .to_string()
+        + "\n"
+        + &line(2, 6_100, "01a2", r#""event":"agent_end""#);
+
+    let inspection = map(&lines);
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact("01a2", "agent.state", text("done"), 6_100)]
+    );
+    assert_eq!(
+        inspection.failures,
+        vec![failure(
+            r#"journal: unreadable line: {"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
+        )]
+    );
+}
+
+#[test]
+fn a_line_it_cannot_read_is_reported_and_the_other_lines_are_still_read() {
+    let lines = "{\"version\":1,\"sequ\n".to_string()
+        + &line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + "\n"
+        + r#"{"version":1,"sequence":2,"at_ms":6100,"harness":"omp","event":"agent_end"}"#
+        + "\n";
+
+    let inspection = map(&lines);
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact("01a2", "agent.state", text("working"), 6_000)]
+    );
+    assert_eq!(
+        inspection.failures,
+        vec![
+            failure(r#"journal: unreadable line: {"version":1,"sequ"#),
+            failure(
+                r#"journal: unreadable line: {"version":1,"sequence":2,"at_ms":6100,"harness":"omp","event":"agent_end"}"#
+            ),
+        ]
+    );
+}
+
+#[test]
+fn an_event_or_a_version_it_does_not_know_is_reported_by_name() {
+    let lines = line(1, 6_000, "01a2", r#""event":"mode_change""#)
+        + r#"{"version":2,"sequence":2,"at_ms":6100,"harness":"omp","session":"01a2","event":"agent_end"}"#
+        + "\n";
+
+    let inspection = map(&lines);
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![
+            failure("journal: unknown event \"mode_change\""),
+            failure("journal: unknown version 2"),
+        ]
+    );
+}
+
+#[test]
+fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_error() {
+    let inspection = map(&line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"tool_execution_start","error":"no tool call id""#,
+    ));
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![failure(
+            r#"journal: omp session 01a2 could not report "tool_execution_start": "no tool call id""#
+        )]
+    );
+}
+
+#[test]
+fn events_missing_from_a_session_are_reported_by_their_numbers() {
+    let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(7, 6_050, "01b7", r#""event":"agent_start""#)
+        + &line(4, 6_100, "01a2", r#""event":"agent_end""#)
+        + &line(5, 6_200, "01a2", r#""event":"agent_start""#);
+
+    let inspection = map(&lines);
+
+    assert_eq!(inspection.facts.len(), 4);
+    assert_eq!(
+        inspection.failures,
+        vec![failure("journal: session 01a2 lost events 2 to 3")]
+    );
+}
+
+#[test]
+fn events_lost_between_two_reads_are_reported_by_their_numbers() {
+    let query = HarnessEventEnvironmentQuery::default();
+    query.map(
+        &line(1, 6_000, "01a2", r#""event":"agent_start""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    let inspection = query.map(
+        &line(3, 6_100, "01a2", r#""event":"agent_end""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(
+        inspection.failures,
+        vec![failure("journal: session 01a2 lost events 2 to 2")]
+    );
+}
+
+#[test]
+fn what_harnesses_report_is_about_sessions_and_accounts() {
+    let reports = HarnessEventEnvironmentQuery::reports;
+
+    assert!(reports(&Subject::Account {
+        provider: "anthropic".to_string(),
+        account: "me@example.com".to_string(),
+    }));
+    assert!(reports(&Subject::Session {
+        harness: "omp".to_string(),
+        session: "01a2".to_string(),
+    }));
+    assert!(!reports(&Subject::Folder {
+        path: "/work".to_string(),
+    }));
+    assert!(!reports(&Subject::Machine));
+}

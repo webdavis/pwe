@@ -1,5 +1,5 @@
 use super::{encode, encode_history};
-use crate::{
+use environment::{
     EnvironmentFact, FactIdentity, FactValue, Inspection, InspectionFailure, SavedFact, Subject,
 };
 use std::collections::BTreeMap;

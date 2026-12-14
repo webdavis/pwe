@@ -1,17 +1,32 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentQuery, FactIdentity, Inspection, machine};
+use crate::machine;
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentQuery, FactIdentity, Inspection,
+};
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];
+const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];
 
 const KEY: &str = "machine.storage";
 
-pub struct MachineStorageQuery;
+pub struct MachineStorageEnvironmentQuery;
 
-impl EnvironmentQuery for MachineStorageQuery {
-    fn names(&self) -> Option<FactIdentity> {
+impl MachineStorageEnvironmentQuery {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
+
+impl EnvironmentQuery for MachineStorageEnvironmentQuery {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

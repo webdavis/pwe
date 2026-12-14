@@ -1,5 +1,5 @@
-use super::MachineStorageQuery;
-use crate::{
+use super::MachineStorageEnvironmentQuery;
+use environment::{
     EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
 };
@@ -15,7 +15,7 @@ fn named() -> FactIdentity {
 
 #[test]
 fn map_reads_the_volume_df_printed_as_bytes_in_all_free_and_in_use() {
-    let inspection = MachineStorageQuery.map("Filesystem     1K-blocks      Used Available Use% Mounted on\n/dev/disk3s5   971298980 452333836 518965144  47% /System/Volumes/Data\n", SystemTime::UNIX_EPOCH);
+    let inspection = MachineStorageEnvironmentQuery.map("Filesystem     1K-blocks      Used Available Use% Mounted on\n/dev/disk3s5   971298980 452333836 518965144  47% /System/Volumes/Data\n", SystemTime::UNIX_EPOCH);
 
     assert_eq!(
         inspection,
@@ -50,9 +50,12 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_storage_of_this_machine(
         "Filesystem 1K-blocks Used Available\n",
         "Filesystem 1K-blocks Used Available\n/dev/disk3s5 lots 1 2\n",
     ] {
-        let inspection = MachineStorageQuery.map(answer, SystemTime::UNIX_EPOCH);
+        let inspection = MachineStorageEnvironmentQuery.map(answer, SystemTime::UNIX_EPOCH);
 
-        assert_eq!(MachineStorageQuery.names(), Some(named()));
+        assert_eq!(
+            MachineStorageEnvironmentQuery.sole_identity(),
+            Some(named())
+        );
         assert_eq!(
             inspection.failures,
             vec![InspectionFailure {

@@ -1,0 +1,124 @@
+mod session_events;
+#[cfg(test)]
+mod tests;
+mod usage_events;
+
+use environment::{
+    EnvironmentFact, EnvironmentQuery, FactIdentity, FactValue, Inspection, InspectionFailure,
+    Subject, from_milliseconds,
+};
+use serde_json::Value;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::time::SystemTime;
+
+#[derive(Default)]
+pub struct HarnessEventEnvironmentQuery {
+    numbered: RefCell<HashMap<(String, String), u64>>,
+}
+
+impl HarnessEventEnvironmentQuery {
+    pub fn reports(subject: &Subject) -> bool {
+        matches!(subject, Subject::Session { .. } | Subject::Account { .. })
+    }
+}
+
+impl EnvironmentQuery for HarnessEventEnvironmentQuery {
+    fn sole_identity(&self) -> Option<FactIdentity> {
+        None
+    }
+
+    fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
+        let mut inspection = Inspection::default();
+        let mut numbered = self.numbered.borrow_mut();
+        for line in answer.lines().filter(|line| !line.trim().is_empty()) {
+            let event = Event::read(line);
+            if let Some(event) = &event {
+                let last = numbered.insert(
+                    (event.harness.clone(), event.session.clone()),
+                    event.sequence,
+                );
+                if let Some(last) = last.filter(|last| event.sequence > last + 1) {
+                    inspection.failures.push(InspectionFailure {
+                        identity: None,
+                        message: format!(
+                            "journal: session {} lost events {} to {}",
+                            event.session,
+                            last + 1,
+                            event.sequence - 1
+                        ),
+                    });
+                }
+            }
+            let read = event
+                .ok_or_else(|| format!("unreadable line: {line}"))
+                .and_then(|event| event.facts());
+            match read {
+                Ok(facts) => inspection.facts.extend(facts),
+                Err(trouble) => inspection.failures.push(InspectionFailure {
+                    identity: None,
+                    message: format!("journal: {trouble}"),
+                }),
+            }
+        }
+        inspection
+    }
+}
+
+struct Event {
+    json: Value,
+    harness: String,
+    session: String,
+    sequence: u64,
+    observed: SystemTime,
+}
+
+impl Event {
+    fn read(line: &str) -> Option<Self> {
+        let json: Value = serde_json::from_str(line).ok()?;
+        Some(Self {
+            harness: json.get("harness")?.as_str()?.to_string(),
+            session: json.get("session")?.as_str()?.to_string(),
+            sequence: json.get("sequence")?.as_u64()?,
+            observed: from_milliseconds(json.get("at_ms")?.as_u64()?),
+            json,
+        })
+    }
+
+    fn text(&self, name: &str) -> Option<&str> {
+        self.json.get(name)?.as_str()
+    }
+
+    fn fact(&self, key: &str, value: FactValue) -> EnvironmentFact {
+        EnvironmentFact {
+            identity: FactIdentity {
+                subject: Subject::Session {
+                    harness: self.harness.clone(),
+                    session: self.session.clone(),
+                },
+                key: key.to_string(),
+            },
+            value,
+            observed: self.observed,
+        }
+    }
+
+    fn facts(&self) -> Result<Vec<EnvironmentFact>, String> {
+        let version = self.json.get("version").unwrap_or(&Value::Null);
+        if version.as_u64() != Some(1) {
+            return Err(format!("unknown version {version}"));
+        }
+        match self.text("event") {
+            Some("usage") => usage_events::facts(self),
+            Some("report_failed") => Err(format!(
+                "{} session {} could not report {}: {}",
+                self.harness,
+                self.session,
+                self.json.get("failed_event").unwrap_or(&Value::Null),
+                self.json.get("error").unwrap_or(&Value::Null)
+            )),
+            other => session_events::facts(self)
+                .ok_or_else(|| format!("unknown event \"{}\"", other.unwrap_or_default())),
+        }
+    }
+}

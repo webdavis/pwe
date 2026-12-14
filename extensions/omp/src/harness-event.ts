@@ -9,6 +9,7 @@ export interface UsageEventWindow {
 export type HarnessEvent =
   | { session: string; event: "agent_start" | "session_shutdown" }
   | { session: string; event: "agent_end"; outcome: "done" }
+  | { session: string; event: "agent_end"; outcome: "error"; error: string }
   | { session: string; event: "session_start"; folder: string; agent?: string; parent?: string }
   | { session: string; event: "tool_execution_start"; call: string; tool: string; command?: string }
   | { session: string; event: "tool_execution_end"; call: string; tool: string; failed: boolean }

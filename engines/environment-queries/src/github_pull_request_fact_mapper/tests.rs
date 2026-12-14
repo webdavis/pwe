@@ -212,3 +212,14 @@ fn an_answer_it_cannot_understand_is_unreadable() {
         );
     }
 }
+
+#[test]
+fn what_github_reports_is_about_pull_requests() {
+    let reports = GitHubPullRequestEnvironmentFactMapper::reports;
+
+    assert!(reports(&lantern(25)));
+    assert!(!reports(&Subject::Folder {
+        path: "/work".to_string(),
+    }));
+    assert!(!reports(&Subject::Machine));
+}

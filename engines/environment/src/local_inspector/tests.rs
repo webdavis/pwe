@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
-    Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity,
-    FactStore, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
-    SavingEnvironmentInspector, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity, FactStore,
+    FactValue, FailureKind, Inspection, InspectionFailure, SavedFact, SavingEnvironmentInspector,
+    SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -21,14 +21,6 @@ impl FactStore for StoreStub {
         _changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>,
     ) -> Result<(), SourceFailure> {
         Ok(())
-    }
-}
-
-struct FixedClock;
-
-impl Clock for FixedClock {
-    fn now(&self) -> SystemTime {
-        at(1_000)
     }
 }
 
@@ -68,7 +60,7 @@ fn make_sut(store: &StoreStub) -> LocalEnvironmentInspector<'_> {
         policy: FactCachePolicy {
             max_age: Duration::from_secs(100),
         },
-        clock: &FixedClock,
+        current_time: &|| at(1_000),
     }
 }
 
@@ -209,7 +201,7 @@ fn a_pull_request_github_stopped_listing_is_left_out_while_one_it_lists_again_st
     let sut = LocalEnvironmentInspector {
         store: &store,
         policy,
-        clock: &FixedClock,
+        current_time: &|| at(1_000),
     };
 
     let inspection = sut.inspect();

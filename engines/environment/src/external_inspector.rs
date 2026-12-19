@@ -2,20 +2,20 @@
 mod tests;
 
 use crate::{
-    Clock, EnvironmentClient, EnvironmentFactMapper, EnvironmentInspector, Inspection,
-    InspectionFailure,
+    EnvironmentClient, EnvironmentFactMapper, EnvironmentInspector, Inspection, InspectionFailure,
 };
+use std::time::SystemTime;
 
 pub struct ExternalEnvironmentInspector<'a> {
     pub client: &'a dyn EnvironmentClient,
     pub mapper: &'a dyn EnvironmentFactMapper,
-    pub clock: &'a dyn Clock,
+    pub current_time: &'a dyn Fn() -> SystemTime,
 }
 
 impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
         match self.client.fetch() {
-            Ok(answer) => self.mapper.map(&answer, self.clock.now()),
+            Ok(answer) => self.mapper.map(&answer, (self.current_time)()),
             Err(failure) => Inspection {
                 facts: vec![],
                 failures: vec![InspectionFailure {

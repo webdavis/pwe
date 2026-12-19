@@ -1,7 +1,7 @@
 use super::ExternalEnvironmentInspector;
 use crate::{
-    Clock, EnvironmentClient, EnvironmentFact, EnvironmentFactMapper, EnvironmentInspector,
-    FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure, SourceFailure, Subject,
+    EnvironmentClient, EnvironmentFact, EnvironmentFactMapper, EnvironmentInspector, FactIdentity,
+    FactValue, FailureKind, Inspection, InspectionFailure, SourceFailure, Subject,
 };
 use std::cell::Cell;
 use std::time::{Duration, SystemTime};
@@ -15,14 +15,6 @@ impl EnvironmentClient for ClientSpy {
     fn fetch(&self) -> Result<String, SourceFailure> {
         self.fetches.set(self.fetches.get() + 1);
         self.answer.clone()
-    }
-}
-
-struct FixedClock;
-
-impl Clock for FixedClock {
-    fn now(&self) -> SystemTime {
-        now()
     }
 }
 
@@ -77,7 +69,7 @@ fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
     ExternalEnvironmentInspector {
         client,
         mapper: &AnswerFactMapper,
-        clock: &FixedClock,
+        current_time: &now,
     }
 }
 

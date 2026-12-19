@@ -16,15 +16,14 @@ mod session_listing;
 mod sqlite_fact_store;
 mod state_folder;
 mod stderr_watch_log;
-mod system_clock;
 
 use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    Clock, CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector,
-    FactCachePolicy, FactStore, FallbackEnvironmentInspector, JournalEnvironmentClient,
-    LocalEnvironmentInspector, SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
+    CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy,
+    FactStore, FallbackEnvironmentInspector, JournalEnvironmentClient, LocalEnvironmentInspector,
+    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
 use environment_queries::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -46,15 +45,14 @@ use session_listing::session_listing;
 use sqlite_fact_store::SQLiteFactStore;
 use state_folder::state_folder;
 use std::process::ExitCode;
+use std::time::SystemTime;
 use stderr_watch_log::StderrWatchLog;
-use system_clock::SystemClock;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let pwe = std::env::current_exe().ok();
     let home = std::env::home_dir();
     let runner = ProcessCommandRunner;
-    let clock = SystemClock;
     let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
         &runner,
         Subject::Folder {
@@ -66,32 +64,32 @@ fn main() -> ExitCode {
     let branch = ExternalEnvironmentInspector {
         client: &branch_client,
         mapper: &branch_mapper,
-        clock: &clock,
+        current_time: &SystemTime::now,
     };
     let (memory_client, memory_mapper) = MachineMemoryEnvironmentFactMapper::with_client(&runner);
     let memory = ExternalEnvironmentInspector {
         client: &memory_client,
         mapper: &memory_mapper,
-        clock: &clock,
+        current_time: &SystemTime::now,
     };
     let (swap_client, swap_mapper) = MachineSwapEnvironmentFactMapper::with_client(&runner);
     let swap = ExternalEnvironmentInspector {
         client: &swap_client,
         mapper: &swap_mapper,
-        clock: &clock,
+        current_time: &SystemTime::now,
     };
     let (load_client, load_mapper) = MachineLoadEnvironmentFactMapper::with_client(&runner);
     let load = ExternalEnvironmentInspector {
         client: &load_client,
         mapper: &load_mapper,
-        clock: &clock,
+        current_time: &SystemTime::now,
     };
     let (storage_client, storage_mapper) =
         MachineStorageEnvironmentFactMapper::with_client(&runner);
     let storage = ExternalEnvironmentInspector {
         client: &storage_client,
         mapper: &storage_mapper,
-        clock: &clock,
+        current_time: &SystemTime::now,
     };
     let environment = CompositeEnvironmentInspector {
         inspectors: &[&branch, &memory, &swap, &load, &storage],
@@ -108,7 +106,7 @@ fn main() -> ExitCode {
         session_listing(
             FactStore::retrieve(&facts),
             FactCachePolicy::ONE_DAY,
-            clock.now(),
+            SystemTime::now(),
         )
     };
     let agents = AgentCommand {
@@ -122,7 +120,7 @@ fn main() -> ExitCode {
     let remembered = LocalEnvironmentInspector {
         store: &facts,
         policy: FactCachePolicy::ONE_DAY,
-        clock: &clock,
+        current_time: &SystemTime::now,
     };
     let falling_back = FallbackEnvironmentInspector {
         primary: &saving,
@@ -135,7 +133,7 @@ fn main() -> ExitCode {
     let recent = LocalEnvironmentInspector {
         store: &facts,
         policy: FactCachePolicy::FIVE_MINUTES,
-        clock: &clock,
+        current_time: &SystemTime::now,
     };
     let pull_requests = ScopedEnvironmentInspector {
         inner: &recent,
@@ -159,7 +157,7 @@ fn main() -> ExitCode {
         let harnesses = ExternalEnvironmentInspector {
             client: &journals,
             mapper: &events,
-            clock: &clock,
+            current_time: &SystemTime::now,
         };
         let reported = CompositeEnvironmentInspector {
             inspectors: &[&harnesses],
@@ -182,7 +180,7 @@ fn main() -> ExitCode {
         let github = ExternalEnvironmentInspector {
             client: &github_client,
             mapper: &github_mapper,
-            clock: &clock,
+            current_time: &SystemTime::now,
         };
         let recording = SavingEnvironmentInspector {
             inner: &github,

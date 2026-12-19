@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::command::Answer;
+use crate::printable::printable;
 use agent::{Agent, Listing, State};
 use std::path::Path;
 use std::time::SystemTime;
@@ -87,10 +88,4 @@ fn shown_folder(folder: &Path, home: Option<&Path>) -> String {
         Some(inside) => format!("~/{}", inside.display()),
         None => folder.display().to_string(),
     }
-}
-
-fn printable(text: &str) -> String {
-    text.chars()
-        .filter(|character| !character.is_control())
-        .collect()
 }

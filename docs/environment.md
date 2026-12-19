@@ -1,6 +1,6 @@
 # Environment
 
-`pwe env list` prints the facts of the owner's development environment as JSON: branches, pull requests, what each agent is running. pwe holds every rule. A tool that shows the facts, such as the omp extension, holds none.
+`pwe env list --output json` prints the facts of the owner's development environment as JSON: branches, pull requests, what each agent is running. pwe holds every rule. A tool that shows the facts, such as the omp extension, holds none.
 
 `<Name>` is a trait. `name()` is a method or a plain function.
 
@@ -43,7 +43,7 @@ The core reads the time only through `<Clock>`, and reaches the machine only thr
 
 - **Machine**: `ProcessCommandRunner`, `SystemHTTPClient`, `LocalFileReader` and `SystemClock` implement the core's machine traits. They hold no rules.
 - **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table. It refuses a second fact with the same key and observed time.
-- **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>`.
+- **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>`. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` alone is a usage failure that names the flag.
 - **`main.rs`**: builds the real types and hands them to each other.
 - **The service**: a second program entry that asks a `SavingEnvironmentInspector` again and again, so facts are recorded while no one is asking. Its loop is a type with its own tests; the entry only builds and starts it.
 
@@ -68,7 +68,7 @@ Adding an agent program is one fact mapper file and that program's hooks.
 
 The extension shows pwe's facts inside omp and reports omp's events to pwe. It is written in TypeScript and holds no rules.
 
-- **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list` through `<CommandRunner>` (`OmpCommandRunner`) and decodes the JSON. A plain function turns facts into rows, and `EnvironmentPanel` draws them.
+- **Showing**: its own `<EnvironmentInspector>` has one implementation, `PweEnvironmentInspector`, which runs `pwe env list --output json` through `<CommandRunner>` (`OmpCommandRunner`) and decodes the JSON. A plain function turns facts into rows, and `EnvironmentPanel` draws them.
 - **Reporting**: `OmpEventObserver` listens to omp and hands each event to `<HarnessEventReporter>`. `JournalHarnessEventReporter` appends it to the journal through `<FileAppender>`.
 - **`index.ts`**: builds the real types and hands them to each other.
 
@@ -92,7 +92,6 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-6. `EnvCommand`: `pwe env list`, with `ProcessCommandRunner` and `SystemClock`.
 7. `<FactStore>`, `<FactHistory>`, `SQLiteFactStore`.
 8. `SavingEnvironmentInspector`.
 9. `LocalEnvironmentInspector`, `FactCachePolicy`, `FallbackEnvironmentInspector`.

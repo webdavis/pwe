@@ -9,3 +9,4 @@ default-members = [".", "engines/*"]
 
 [dependencies]
 agent = { path = "engines/agent" }
+environment = { path = "engines/environment" }

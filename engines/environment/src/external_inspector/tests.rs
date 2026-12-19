@@ -1,6 +1,7 @@
 use super::ExternalEnvironmentInspector;
 use crate::{
-    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity, Subject,
+    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity,
+    InspectionFailure, Subject,
 };
 use std::cell::Cell;
 use std::time::{Duration, SystemTime};
@@ -61,8 +62,19 @@ fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
     ExternalEnvironmentInspector {
         client,
         subject: folder(),
+        key: "answer",
         map: answer_as_fact,
         clock: &FixedClock,
+    }
+}
+
+fn failure(message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: FactIdentity {
+            subject: folder(),
+            key: "answer".to_string(),
+        },
+        message: message.to_string(),
     }
 }
 
@@ -90,7 +102,7 @@ fn inspect_returns_the_facts_mapped_from_the_answer_and_the_time() {
 }
 
 #[test]
-fn inspect_reports_a_failure_of_its_client() {
+fn inspect_reports_a_failure_of_its_client_with_the_fact_it_could_not_read() {
     let client = ClientSpy {
         fetches: Cell::new(0),
         answer: Err("git: not found".to_string()),
@@ -100,7 +112,7 @@ fn inspect_reports_a_failure_of_its_client() {
     let inspection = sut.inspect();
 
     assert_eq!(inspection.facts, vec![]);
-    assert_eq!(inspection.failures, vec!["git: not found".to_string()]);
+    assert_eq!(inspection.failures, vec![failure("git: not found")]);
 }
 
 fn unreadable(
@@ -121,7 +133,7 @@ fn inspect_reports_an_answer_its_map_cannot_read() {
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.failures, vec!["unreadable answer".to_string()]);
+    assert_eq!(inspection.failures, vec![failure("unreadable answer")]);
 }
 
 fn subject_as_fact(

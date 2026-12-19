@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { toHarnessEvents, type OmpPayload, type OmpSession } from "../../../src/harness-event-mapping.ts";
 import { JournalHarnessEventReporter } from "../../../src/journal-harness-event-reporter.ts";
-import { ClockStub } from "../../helpers/clock-stub.ts";
 import { FileAppenderSpy } from "../../helpers/file-appender-spy.ts";
 
 const contract = readFileSync(new URL("../../../../../contract/omp-events.jsonl", import.meta.url), "utf8")
@@ -54,8 +53,8 @@ const examples: [number, string, OmpPayload, OmpSession][] = [
 describe("the pinned omp events contract", () => {
   test("example payloads become exactly the contract's lines", () => {
     const appender = new FileAppenderSpy();
-    const clock = new ClockStub();
-    const reporter = new JournalHarnessEventReporter(appender, clock, "/state/pwe");
+    const clock = { time: 0 };
+    const reporter = new JournalHarnessEventReporter(appender, () => clock.time, "/state/pwe");
 
     for (const [time, name, payload, session] of examples) {
       clock.time = time;

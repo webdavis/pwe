@@ -1,11 +1,11 @@
-use service::Pause;
+use service::InspectionTrigger;
 use std::time::Duration;
 
-pub struct IntervalPause {
+pub struct IntervalInspectionTrigger {
     pub interval: Duration,
 }
 
-impl IntervalPause {
+impl IntervalInspectionTrigger {
     pub const EVERY_SECOND: Self = Self {
         interval: Duration::from_secs(1),
     };
@@ -15,7 +15,7 @@ impl IntervalPause {
     };
 }
 
-impl Pause for IntervalPause {
+impl InspectionTrigger for IntervalInspectionTrigger {
     fn wait(&self) -> bool {
         std::thread::sleep(self.interval);
         true

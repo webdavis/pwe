@@ -1,4 +1,4 @@
-use super::{EnvironmentWatch, Pause, WatchLog};
+use super::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};
 use environment::{EnvironmentInspector, FailureKind, Inspection, InspectionFailure};
 use std::cell::{Cell, RefCell};
 
@@ -24,11 +24,11 @@ impl EnvironmentInspector for InspectorSpy {
     }
 }
 
-struct PauseFake {
+struct InspectionTriggerFake {
     waits_left: Cell<usize>,
 }
 
-impl Pause for PauseFake {
+impl InspectionTrigger for InspectionTriggerFake {
     fn wait(&self) -> bool {
         let left = self.waits_left.get();
         self.waits_left.set(left.saturating_sub(1));
@@ -40,7 +40,7 @@ struct LogSpy {
     recorded: RefCell<Vec<Vec<InspectionFailure>>>,
 }
 
-impl WatchLog for LogSpy {
+impl InspectionFailureLog for LogSpy {
     fn record(&self, failures: &[InspectionFailure]) {
         self.recorded.borrow_mut().push(failures.to_vec());
     }
@@ -59,15 +59,15 @@ fn run(failing: Vec<Vec<&'static str>>, waits: usize) -> (usize, Vec<Vec<Inspect
         inspections: Cell::new(0),
         failing,
     };
-    let pause = PauseFake {
+    let trigger = InspectionTriggerFake {
         waits_left: Cell::new(waits),
     };
     let log = LogSpy {
         recorded: RefCell::new(vec![]),
     };
-    let sut = EnvironmentWatch {
+    let sut = EnvironmentMonitor {
         inspector: &inspector,
-        pause: &pause,
+        trigger: &trigger,
         log: &log,
     };
 
@@ -77,7 +77,7 @@ fn run(failing: Vec<Vec<&'static str>>, waits: usize) -> (usize, Vec<Vec<Inspect
 }
 
 #[test]
-fn run_inspects_once_and_again_after_each_pause_until_the_pause_says_stop() {
+fn run_inspects_once_and_again_after_each_trigger_until_the_trigger_says_stop() {
     let (inspections, _) = run(vec![], 2);
 
     assert_eq!(inspections, 3);

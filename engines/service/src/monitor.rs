@@ -3,21 +3,21 @@ mod tests;
 
 use environment::{EnvironmentInspector, InspectionFailure};
 
-pub trait Pause {
+pub trait InspectionTrigger {
     fn wait(&self) -> bool;
 }
 
-pub trait WatchLog {
+pub trait InspectionFailureLog {
     fn record(&self, failures: &[InspectionFailure]);
 }
 
-pub struct EnvironmentWatch<'a> {
+pub struct EnvironmentMonitor<'a> {
     pub inspector: &'a dyn EnvironmentInspector,
-    pub pause: &'a dyn Pause,
-    pub log: &'a dyn WatchLog,
+    pub trigger: &'a dyn InspectionTrigger,
+    pub log: &'a dyn InspectionFailureLog,
 }
 
-impl EnvironmentWatch<'_> {
+impl EnvironmentMonitor<'_> {
     pub fn run(&self) {
         let mut last = vec![];
         loop {
@@ -26,7 +26,7 @@ impl EnvironmentWatch<'_> {
                 self.log.record(&failures);
                 last = failures;
             }
-            if !self.pause.wait() {
+            if !self.trigger.wait() {
                 return;
             }
         }

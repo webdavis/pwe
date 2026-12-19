@@ -4,7 +4,7 @@ mod agent_view;
 mod command;
 mod env_command;
 mod failure_line;
-mod interval_pause;
+mod interval_inspection_trigger;
 mod local_file_reader;
 mod printable;
 mod process_command_runner;
@@ -15,7 +15,7 @@ mod service_command;
 mod session_listing;
 mod sqlite_fact_store;
 mod state_folder;
-mod stderr_watch_log;
+mod stderr_inspection_failure_log;
 
 use agent_command::AgentCommand;
 use command::Commands;
@@ -34,20 +34,20 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
-use interval_pause::IntervalPause;
+use interval_inspection_trigger::IntervalInspectionTrigger;
 use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
 use rex_session_start::RexSessionStart;
-use service::EnvironmentWatch;
+use service::EnvironmentMonitor;
 use service_command::ServiceCommand;
 use session_listing::session_listing;
 use sqlite_fact_store::SQLiteFactStore;
 use state_folder::state_folder;
 use std::process::ExitCode;
 use std::time::SystemTime;
-use stderr_watch_log::StderrWatchLog;
+use stderr_inspection_failure_log::StderrInspectionFailureLog;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -166,10 +166,10 @@ fn main() -> ExitCode {
             current_time: &SystemTime::now,
         };
         let recording = || remembered.save(reported.inspect());
-        EnvironmentWatch {
+        EnvironmentMonitor {
             inspector: &recording,
-            pause: &IntervalPause::EVERY_SECOND,
-            log: &StderrWatchLog,
+            trigger: &IntervalInspectionTrigger::EVERY_SECOND,
+            log: &StderrInspectionFailureLog,
         }
         .run();
     };
@@ -188,10 +188,10 @@ fn main() -> ExitCode {
             current_time: &SystemTime::now,
         };
         let recording = || recent.save(github.inspect());
-        EnvironmentWatch {
+        EnvironmentMonitor {
             inspector: &recording,
-            pause: &IntervalPause::EVERY_FIFTEEN_SECONDS,
-            log: &StderrWatchLog,
+            trigger: &IntervalInspectionTrigger::EVERY_FIFTEEN_SECONDS,
+            log: &StderrInspectionFailureLog,
         }
         .run();
     };

@@ -35,8 +35,8 @@ Six inspectors implement `<EnvironmentInspector>`:
 
 | Inspector | Built from | What `inspect()` does |
 | --- | --- | --- |
-| `ExternalEnvironmentInspector` | a client, a fact mapper, a clock | Fetches, then has the fact mapper map the answer. A fetch that fails is reported with the fact the fact mapper names. |
-| `LocalEnvironmentInspector` | a store, a policy, a clock | Returns the saved facts the policy allows, each observed when it was last seen. |
+| `ExternalEnvironmentInspector` | a client, a fact mapper, the current time as a function | Fetches, then has the fact mapper map the answer. A fetch that fails is reported with the fact the fact mapper names. |
+| `LocalEnvironmentInspector` | a store, a policy, the current time as a function | Returns the saved facts the policy allows, each observed when it was last seen. |
 | `CompositeEnvironmentInspector` | many inspectors | Asks each and returns every fact. One that fails does not hide the others. |
 | `SavingEnvironmentInspector` | an inspector, a store | Asks the inspector. Saves a value that began, continues a saved value found again, and saves nothing for a fact no newer than the saved one. A fact it could not save is still returned, beside a failure that names it. |
 | `ScopedEnvironmentInspector` | an inspector, a scope | Keeps the facts, and the failures that name a fact, whose subject is in its scope. |
@@ -44,7 +44,7 @@ Six inspectors implement `<EnvironmentInspector>`:
 
 The last four hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
 
-The core reads the time only through `<Clock>`, and reaches the machine only through `<CommandRunner>` and `<FileReader>`.
+The core reads the time only through the function it is handed, `SystemTime::now` in `main.rs`, and reaches the machine only through `<CommandRunner>` and `<FileReader>`.
 
 ## Failures
 
@@ -93,7 +93,7 @@ GitHub lists only what is open now: a pull request that closes, merges or no lon
 
 ## The program
 
-- **Machine**: `ProcessCommandRunner`, `LocalFileReader`, `SystemClock`, `IntervalPause` and `StderrWatchLog` implement the core's machine traits. They hold no rules.
+- **Machine**: `ProcessCommandRunner`, `LocalFileReader`, `IntervalPause` and `StderrWatchLog` implement the core's machine traits. They hold no rules.
 - **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table, in `environment.sqlite` in the state folder. It opens the file the first time it is asked, so a command that reads no facts makes no file. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`, inside the store's write transaction.
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>` for `pwe env list` and one `<FactHistory>` for `pwe env history`, which prints every value each fact has held, oldest first. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` or `pwe env history` alone is a usage failure that names the flag.
 - **Agents**: the facts are the one source of agent state. `pwe agent list` reads the newest saved facts through `<FactStore>`, and `session_listing()`, a plain function in the program, turns each live session into the agent core's `Agent`: its harness, folder, `agent.state` and since when, its session, a subagent's name and parent, what a blocked agent waits for and an agent's error. A session last heard from longer ago than the `FactCachePolicy` allows is listed with no state, since it was last heard from, because a harness that is killed never reports `ended`. `docs/architecture.md` holds the rules.

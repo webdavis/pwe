@@ -2,19 +2,20 @@
 mod tests;
 
 use crate::{
-    Clock, EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactStore, Inspection,
+    EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactStore, Inspection,
     InspectionFailure,
 };
+use std::time::SystemTime;
 
 pub struct LocalEnvironmentInspector<'a> {
     pub store: &'a dyn FactStore,
     pub policy: FactCachePolicy,
-    pub clock: &'a dyn Clock,
+    pub current_time: &'a dyn Fn() -> SystemTime,
 }
 
 impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
     fn inspect(&self) -> Inspection {
-        let now = self.clock.now();
+        let now = (self.current_time)();
         match self.store.retrieve() {
             Ok(saved) => Inspection {
                 facts: saved

@@ -17,22 +17,21 @@ mod session_listing;
 mod sqlite_fact_store;
 mod state_folder;
 mod stderr_watch_log;
-mod system_clock;
 
 use composition_root::CompositionRoot;
 use interval_pause::IntervalPause;
 use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
 use std::process::ExitCode;
+use std::time::SystemTime;
 use stderr_watch_log::StderrWatchLog;
-use system_clock::SystemClock;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let answer = CompositionRoot {
         runner: &ProcessCommandRunner,
         reader: &LocalFileReader,
-        clock: &SystemClock,
+        current_time: &SystemTime::now,
         log: &StderrWatchLog,
         interval_pause: &|interval| Box::new(IntervalPause { interval }),
         pwe: std::env::current_exe().ok(),

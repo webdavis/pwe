@@ -189,7 +189,7 @@ fn main() -> ExitCode {
         let recording = || recent.save(github.inspect());
         EnvironmentWatch {
             inspector: &recording,
-            pause: &IntervalPause::EVERY_MINUTE,
+            pause: &IntervalPause::EVERY_FIFTEEN_SECONDS,
             log: &StderrWatchLog,
         }
         .run();

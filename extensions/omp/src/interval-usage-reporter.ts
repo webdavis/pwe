@@ -1,4 +1,3 @@
-import type { Clock } from "./clock.ts";
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
 import { toUsageEvents } from "./usage-event-mapping.ts";
 import type { UsageReader } from "./usage-reader.ts";
@@ -11,11 +10,11 @@ export class IntervalUsageReporter implements UsageReporter {
 
   constructor(
     private readonly reporter: HarnessEventReporter,
-    private readonly clock: Clock,
+    private readonly currentTime: () => number,
   ) {}
 
   async report(session: string, reader: UsageReader): Promise<void> {
-    const now = this.clock.now();
+    const now = this.currentTime();
     if (now - this.lastReadMs < INTERVAL_MS) return;
     this.lastReadMs = now;
     const report = await reader.read();

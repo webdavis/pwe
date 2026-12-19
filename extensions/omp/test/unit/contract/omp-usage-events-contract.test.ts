@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { JournalHarnessEventReporter } from "../../../src/journal-harness-event-reporter.ts";
 import { toUsageEvents } from "../../../src/usage-event-mapping.ts";
 import type { UsageReport } from "../../../src/usage-report.ts";
-import { ClockStub } from "../../helpers/clock-stub.ts";
 import { FileAppenderSpy } from "../../helpers/file-appender-spy.ts";
 
 const contract = readFileSync(new URL("../../../../../contract/omp-usage-events.jsonl", import.meta.url), "utf8")
@@ -37,8 +36,8 @@ const example: UsageReport = {
 describe("the pinned omp usage events contract", () => {
   test("an example usage report becomes exactly the contract's lines", () => {
     const appender = new FileAppenderSpy();
-    const clock = new ClockStub();
-    const reporter = new JournalHarnessEventReporter(appender, clock, "/journal");
+    const clock = { time: 0 };
+    const reporter = new JournalHarnessEventReporter(appender, () => clock.time, "/journal");
     clock.time = 1765670400000;
     for (let earlier = 0; earlier < 6; earlier += 1) reporter.report({ session: "01a2", event: "agent_start" });
 

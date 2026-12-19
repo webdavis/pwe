@@ -14,21 +14,21 @@ import { PweEnvCommand } from "./pwe-env-command.ts";
 import { PweEnvironmentInspector } from "./pwe-environment-inspector.ts";
 import { PweRexSessionStart } from "./pwe-rex-session-start.ts";
 import { stateFolder } from "./state-folder.ts";
-import { SystemClock } from "./system-clock.ts";
 
 export default function (omp: ExtensionAPI): void {
-  const clock = new SystemClock();
   const reporter = new JournalHarnessEventReporter(
     new NodeFileAppender(),
-    clock,
+    Date.now,
     stateFolder(process.env.XDG_STATE_HOME, homedir()),
   );
   const failures = new OmpFailureReporter(reporter);
   new OmpEventObserver(reporter, failures).observe(omp);
-  new OmpUsageObserver(new IntervalUsageReporter(reporter, clock), failures, (ctx) => new OmpUsageReader(ctx)).observe(
-    omp,
-  );
+  new OmpUsageObserver(
+    new IntervalUsageReporter(reporter, Date.now),
+    failures,
+    (ctx) => new OmpUsageReader(ctx),
+  ).observe(omp);
   const runner = new OmpCommandRunner(omp);
   new PweEnvCommand(new PweEnvironmentInspector(runner)).register(omp);
-  new OmpRexSessionStartObserver(new CachedRexSessionStart(new PweRexSessionStart(runner), clock)).observe(omp);
+  new OmpRexSessionStartObserver(new CachedRexSessionStart(new PweRexSessionStart(runner), Date.now)).observe(omp);
 }

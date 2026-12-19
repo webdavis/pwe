@@ -25,7 +25,7 @@ use environment::{
     FactStore, FallbackEnvironmentInspector, JournalEnvironmentClient, LocalEnvironmentInspector,
     SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
-use environment_queries::{
+use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
     github_pull_request_fact_mapper::GitHubPullRequestEnvironmentFactMapper,
     harness_event_fact_mapper::HarnessEventEnvironmentFactMapper,

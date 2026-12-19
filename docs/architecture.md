@@ -10,10 +10,10 @@ The environment engine, which reports facts about the owner's development enviro
 
 | Package | Path | May use |
 | --- | --- | --- |
-| program | repo root | the cores, the environment queries and JSON, `rusqlite`; `serde_json` in its tests |
+| program | repo root | the cores, the environment fact mappers and JSON, `rusqlite`; `serde_json` in its tests |
 | agent core | `engines/agent` | the standard library |
 | environment core | `engines/environment` | the standard library |
-| environment queries | `engines/environment-queries` | the environment core, `serde_json` |
+| environment fact mappers | `engines/environment-fact-mappers` | the environment core, `serde_json` |
 | environment JSON | `engines/environment-json` | the environment core, `serde_json` |
 
 An engine gets its own package under `engines/`, and so does each part of an engine that needs a library its core must not have. The workspace lists `members = ["engines/*"]` and `default-members = [".", "engines/*"]`, so a plain `cargo test` covers every engine; `cargo test -p pwe` does not. The compiler does not report unused public parts of a core, so delete what the program stops using.
@@ -35,7 +35,7 @@ The core takes every fact as a value, the current time included, and depends on 
 - **Failures**: when the saved facts cannot be read, `pwe agent list` prints one error line and exits 1, in both forms.
 - **`main.rs`**: builds the real types and hands them to each other. It is the only file that names them. It hands over raw values, even a missing one, and the code that receives a value decides what to do without it.
 
-Adding an agent program is its hooks and one fact mapper in the environment queries package, described in `docs/environment.md`; `pwe agent list` needs no change.
+Adding an agent program is its hooks and one fact mapper in the environment fact mappers package, described in `docs/environment.md`; `pwe agent list` needs no change.
 
 ## Agent states
 

@@ -597,3 +597,21 @@ fn env_list_lists_the_pull_requests_the_service_saved() {
         listed.output
     );
 }
+
+#[test]
+fn service_run_asks_github_again_every_15_seconds() {
+    static ASKED: Mutex<Vec<Duration>> = Mutex::new(vec![]);
+    let outside = Outside::new("github-interval");
+    let root = CompositionRoot {
+        interval_pause: &|interval| {
+            ASKED.lock().unwrap().push(interval);
+            Box::new(TriggerThatNeverFires)
+        },
+        ..outside.root()
+    };
+
+    root.run(&["service".to_string(), "run".to_string()]);
+
+    let asked = ASKED.lock().unwrap();
+    assert!(asked.contains(&Duration::from_secs(15)), "{asked:?}");
+}

@@ -31,7 +31,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
-const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(60);
+const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(15);
 
 pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause> + Sync;
 

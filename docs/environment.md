@@ -92,7 +92,6 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 Each line is one pull request, in this order. Delete a line when it is built.
 
-3. The git branch fact mapper.
 4. `CompositeEnvironmentInspector`.
 5. `encode()` and the saved example facts.
 6. `EnvCommand`: `pwe env list`, with `ProcessCommandRunner` and `SystemClock`.

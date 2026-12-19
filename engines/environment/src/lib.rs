@@ -4,6 +4,7 @@ mod command_client;
 mod command_runner;
 mod external_inspector;
 mod fact;
+pub mod git_branch_fact_mapper;
 mod inspector;
 
 pub use client::EnvironmentClient;

@@ -4,6 +4,7 @@ mod agent_view;
 mod command;
 mod env_command;
 mod failure_line;
+mod file_change_inspection_trigger;
 mod interval_inspection_trigger;
 mod local_file_reader;
 mod printable;
@@ -34,6 +35,7 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
+use file_change_inspection_trigger::FileChangeInspectionTrigger;
 use interval_inspection_trigger::IntervalInspectionTrigger;
 use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
@@ -147,10 +149,12 @@ fn main() -> ExitCode {
     let reader = LocalFileReader;
     let record_harnesses = || {
         let facts = SQLiteFactStore::at(saved.clone());
-        let journals = JournalEnvironmentClient::new(
-            &reader,
-            state.as_deref().map(|state| state.join("journal")),
+        let journal = state.as_deref().map(|state| state.join("journal"));
+        let journal_changed = FileChangeInspectionTrigger::watching(
+            journal.as_deref(),
+            FileChangeInspectionTrigger::AT_MOST_A_SECOND,
         );
+        let journals = JournalEnvironmentClient::new(&reader, journal);
         let events = HarnessEventEnvironmentFactMapper::default();
         let harnesses = ExternalEnvironmentInspector {
             client: &journals,
@@ -168,7 +172,7 @@ fn main() -> ExitCode {
         let recording = || remembered.save(reported.inspect());
         EnvironmentMonitor {
             inspector: &recording,
-            trigger: &IntervalInspectionTrigger::EVERY_SECOND,
+            trigger: &journal_changed,
             log: &StderrInspectionFailureLog,
         }
         .run();

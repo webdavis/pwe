@@ -13,6 +13,7 @@ environment = { path = "engines/environment" }
 environment-json = { path = "engines/environment-json" }
 environment-fact-mappers = { path = "engines/environment-fact-mappers" }
 service = { path = "engines/service" }
+notify = { version = "9.0.1", default-features = false, features = ["macos_kqueue"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 [dev-dependencies]

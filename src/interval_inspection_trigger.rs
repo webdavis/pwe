@@ -6,10 +6,6 @@ pub struct IntervalInspectionTrigger {
 }
 
 impl IntervalInspectionTrigger {
-    pub const EVERY_SECOND: Self = Self {
-        interval: Duration::from_secs(1),
-    };
-
     pub const EVERY_FIFTEEN_SECONDS: Self = Self {
         interval: Duration::from_secs(15),
     };

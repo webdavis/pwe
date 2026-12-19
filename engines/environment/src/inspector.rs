@@ -16,3 +16,9 @@ pub struct Inspection {
 pub trait EnvironmentInspector {
     fn inspect(&self) -> Inspection;
 }
+
+impl<F: Fn() -> Inspection> EnvironmentInspector for F {
+    fn inspect(&self) -> Inspection {
+        self()
+    }
+}

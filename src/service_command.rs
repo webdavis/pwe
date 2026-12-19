@@ -15,7 +15,7 @@ const EXAMPLES: &str =
 ";
 
 pub struct ServiceCommand<'a> {
-    pub watches: &'a [&'a (dyn Fn() + Sync)],
+    pub jobs: &'a [&'a (dyn Fn() + Sync)],
     pub pwe: Option<&'a Path>,
     pub log: Option<&'a Path>,
 }
@@ -37,8 +37,8 @@ impl Command for ServiceCommand<'_> {
         match words {
             ["run"] => {
                 std::thread::scope(|scope| {
-                    for watch in self.watches {
-                        scope.spawn(watch);
+                    for job in self.jobs {
+                        scope.spawn(job);
                     }
                 });
                 Some(Answer::success(String::new()))

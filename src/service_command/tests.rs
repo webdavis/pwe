@@ -5,11 +5,11 @@ use std::sync::Mutex;
 use std::thread::{self, ThreadId};
 
 #[test]
-fn run_runs_each_watch_on_a_thread_of_its_own_until_every_watch_stops() {
+fn run_runs_each_job_on_a_thread_of_its_own_until_every_job_stops() {
     let ran: Mutex<Vec<ThreadId>> = Mutex::new(vec![]);
-    let watch = || ran.lock().unwrap().push(thread::current().id());
+    let job = || ran.lock().unwrap().push(thread::current().id());
     let sut = ServiceCommand {
-        watches: &[&watch, &watch],
+        jobs: &[&job, &job],
         pwe: None,
         log: None,
     };
@@ -26,9 +26,9 @@ fn run_runs_each_watch_on_a_thread_of_its_own_until_every_watch_stops() {
 #[test]
 fn words_service_does_not_have_are_left_to_the_caller() {
     let ran = Mutex::new(0);
-    let watch = || *ran.lock().unwrap() += 1;
+    let job = || *ran.lock().unwrap() += 1;
     let sut = ServiceCommand {
-        watches: &[&watch],
+        jobs: &[&job],
         pwe: Some(Path::new("/bin/pwe & co")),
         log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
     };
@@ -42,9 +42,9 @@ fn words_service_does_not_have_are_left_to_the_caller() {
 #[test]
 fn get_launch_agent_prints_a_launch_agent_that_keeps_this_pwe_recording() {
     let ran = Mutex::new(0);
-    let watch = || *ran.lock().unwrap() += 1;
+    let job = || *ran.lock().unwrap() += 1;
     let sut = ServiceCommand {
-        watches: &[&watch],
+        jobs: &[&job],
         pwe: Some(Path::new("/bin/pwe & co")),
         log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
     };

@@ -113,6 +113,7 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
+            file_change_trigger: &|_, _| Box::new(TriggerThatNeverFires),
             interval_trigger: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
             home: None,
@@ -320,6 +321,7 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
+            file_change_trigger: &|_, _| Box::new(TriggerThatNeverFires),
             interval_trigger: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
             home: None,
@@ -613,4 +615,28 @@ fn service_run_asks_github_again_every_15_seconds() {
 
     let asked = ASKED.lock().unwrap();
     assert!(asked.contains(&Duration::from_secs(15)), "{asked:?}");
+}
+
+#[test]
+fn service_run_reads_the_journals_as_soon_as_their_folder_changes() {
+    static WATCHED: Mutex<Vec<(Option<PathBuf>, Duration)>> = Mutex::new(vec![]);
+    let outside = Outside::new("journal-changes");
+    let root = CompositionRoot {
+        file_change_trigger: &|folder, at_most| {
+            WATCHED
+                .lock()
+                .unwrap()
+                .push((folder.map(Path::to_path_buf), at_most));
+            Box::new(TriggerThatNeverFires)
+        },
+        ..outside.root()
+    };
+
+    root.run(&["service".to_string(), "run".to_string()]);
+
+    let journal = outside.state.as_deref().unwrap().join("pwe/journal");
+    assert_eq!(
+        *WATCHED.lock().unwrap(),
+        vec![(Some(journal), Duration::from_secs(1))]
+    );
 }

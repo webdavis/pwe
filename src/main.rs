@@ -5,6 +5,7 @@ mod command;
 mod composition_root;
 mod env_command;
 mod failure_line;
+mod file_change_inspection_trigger;
 mod interval_inspection_trigger;
 mod local_file_reader;
 mod printable;
@@ -19,6 +20,7 @@ mod state_folder;
 mod stderr_inspection_failure_log;
 
 use composition_root::CompositionRoot;
+use file_change_inspection_trigger::FileChangeInspectionTrigger;
 use interval_inspection_trigger::IntervalInspectionTrigger;
 use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
@@ -33,6 +35,9 @@ fn main() -> ExitCode {
         reader: &LocalFileReader,
         current_time: &SystemTime::now,
         log: &StderrInspectionFailureLog,
+        file_change_trigger: &|folder, at_most| {
+            Box::new(FileChangeInspectionTrigger::watching(folder, at_most))
+        },
         interval_trigger: &|interval| Box::new(IntervalInspectionTrigger { interval }),
         pwe: std::env::current_exe().ok(),
         home: std::env::home_dir(),

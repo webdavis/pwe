@@ -1,6 +1,6 @@
 use super::EnvCommand;
 use crate::command::Command;
-use environment::{EnvironmentFact, EnvironmentInspector, Inspection};
+use environment::{EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection, Subject};
 use std::time::SystemTime;
 
 struct InspectorStub {
@@ -24,14 +24,19 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> InspectorStub {
 
 fn branch() -> EnvironmentFact {
     EnvironmentFact {
-        key: "git.branch".to_string(),
+        identity: FactIdentity {
+            subject: Subject::Folder {
+                path: "/work".to_string(),
+            },
+            key: "git.branch".to_string(),
+        },
         value: "main".to_string(),
         observed: SystemTime::UNIX_EPOCH,
     }
 }
 
 const BRANCH_JSON: &str = concat!(
-    r#"{"version":1,"facts":[{"key":"git.branch","value":"main","observed_ms":0}],"#,
+    r#"{"version":1,"facts":[{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"main","observed_ms":0}],"#,
     r#""failures":[]}"#,
     "\n"
 );

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, Inspection};
+use crate::{EnvironmentFact, Inspection, Subject};
 use std::time::SystemTime;
 
 pub fn encode(inspection: &Inspection) -> String {
@@ -20,11 +20,18 @@ pub fn encode(inspection: &Inspection) -> String {
 
 fn encode_fact(fact: &EnvironmentFact) -> String {
     format!(
-        r#"{{"key":{},"value":{},"observed_ms":{}}}"#,
-        text(&fact.key),
+        r#"{{"subject":{},"key":{},"value":{},"observed_ms":{}}}"#,
+        encode_subject(&fact.identity.subject),
+        text(&fact.identity.key),
         text(&fact.value),
         milliseconds(fact.observed)
     )
+}
+
+fn encode_subject(subject: &Subject) -> String {
+    match subject {
+        Subject::Folder { path } => format!(r#"{{"type":"folder","path":{}}}"#, text(path)),
+    }
 }
 
 fn text(raw: &str) -> String {

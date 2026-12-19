@@ -1,5 +1,7 @@
 use super::ExternalEnvironmentInspector;
-use crate::{Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector};
+use crate::{
+    Clock, EnvironmentClient, EnvironmentFact, EnvironmentInspector, FactIdentity, Subject,
+};
 use std::cell::Cell;
 use std::time::{Duration, SystemTime};
 
@@ -27,6 +29,12 @@ fn now() -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000)
 }
 
+fn folder() -> Subject {
+    Subject::Folder {
+        path: "/work/pwe".to_string(),
+    }
+}
+
 fn client_answering(answer: &str) -> ClientSpy {
     ClientSpy {
         fetches: Cell::new(0),
@@ -34,9 +42,16 @@ fn client_answering(answer: &str) -> ClientSpy {
     }
 }
 
-fn answer_as_fact(answer: &str, observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
+fn answer_as_fact(
+    answer: &str,
+    subject: &Subject,
+    observed: SystemTime,
+) -> Result<Vec<EnvironmentFact>, String> {
     Ok(vec![EnvironmentFact {
-        key: "answer".to_string(),
+        identity: FactIdentity {
+            subject: subject.clone(),
+            key: "answer".to_string(),
+        },
         value: answer.to_string(),
         observed,
     }])
@@ -45,6 +60,7 @@ fn answer_as_fact(answer: &str, observed: SystemTime) -> Result<Vec<EnvironmentF
 fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
     ExternalEnvironmentInspector {
         client,
+        subject: folder(),
         map: answer_as_fact,
         clock: &FixedClock,
     }
@@ -67,7 +83,10 @@ fn inspect_returns_the_facts_mapped_from_the_answer_and_the_time() {
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.facts, answer_as_fact("main", now()).unwrap());
+    assert_eq!(
+        inspection.facts,
+        answer_as_fact("main", &folder(), now()).unwrap()
+    );
 }
 
 #[test]
@@ -84,7 +103,11 @@ fn inspect_reports_a_failure_of_its_client() {
     assert_eq!(inspection.failures, vec!["git: not found".to_string()]);
 }
 
-fn unreadable(_answer: &str, _observed: SystemTime) -> Result<Vec<EnvironmentFact>, String> {
+fn unreadable(
+    _answer: &str,
+    _subject: &Subject,
+    _observed: SystemTime,
+) -> Result<Vec<EnvironmentFact>, String> {
     Err("unreadable answer".to_string())
 }
 
@@ -99,4 +122,33 @@ fn inspect_reports_an_answer_its_map_cannot_read() {
     let inspection = sut.inspect();
 
     assert_eq!(inspection.failures, vec!["unreadable answer".to_string()]);
+}
+
+fn subject_as_fact(
+    _answer: &str,
+    subject: &Subject,
+    observed: SystemTime,
+) -> Result<Vec<EnvironmentFact>, String> {
+    let Subject::Folder { path } = subject;
+    Ok(vec![EnvironmentFact {
+        identity: FactIdentity {
+            subject: subject.clone(),
+            key: "subject".to_string(),
+        },
+        value: path.clone(),
+        observed,
+    }])
+}
+
+#[test]
+fn inspect_hands_its_subject_to_its_map() {
+    let client = client_answering("");
+    let sut = ExternalEnvironmentInspector {
+        map: subject_as_fact,
+        ..make_sut(&client)
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts[0].value, "/work/pwe");
 }

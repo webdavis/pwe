@@ -1,5 +1,5 @@
 use super::CompositeEnvironmentInspector;
-use crate::{EnvironmentFact, EnvironmentInspector, Inspection};
+use crate::{EnvironmentFact, EnvironmentInspector, FactIdentity, Inspection, Subject};
 use std::time::SystemTime;
 
 struct InspectorStub {
@@ -14,7 +14,12 @@ impl EnvironmentInspector for InspectorStub {
 
 fn fact(key: &str) -> EnvironmentFact {
     EnvironmentFact {
-        key: key.to_string(),
+        identity: FactIdentity {
+            subject: Subject::Folder {
+                path: "/work".to_string(),
+            },
+            key: key.to_string(),
+        },
         value: "value".to_string(),
         observed: SystemTime::UNIX_EPOCH,
     }

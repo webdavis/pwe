@@ -192,7 +192,7 @@ impl CompositionRoot<'_> {
         };
         let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
         let service = ServiceCommand {
-            watches: &[&record_harnesses, &record_github],
+            jobs: &[&record_harnesses, &record_github],
             pwe: self.pwe.as_deref(),
             log: service_log.as_deref(),
         };

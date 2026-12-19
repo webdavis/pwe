@@ -21,9 +21,9 @@ use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy,
-    FactStore, FallbackEnvironmentInspector, JournalEnvironmentClient, LocalEnvironmentInspector,
-    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject,
+    CompositeEnvironmentInspector, EnvironmentInspector, EnvironmentWatch,
+    ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
+    JournalEnvironmentClient, LocalEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -113,15 +113,12 @@ fn main() -> ExitCode {
         list: &list,
         home: home.as_deref(),
     };
-    let saving = SavingEnvironmentInspector {
-        inner: &environment,
-        store: &facts,
-    };
     let remembered = LocalEnvironmentInspector {
         store: &facts,
         policy: FactCachePolicy::ONE_DAY,
         current_time: &SystemTime::now,
     };
+    let saving = || remembered.save(environment.inspect());
     let falling_back = FallbackEnvironmentInspector {
         primary: &saving,
         fallback: &remembered,
@@ -162,10 +159,12 @@ fn main() -> ExitCode {
         let reported = CompositeEnvironmentInspector {
             inspectors: &[&harnesses],
         };
-        let recording = SavingEnvironmentInspector {
-            inner: &reported,
+        let remembered = LocalEnvironmentInspector {
             store: &facts,
+            policy: FactCachePolicy::ONE_DAY,
+            current_time: &SystemTime::now,
         };
+        let recording = || remembered.save(reported.inspect());
         EnvironmentWatch {
             inspector: &recording,
             pause: &IntervalPause::EVERY_SECOND,
@@ -182,10 +181,12 @@ fn main() -> ExitCode {
             mapper: &github_mapper,
             current_time: &SystemTime::now,
         };
-        let recording = SavingEnvironmentInspector {
-            inner: &github,
+        let recent = LocalEnvironmentInspector {
             store: &facts,
+            policy: FactCachePolicy::FIVE_MINUTES,
+            current_time: &SystemTime::now,
         };
+        let recording = || recent.save(github.inspect());
         EnvironmentWatch {
             inspector: &recording,
             pause: &IntervalPause::EVERY_MINUTE,

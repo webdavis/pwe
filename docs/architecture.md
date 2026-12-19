@@ -10,11 +10,12 @@ The environment engine, which reports facts about the owner's development enviro
 
 | Package | Path | May use |
 | --- | --- | --- |
-| program | repo root | the cores, the environment fact mappers and JSON, `rusqlite`; `serde_json` in its tests |
+| program | repo root | the cores, the environment fact mappers and JSON, the service, `rusqlite`; `serde_json` in its tests |
 | agent core | `engines/agent` | the standard library |
 | environment core | `engines/environment` | the standard library |
 | environment fact mappers | `engines/environment-fact-mappers` | the environment core, `serde_json` |
 | environment JSON | `engines/environment-json` | the environment core, `serde_json` |
+| service | `engines/service` | the environment core |
 
 An engine gets its own package under `engines/`, and so does each part of an engine that needs a library its core must not have. The workspace lists `members = ["engines/*"]` and `default-members = [".", "engines/*"]`, so a plain `cargo test` covers every engine; `cargo test -p pwe` does not. The compiler does not report unused public parts of a core, so delete what the program stops using.
 

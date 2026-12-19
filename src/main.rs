@@ -21,9 +21,9 @@ use agent_command::AgentCommand;
 use command::Commands;
 use env_command::EnvCommand;
 use environment::{
-    CompositeEnvironmentInspector, EnvironmentInspector, EnvironmentWatch,
-    ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
-    JournalEnvironmentClient, LocalEnvironmentInspector, ScopedEnvironmentInspector, Subject,
+    CompositeEnvironmentInspector, EnvironmentInspector, ExternalEnvironmentInspector,
+    FactCachePolicy, FactStore, FallbackEnvironmentInspector, JournalEnvironmentClient,
+    LocalEnvironmentInspector, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -40,6 +40,7 @@ use process_command_runner::ProcessCommandRunner;
 use rex_command::RexCommand;
 use rex_config::EmbeddedRexConfig;
 use rex_session_start::RexSessionStart;
+use service::EnvironmentWatch;
 use service_command::ServiceCommand;
 use session_listing::session_listing;
 use sqlite_fact_store::SQLiteFactStore;

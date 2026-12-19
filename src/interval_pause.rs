@@ -1,4 +1,4 @@
-use environment::Pause;
+use service::Pause;
 use std::time::Duration;
 
 pub struct IntervalPause {

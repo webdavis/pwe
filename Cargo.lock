@@ -134,6 +134,7 @@ dependencies = [
  "environment-json",
  "rusqlite",
  "serde_json",
+ "service",
 ]
 
 [[package]]
@@ -208,6 +209,13 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
+]
+
+[[package]]
+name = "service"
+version = "0.1.0"
+dependencies = [
+ "environment",
 ]
 
 [[package]]

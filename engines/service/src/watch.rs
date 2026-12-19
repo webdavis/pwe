@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentInspector, InspectionFailure};
+use environment::{EnvironmentInspector, InspectionFailure};
 
 pub trait Pause {
     fn wait(&self) -> bool;

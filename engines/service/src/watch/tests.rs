@@ -1,5 +1,5 @@
 use super::{EnvironmentWatch, Pause, WatchLog};
-use crate::{EnvironmentInspector, FailureKind, Inspection, InspectionFailure};
+use environment::{EnvironmentInspector, FailureKind, Inspection, InspectionFailure};
 use std::cell::{Cell, RefCell};
 
 struct InspectorSpy {

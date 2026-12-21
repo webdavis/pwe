@@ -376,7 +376,18 @@ fn agent_list_lists_no_agents_when_nothing_has_reported() {
 
     let listed = outside.run(&["agent", "list"]);
 
-    assert_eq!(listed, Answer::success(String::new()));
+    assert_eq!(
+        listed,
+        Answer {
+            output: String::new(),
+            error: concat!(
+                "pwe: the background service has never run: ",
+                "pull requests and agent processes are not being refreshed\n"
+            )
+            .to_string(),
+            exit_code: 1,
+        }
+    );
 }
 
 #[test]
@@ -954,6 +965,32 @@ fn agent_list_leaves_out_a_session_whose_harness_process_is_gone() {
     let listed = outside.run(&["agent", "list"]).output;
 
     assert!(!listed.contains("01a2"), "{listed}");
+}
+
+#[test]
+fn agent_list_says_when_the_background_service_is_not_running() {
+    let outside = Outside::new("agent-service-stopped");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.run(&["service", "run"]);
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  361 Thu Apr  1 07:48:40 1976    \n"),
+    );
+
+    let listed = outside.run(&["agent", "list"]);
+
+    assert!(
+        listed.error.contains(concat!(
+            "pwe: the background service is not running: ",
+            "pull requests and agent processes are not being refreshed\n"
+        )),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
 }
 
 #[test]

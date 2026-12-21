@@ -154,8 +154,15 @@ impl CompositionRoot<'_> {
         let service = FactGathererComposite {
             gatherers: &[&service_saved, &service_state],
         };
+        let listed_agents = FactGathererComposite {
+            gatherers: &[&session_facts, &service],
+        };
+        let listed_agents = ServiceWarningFactGatherer {
+            gatherer: &listed_agents,
+            current_time,
+        };
         let list = || {
-            let (facts, failures) = session_facts.gather();
+            let (facts, failures) = listed_agents.gather();
             (
                 agent::list(agent_fact_mappers::sessions(&facts)),
                 failures.iter().map(|failure| failure.to_string()).collect(),

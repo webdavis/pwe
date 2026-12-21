@@ -245,3 +245,31 @@ fn the_facts_between_two_times_are_every_value_that_held_at_a_moment_between_old
         ])
     );
 }
+
+#[test]
+fn stores_opened_at_once_on_facts_nobody_has_kept_yet_can_all_read_them() {
+    let folder = std::env::temp_dir().join(format!("pwe-opened-at-once-{}", std::process::id()));
+    let mut refused = vec![];
+
+    for round in 0..50 {
+        let path = folder.join(format!("{round}/environment.sqlite"));
+        let together = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            let opening: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let sut = SQLiteFactStore::at(Some(path.clone()));
+                        together.wait();
+                        sut.retrieve()
+                    })
+                })
+                .collect();
+            for opened in opening {
+                refused.extend(opened.join().expect("a store that opens").err());
+            }
+        });
+    }
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(refused, vec![]);
+}

@@ -275,9 +275,28 @@ impl CompositionRoot<'_> {
             gatherer: &listed,
             current_time,
         };
+        let (github_client, github_mapper) =
+            GitHubPullRequestEnvironmentFactMapper::with_client(runner);
+        let github = ExternalEnvironmentInspector {
+            client: &github_client,
+            mapper: &github_mapper,
+            current_time,
+        };
+        let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
+        let github = FactGathererRecordDecorator {
+            gatherer: &github,
+            record: &remembered,
+        };
+        let listed_fetching_remote = FactGathererComposite {
+            gatherers: &[&recorded, &session_facts, &github, &service],
+        };
+        let listed_fetching_remote = ServiceWarningFactGatherer {
+            gatherer: &listed_fetching_remote,
+            current_time,
+        };
         let env = EnvCommand {
             list: &listed,
-            list_fetching_remote: &listed,
+            list_fetching_remote: &listed_fetching_remote,
             history: &remembered,
             current_time,
         };

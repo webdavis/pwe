@@ -55,10 +55,15 @@ fn read(answer: &str) -> Option<(Vec<EnvironmentFact>, Vec<InspectionFailure>)> 
         .into_iter()
         .flatten()
         .map(|account| {
+            let rejected = account
+                .get("usageAuthRejected")
+                .and_then(Value::as_u64)
+                .map(|status| format!(": usage auth rejected ({status})"))
+                .unwrap_or_default();
             Some(failure(
                 FailureKind::Unavailable,
                 &format!(
-                    "no usage for the {} account {}",
+                    "no usage for the {} account {}{rejected}",
                     account.get("provider")?.as_str()?,
                     account.get("email")?.as_str()?
                 ),

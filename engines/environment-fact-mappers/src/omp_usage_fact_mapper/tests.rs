@@ -234,3 +234,27 @@ fn an_account_omp_has_no_usage_for_is_a_failure_naming_it_beside_the_usage_of_th
         )
     );
 }
+
+#[test]
+fn an_account_omp_has_no_usage_for_because_the_provider_rejected_its_login_says_so() {
+    let answer = with(
+        &answer(vec![]),
+        "accountsWithoutUsage",
+        json!([{
+            "provider": "anthropic",
+            "type": "oauth",
+            "email": "other@example.com",
+            "usageAuthRejected": 401
+        }]),
+    );
+
+    let (_, failures) = mapped(&answer);
+
+    assert_eq!(
+        failures,
+        vec![failure(
+            FailureKind::Unavailable,
+            "omp usage --json: no usage for the anthropic account other@example.com: usage auth rejected (401)"
+        )]
+    );
+}

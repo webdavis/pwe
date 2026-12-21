@@ -61,3 +61,16 @@ fn a_stopped_service_is_a_failure_after_the_gathered_ones_and_the_facts_are_kept
         )
     );
 }
+
+#[test]
+fn a_service_that_never_started_is_a_failure() {
+    let facts = vec![machine("service.state", "never_started", now())];
+
+    assert_eq!(
+        gather(facts).1,
+        [
+            "git.branch: not a repository",
+            "the background service has never run: pull requests and agent processes are not being refreshed",
+        ]
+    );
+}

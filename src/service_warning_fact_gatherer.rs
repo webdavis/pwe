@@ -23,11 +23,16 @@ impl FactGatherer for ServiceWarningFactGatherer<'_> {
             }
             _ => None,
         });
-        if service == Some("stopped") {
-            failures.push(
+        match service {
+            Some("stopped") => failures.push(
                 "the background service is not running: pull requests and agent processes are not being refreshed"
                     .into(),
-            );
+            ),
+            Some("never_started") => failures.push(
+                "the background service has never run: pull requests and agent processes are not being refreshed"
+                    .into(),
+            ),
+            _ => {}
         }
         (facts, failures)
     }

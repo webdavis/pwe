@@ -24,3 +24,8 @@ fn a_reading_just_above_nothing_shows_a_half_step() {
 fn a_reading_of_nothing_leaves_the_meter_empty() {
     assert_eq!(meter(0.0), (String::new(), "━━━━━━".to_string()));
 }
+
+#[test]
+fn a_reading_just_below_everything_stops_half_a_step_short() {
+    assert_eq!(meter(99.0), ("━━━━━╸".to_string(), String::new()));
+}

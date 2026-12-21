@@ -434,3 +434,21 @@ fn one_missed_report_is_named_alone() {
     );
     assert_eq!(agents[0].state, unknown("report 3 was not received"));
 }
+
+#[test]
+fn a_session_whose_harness_process_is_gone_is_not_listed() {
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+            with_numbers(
+                saved("01a2", "session.process", "", ago(60)),
+                &[("pid", 4242.0)],
+            ),
+            saved("01a2", "session.process_state", "gone", ago(10)),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(agents, []);
+}

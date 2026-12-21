@@ -109,7 +109,10 @@ fn session_of(
         missed,
         cut_off,
         heard,
-        process: Process::Running,
+        process: match find(facts, "session.process_state") {
+            Some(state) if text(state) == Some("gone") => Process::Gone { since: state.since },
+            _ => Process::Running,
+        },
     })
 }
 

@@ -43,3 +43,11 @@ fn a_setting_held_as_false_or_0_says_no() {
         assert_eq!(session_naming(&naming(value)), Ok(Some(false)), "{value}");
     }
 }
+
+#[test]
+fn settings_without_the_session_naming_setting_say_it_is_not_set() {
+    let without =
+        settings("<dict>\n\t<key>rex.window.width</key>\n\t<integer>800</integer>\n</dict>");
+
+    assert_eq!(session_naming(&without), Ok(None));
+}

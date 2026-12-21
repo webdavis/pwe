@@ -96,8 +96,11 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
             Some(state) if text(state) == Some("gone") => Process::Gone {
                 since: since(state),
             },
-            _ if find(facts, "session.process").is_some() => Process::Running,
-            _ => Process::Unreported,
+            _ => match find(facts, "session.process") {
+                Some(reported) if pid_and_start(&reported.value).is_some() => Process::Running,
+                Some(_) => Process::Unreadable,
+                None => Process::Unreported,
+            },
         },
     })
 }

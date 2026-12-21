@@ -48,10 +48,19 @@ fn with_pieces(fact: EnvironmentFact, pieces: &[(&str, &str)]) -> EnvironmentFac
 }
 
 fn reported_process(session: &str, at: SystemTime) -> EnvironmentFact {
-    with_numbers(
-        saved(session, "session.process", "", at),
-        &[("pid", 4242.0)],
-    )
+    EnvironmentFact {
+        value: FactValue::Pieces(
+            [
+                ("pid".to_string(), FactValue::Number(4242.0)),
+                (
+                    "started".to_string(),
+                    FactValue::Text("Fri Dec 18 07:30:51 2026".to_string()),
+                ),
+            ]
+            .into(),
+        ),
+        ..saved(session, "session.process", "", at)
+    }
 }
 
 fn unknown(reason: &str) -> State {
@@ -372,6 +381,22 @@ fn a_session_whose_harness_did_not_say_its_process_is_unknown_with_the_reason() 
         (agents[0].state.clone(), agents[0].since),
         (
             unknown("its harness did not say which process runs it"),
+            ago(30)
+        )
+    );
+}
+
+#[test]
+fn a_session_whose_reported_process_cannot_be_understood_is_unknown_with_the_reason() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        saved("01a2", "session.process", "4242", ago(60)),
+        saved("01a2", "agent.state", "working", ago(30)),
+    ]);
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (
+            unknown("pwe cannot understand which process its harness said runs it"),
             ago(30)
         )
     );

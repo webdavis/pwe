@@ -31,7 +31,16 @@ fn started(since: SystemTime) -> Vec<EnvironmentFact> {
         text("session.state", "live", since),
         held(
             "session.process",
-            FactValue::Pieces([("pid".to_string(), FactValue::Number(4242.0))].into()),
+            FactValue::Pieces(
+                [
+                    ("pid".to_string(), FactValue::Number(4242.0)),
+                    (
+                        "started".to_string(),
+                        FactValue::Text("Fri Dec 18 07:30:51 2026".to_string()),
+                    ),
+                ]
+                .into(),
+            ),
             since,
         ),
     ]

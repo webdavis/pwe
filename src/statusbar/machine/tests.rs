@@ -92,3 +92,26 @@ fn the_disk_badge_shows_the_share_used_with_its_meter() {
 
     assert_eq!(shown.as_deref(), Some(" Disk ━━━╸━━ 62% used "));
 }
+
+#[test]
+fn a_disk_used_at_95_percent_or_more_is_marked_as_critical() {
+    let facts = [machine(
+        "machine.storage",
+        &[
+            ("total_bytes", 1_000.0 * GIGABYTE),
+            ("used_bytes", 960.0 * GIGABYTE),
+        ],
+    )];
+
+    let painted = disk(&facts).map(|badge| badge.paint());
+
+    assert!(
+        painted
+            .as_deref()
+            .is_some_and(|painted| painted.contains(concat!(
+                "\u{1b}[38;2;255;137;156m━━━━━╸\u{1b}[38;2;89;108;134m ",
+                "\u{1b}[38;2;255;137;156m\u{1b}[1m96%!!\u{1b}[22m"
+            ))),
+        "{painted:?}"
+    );
+}

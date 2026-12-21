@@ -4,6 +4,7 @@ mod tests;
 use super::badge::{Badge, badge, figure, label, meter_line, muted, secondary};
 use super::colours::{DISK, FIGURE, RAM, SWAP};
 use super::pieces::number;
+use super::states::usage_mark;
 use environment::{EnvironmentFact, Subject};
 
 const GIGABYTE: f64 = 1_073_741_824.0;
@@ -38,10 +39,14 @@ pub fn swap(facts: &[EnvironmentFact]) -> Option<Badge> {
 pub fn disk(facts: &[EnvironmentFact]) -> Option<Badge> {
     let storage = machine(facts, "machine.storage")?;
     let used = number(storage, "used_bytes")? / number(storage, "total_bytes")? * 100.0;
+    let mark = usage_mark(used);
     Some(badge(vec![
         label("Disk", DISK),
-        meter_line(used, DISK),
-        figure(&format!("{}%", used.round()), FIGURE),
+        meter_line(used, mark.map_or(DISK, |mark| mark.colour)),
+        figure(
+            &format!("{}%{}", used.round(), mark.map_or("", |mark| mark.sign)),
+            mark.map_or(FIGURE, |mark| mark.colour),
+        ),
         secondary("used"),
     ]))
 }

@@ -1,0 +1,77 @@
+use environment::{
+    CommandConversation, ConversationEnvironmentClient, EnvironmentFact, EnvironmentFactMapper,
+    FactIdentity, FactValue, InspectionFailure, Subject,
+};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+const COMMAND: &[&str] = &["codex", "app-server"];
+
+pub struct CodexUsageEnvironmentFactMapper;
+
+impl CodexUsageEnvironmentFactMapper {
+    pub fn with_client(
+        conversation: &dyn CommandConversation,
+    ) -> (ConversationEnvironmentClient<'_>, Self) {
+        (
+            ConversationEnvironmentClient {
+                conversation,
+                command: COMMAND,
+                said: &[],
+                heard_enough: &heard_enough,
+                within: Duration::ZERO,
+            },
+            Self,
+        )
+    }
+}
+
+fn heard_enough(_heard: &[String]) -> bool {
+    true
+}
+
+impl EnvironmentFactMapper for CodexUsageEnvironmentFactMapper {
+    fn sole_identity(&self) -> Option<FactIdentity> {
+        None
+    }
+
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        Ok(read(answer, observed).unwrap_or_default())
+    }
+}
+
+fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
+    let answers: Vec<Value> = answer
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let result = |id: u64| {
+        answers
+            .iter()
+            .find(|answer| answer.get("id").and_then(Value::as_u64) == Some(id))?
+            .get("result")
+    };
+    let subject = Subject::Account {
+        provider: "openai-codex".to_string(),
+        account: result(1)?.pointer("/account/email")?.as_str()?.to_string(),
+    };
+    let primary = result(2)?.pointer("/rateLimits/primary")?;
+    let hours = primary.get("windowDurationMins")?.as_u64()? / 60;
+    Some(vec![EnvironmentFact {
+        identity: FactIdentity {
+            subject,
+            key: format!("quota.{hours}h"),
+        },
+        value: FactValue::Pieces(BTreeMap::from([(
+            "used_percent".to_string(),
+            FactValue::Number(primary.get("usedPercent")?.as_f64()?),
+        )])),
+        observed,
+        since: None,
+    }])
+}

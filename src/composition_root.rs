@@ -22,12 +22,13 @@ use crate::state_folder::state_folder;
 use crate::statusbar_command::StatusbarCommand;
 use clipboard::ClipboardReader;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
-    EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
+    CommandConversation, CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper,
+    EnvironmentHistory, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
     LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector,
     SessionJournalEnvironmentClient, Subject,
 };
 use environment_fact_mappers::{
+    codex_usage_fact_mapper::CodexUsageEnvironmentFactMapper,
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
     github_pull_request_fact_mapper::GitHubPullRequestEnvironmentFactMapper,
     harness_event_fact_mapper::HarnessEventEnvironmentFactMapper,
@@ -61,6 +62,7 @@ pub type StartIntervalTrigger<'a> = dyn Fn(Duration) -> Box<dyn Trigger> + Sync 
 
 pub struct CompositionRoot<'a> {
     pub runner: &'a (dyn CommandRunner + Sync),
+    pub conversation: &'a (dyn CommandConversation + Sync),
     pub reader: &'a (dyn FileReader + Sync),
     pub clipboard: &'a (dyn ClipboardReader + Sync),
     pub current_time: &'a (dyn Fn() -> SystemTime + Sync),
@@ -484,11 +486,22 @@ impl CompositionRoot<'_> {
                 store: &facts,
                 current_time: self.current_time,
             };
-            let (usage_client, usage_mapper) =
-                OmpUsageEnvironmentFactMapper::with_client(self.runner);
-            let usage = OmpUsageFactGatherer {
-                client: &usage_client,
-                mapper: &usage_mapper,
+            let (omp_client, omp_mapper) = OmpUsageEnvironmentFactMapper::with_client(self.runner);
+            let omp = OmpUsageFactGatherer {
+                client: &omp_client,
+                mapper: &omp_mapper,
+            };
+            let (codex_client, codex_mapper) =
+                CodexUsageEnvironmentFactMapper::with_client(self.conversation);
+            let codex = ExternalEnvironmentInspector {
+                client: &codex_client,
+                mapper: &codex_mapper,
+                current_time: self.current_time,
+            };
+            let codex = EnvironmentInspectorFactGathererAdapter { inspector: &codex };
+            let usage = FactGathererWithFallbackComposite {
+                primary: &omp,
+                fallback: &codex,
             };
             let usage = FactGathererRecordDecorator {
                 gatherer: &usage,

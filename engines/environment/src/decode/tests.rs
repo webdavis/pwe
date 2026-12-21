@@ -1,0 +1,56 @@
+use super::decode_value;
+use crate::{FactValue, encode_value};
+use std::collections::BTreeMap;
+
+#[test]
+fn a_text_value_is_read_back_from_what_encode_value_wrote() {
+    let value = FactValue::Text("feat/\"quoted\"\n".to_string());
+
+    assert_eq!(decode_value(&encode_value(&value)), Ok(value));
+}
+
+#[test]
+fn a_value_that_is_not_json_is_refused_with_what_was_read() {
+    assert_eq!(
+        decode_value("main"),
+        Err("unreadable value: main".to_string())
+    );
+}
+
+#[test]
+fn a_value_of_a_shape_pwe_does_not_have_is_refused() {
+    for raw in ["true", "null", "[1]"] {
+        assert_eq!(decode_value(raw), Err(format!("unknown value: {raw}")));
+    }
+}
+
+#[test]
+fn a_number_value_is_written_as_a_json_number_and_read_back() {
+    for (value, json) in [
+        (FactValue::Number(17_179_869_184.0), "17179869184"),
+        (FactValue::Number(1.52), "1.52"),
+    ] {
+        assert_eq!(encode_value(&value), json);
+        assert_eq!(decode_value(json), Ok(value));
+    }
+}
+
+#[test]
+fn named_pieces_are_written_as_a_json_object_in_name_order_and_read_back() {
+    let value = FactValue::Pieces(BTreeMap::from([
+        ("used_bytes".to_string(), FactValue::Number(8.0)),
+        ("total_bytes".to_string(), FactValue::Number(16.0)),
+        ("unit".to_string(), FactValue::Text("bytes".to_string())),
+    ]));
+    let json = r#"{"total_bytes":16,"unit":"bytes","used_bytes":8}"#;
+
+    assert_eq!(encode_value(&value), json);
+    assert_eq!(decode_value(json), Ok(value));
+}
+
+#[test]
+fn pieces_holding_a_shape_pwe_does_not_have_are_refused() {
+    let raw = r#"{"used":true}"#;
+
+    assert_eq!(decode_value(raw), Err(format!("unknown value: {raw}")));
+}

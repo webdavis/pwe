@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, Inspection, InspectionFailure, SavedFact, Subject};
+use crate::{EnvironmentFact, FactValue, Inspection, InspectionFailure, SavedFact, Subject};
 use std::time::SystemTime;
 
 pub fn encode(inspection: &Inspection) -> String {
@@ -22,7 +22,7 @@ pub fn encode_history(history: &[SavedFact]) -> String {
                 r#"{{"subject":{},"key":{},"value":{},"since_ms":{},"observed_ms":{}}}"#,
                 encode_subject(&saved.identity.subject),
                 text(&saved.identity.key),
-                text(&saved.value),
+                encode_value(&saved.value),
                 milliseconds(saved.since),
                 milliseconds(saved.observed)
             )
@@ -36,7 +36,7 @@ fn encode_fact(fact: &EnvironmentFact) -> String {
         r#"{{"subject":{},"key":{},"value":{},"observed_ms":{}}}"#,
         encode_subject(&fact.identity.subject),
         text(&fact.identity.key),
-        text(&fact.value),
+        encode_value(&fact.value),
         milliseconds(fact.observed)
     )
 }
@@ -50,6 +50,21 @@ fn encode_failure(failure: &InspectionFailure) -> String {
             text(&failure.message)
         ),
         None => format!(r#"{{"message":{}}}"#, text(&failure.message)),
+    }
+}
+
+pub fn encode_value(value: &FactValue) -> String {
+    match value {
+        FactValue::Text(raw) => text(raw),
+        FactValue::Number(number) if number.is_finite() => number.to_string(),
+        FactValue::Number(_) => "null".to_string(),
+        FactValue::Pieces(pieces) => {
+            let named: Vec<String> = pieces
+                .iter()
+                .map(|(name, piece)| format!("{}:{}", text(name), encode_value(piece)))
+                .collect();
+            format!("{{{}}}", named.join(","))
+        }
     }
 }
 

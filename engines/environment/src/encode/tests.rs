@@ -1,5 +1,8 @@
 use super::{encode, encode_history};
-use crate::{EnvironmentFact, FactIdentity, Inspection, InspectionFailure, SavedFact, Subject};
+use crate::{
+    EnvironmentFact, FactIdentity, FactValue, Inspection, InspectionFailure, SavedFact, Subject,
+};
+use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
@@ -10,7 +13,7 @@ fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
             },
             key: key.to_string(),
         },
-        value: value.to_string(),
+        value: FactValue::Text(value.to_string()),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
     }
 }
@@ -93,8 +96,23 @@ fn quotes_backslashes_and_control_characters_are_escaped() {
 #[test]
 fn the_saved_example_is_what_encode_writes() {
     let inspection = Inspection {
-        facts: vec![fact("git.branch", "feat/\"quoted\"", 1_765_670_400_000)],
-        failures: vec![failure("git: not a repository\n")],
+        facts: vec![
+            fact("git.branch", "feat/\"quoted\"", 1_765_670_400_000),
+            EnvironmentFact {
+                value: FactValue::Pieces(BTreeMap::from([
+                    ("total_bytes".to_string(), FactValue::Number(16.0)),
+                    ("used_bytes".to_string(), FactValue::Number(8.5)),
+                ])),
+                ..fact("machine.memory", "", 1_765_670_400_000)
+            },
+        ],
+        failures: vec![
+            failure("git: not a repository\n"),
+            InspectionFailure {
+                identity: None,
+                message: "saved facts: disk full".to_string(),
+            },
+        ],
     };
 
     assert_eq!(
@@ -133,7 +151,7 @@ fn each_saved_fact_carries_its_identity_its_value_and_how_long_it_held() {
             },
             key: "git.branch".to_string(),
         },
-        value: value.to_string(),
+        value: FactValue::Text(value.to_string()),
         since: SystemTime::UNIX_EPOCH + Duration::from_millis(since_ms),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
     };
@@ -160,7 +178,7 @@ fn the_saved_history_example_is_what_encode_history_writes() {
             },
             key: "git.branch".to_string(),
         },
-        value: "feat/\"quoted\"".to_string(),
+        value: FactValue::Text("feat/\"quoted\"".to_string()),
         since: SystemTime::UNIX_EPOCH + Duration::from_millis(1_765_670_400_000),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(1_765_674_000_000),
     }];

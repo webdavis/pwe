@@ -15,7 +15,7 @@ local sources = string.format(
   source("watcher"),
   source("peek")
 )
-local config = assert(loadstring(sources .. source("config"), "=config"))
+local config = assert(loadstring(sources .. 'local pwe = "/somewhere/pwe"\n' .. source("config"), "=config"))
 
 local bindings
 
@@ -49,6 +49,34 @@ expect(
   "the keys the user chose reach both features",
   keys_with({ keys = { left = "alt+h", last = "alt+tab" } }),
   "alt+h alt+tab ctrl+alt+shift+super+f20 ctrl+j ctrl+k ctrl+l ctrl+shift+i"
+)
+
+local opened
+local actions = {}
+rex.action = function(action)
+  actions[action.name] = action
+end
+rex.layout = {
+  block = function(block)
+    return block
+  end,
+}
+rex.session = {
+  view = function()
+    return { windows = {} }
+  end,
+  new_layer = function(arguments)
+    opened = arguments
+    return { layer_id = "layer:peek", block_ids = { "block:peek" } }
+  end,
+}
+config({})
+actions.pwe_peek.run({ session_id = "session:pressed" })
+local command = opened and opened.layout.options.command
+expect(
+  "a config run with options alone, as an older loader runs it, runs the pwe it names",
+  command and command[#command],
+  "/somewhere/pwe"
 )
 
 print("rex config: ok")

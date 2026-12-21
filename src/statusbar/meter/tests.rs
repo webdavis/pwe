@@ -9,3 +9,8 @@ fn a_whole_step_is_drawn_as_whole_cells_of_line() {
 fn an_odd_step_ends_the_active_run_with_a_half_line() {
     assert_eq!(meter(62.0), ("━━━╸".to_string(), "━━".to_string()));
 }
+
+#[test]
+fn a_reading_halfway_between_two_steps_rounds_up() {
+    assert_eq!(meter(37.5), ("━━╸".to_string(), "━━━".to_string()));
+}

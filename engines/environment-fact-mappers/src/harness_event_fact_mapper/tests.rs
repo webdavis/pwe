@@ -150,6 +150,7 @@ fn hole(session: &str, first: u64, last: u64, at_ms: u64) -> EnvironmentFact {
         FactValue::Pieces(BTreeMap::from([
             ("first".to_string(), FactValue::Number(first as f64)),
             ("last".to_string(), FactValue::Number(last as f64)),
+            ("revealed_ms".to_string(), FactValue::Number(at_ms as f64)),
         ])),
         at_ms,
     )
@@ -471,4 +472,22 @@ fn told_no_report_was_read_it_forgets_the_last_one() {
 #[test]
 fn a_file_not_named_for_a_session_has_no_mapper() {
     assert!(HarnessEventEnvironmentFactMapper::of_journal("notes.txt").is_none());
+}
+
+#[test]
+fn a_hole_says_when_it_was_revealed_so_the_same_numbers_missing_twice_are_two_values() {
+    let lines = line(2, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(2, 7_000, "01a2", r#""event":"agent_start""#);
+
+    let holes: Vec<EnvironmentFact> = map(&lines)
+        .unwrap()
+        .into_iter()
+        .filter(|fact| fact.identity.key == "journal.hole")
+        .collect();
+
+    assert_eq!(
+        holes,
+        vec![hole("01a2", 1, 1, 6_000), hole("01a2", 1, 1, 7_000)]
+    );
+    assert_ne!(holes[0].value, holes[1].value);
 }

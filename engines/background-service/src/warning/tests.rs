@@ -48,3 +48,11 @@ fn pull_requests_a_running_service_refreshed_longer_ago_than_the_limit_are_warne
         })
     );
 }
+
+#[test]
+fn pull_requests_a_running_service_refreshed_within_the_limit_are_not_warned_of() {
+    assert_eq!(
+        refresh_warning(Service::Running, Some(now() - LIMIT), now(), LIMIT),
+        None
+    );
+}

@@ -22,13 +22,11 @@ impl FactGatherer for ServiceStateFactGatherer<'_> {
             subject: Subject::Machine,
             key: "service.process".to_string(),
         };
-        let Some((pid, started)) = self
-            .saved
-            .recall(&process)
-            .ok()
-            .flatten()
-            .and_then(pid_and_start)
-        else {
+        let saved = match self.saved.recall(&process) {
+            Ok(saved) => saved,
+            Err(failure) => return (vec![], vec![Box::new(failure)]),
+        };
+        let Some((pid, started)) = saved.and_then(pid_and_start) else {
             return (
                 vec![EnvironmentFact {
                     identity: FactIdentity {

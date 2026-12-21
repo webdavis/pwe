@@ -231,3 +231,12 @@ fn history_with_a_time_it_cannot_read_is_a_usage_failure_that_names_the_ways_to_
         )
     );
 }
+
+#[test]
+fn history_with_a_flag_it_does_not_have_is_left_to_the_caller() {
+    let agents = listing(&one_agent);
+
+    let answer = agents.run(&["history", "01a2", "--colour", "red"]);
+
+    assert_eq!(answer, None);
+}

@@ -106,3 +106,17 @@ fn an_agent_whose_reports_cannot_arrive_is_unknown_since_they_were_cut_off() {
         (unknown("its journal cannot be read: denied"), at(60))
     );
 }
+
+#[test]
+fn an_agent_whose_session_ended_has_ended_since_it_was_last_heard_from() {
+    let agent = decide(Session {
+        ended: true,
+        said: said(State::Working, 90, 80),
+        cut_off: Some(CutOff {
+            since: at(60),
+            reason: "its journal cannot be read: denied".to_string(),
+        }),
+        ..session()
+    });
+    assert_eq!((agent.state, agent.since), (State::Ended, at(100)));
+}

@@ -87,6 +87,7 @@ fn state_word(state: &State) -> &'static str {
         State::Working => "working",
         State::Blocked { .. } => "blocked",
         State::Error { .. } => "error",
+        State::Ended => "ended",
         State::Unknown { .. } => "unknown",
     }
 }

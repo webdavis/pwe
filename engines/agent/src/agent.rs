@@ -13,6 +13,7 @@ pub enum State {
     Error {
         message: Option<String>,
     },
+    Ended,
     Unknown {
         reason: String,
     },

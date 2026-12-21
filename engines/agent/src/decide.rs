@@ -48,6 +48,9 @@ pub fn decide(session: Session) -> Agent {
 }
 
 fn state(session: &Session) -> (State, SystemTime) {
+    if session.ended {
+        return (State::Ended, session.heard);
+    }
     if let Some(cut_off) = &session.cut_off {
         return (unknown(&cut_off.reason), cut_off.since);
     }

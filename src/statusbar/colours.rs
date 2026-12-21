@@ -2,6 +2,7 @@
 pub struct Colour(pub u8, pub u8, pub u8);
 
 pub const THREAD: Colour = Colour(0x61, 0x78, 0x95);
+pub const CODEX: Colour = Colour(0x19, 0xC3, 0x7D);
 pub const BAR: Colour = Colour(0x19, 0x21, 0x30);
 pub const SURFACE: Colour = Colour(0x2A, 0x36, 0x49);
 pub const FIGURE: Colour = Colour(0xF1, 0xF6, 0xFF);

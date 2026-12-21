@@ -22,6 +22,7 @@ mod session_journal_fact_gatherer;
 mod session_process_fact_gatherer;
 mod state_folder;
 mod statusbar;
+mod statusbar_view;
 mod stderr_failure_log;
 mod time_argument;
 

@@ -25,6 +25,12 @@ pub const CLAUDE: Provider = Provider {
     colour: colours::CLAUDE,
 };
 
+pub const CODEX: Provider = Provider {
+    id: "openai-codex",
+    name: "Codex",
+    colour: colours::CODEX,
+};
+
 pub fn provider_badge(
     facts: &[EnvironmentFact],
     provider: &Provider,

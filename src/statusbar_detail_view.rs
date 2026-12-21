@@ -5,6 +5,7 @@ use crate::agent_view::{age, shown_folder, state_detail};
 use crate::printable::printable;
 use crate::statusbar::badge::foreground;
 use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, RAM, SECONDARY, UNAVAILABLE};
+use crate::statusbar::fit::{cells, cut};
 use crate::statusbar::machine::{amount, machine};
 use crate::statusbar::pieces::number;
 use crate::statusbar::provider::{CLAUDE, CODEX, Provider, account};
@@ -25,14 +26,14 @@ pub fn statusbar_detail_view(
     home: Option<&Path>,
 ) -> String {
     let mut lines = vec![statusbar_view(facts, agents, now, width)];
-    lines.extend(waiting(agents, now, home));
-    lines.extend(done(agents, now, home));
-    lines.extend(providers(facts, now));
-    lines.extend(this_machine(facts));
+    lines.extend(waiting(agents, now, width, home));
+    lines.extend(done(agents, now, width, home));
+    lines.extend(providers(facts, now, width));
+    lines.extend(this_machine(facts, width));
     lines.join("\n")
 }
 
-fn waiting(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String> {
+fn waiting(agents: &[Agent], now: SystemTime, width: usize, home: Option<&Path>) -> Vec<String> {
     let mut waiting: Vec<&Agent> = agents
         .iter()
         .filter(|agent| matches!(agent.state, State::Blocked { .. }))
@@ -44,6 +45,7 @@ fn waiting(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String
             let what = state_detail(&agent.state).unwrap_or_else(|| "waits for you".to_string());
             let waited = now.duration_since(agent.since).unwrap_or_default();
             item(
+                width,
                 &age(now, agent.since),
                 wait_mark(waited).map_or(FIGURE, |mark| mark.colour),
                 &folder(agent, home),
@@ -53,7 +55,7 @@ fn waiting(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String
     )
 }
 
-fn done(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String> {
+fn done(agents: &[Agent], now: SystemTime, width: usize, home: Option<&Path>) -> Vec<String> {
     let mut done: Vec<&Agent> = agents
         .iter()
         .filter(|agent| agent.state == State::Done)
@@ -63,6 +65,7 @@ fn done(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String> {
         paint("Done", DONE),
         done.into_iter().map(|agent| {
             item(
+                width,
                 &age(now, agent.since),
                 FIGURE,
                 &folder(agent, home),
@@ -72,14 +75,19 @@ fn done(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String> {
     )
 }
 
-fn providers(facts: &[EnvironmentFact], now: SystemTime) -> Vec<String> {
+fn providers(facts: &[EnvironmentFact], now: SystemTime, width: usize) -> Vec<String> {
     [CLAUDE, CODEX]
         .iter()
-        .flat_map(|provider| provider_lines(facts, provider, now))
+        .flat_map(|provider| provider_lines(facts, provider, now, width))
         .collect()
 }
 
-fn provider_lines(facts: &[EnvironmentFact], provider: &Provider, now: SystemTime) -> Vec<String> {
+fn provider_lines(
+    facts: &[EnvironmentFact],
+    provider: &Provider,
+    now: SystemTime,
+    width: usize,
+) -> Vec<String> {
     let Some(subject @ Subject::Account { account: name, .. }) = account(facts, provider) else {
         return Vec::new();
     };
@@ -97,20 +105,21 @@ fn provider_lines(facts: &[EnvironmentFact], provider: &Provider, now: SystemTim
         ),
         windows
             .into_iter()
-            .map(|(quota, used)| window(quota, used, now)),
+            .map(|(quota, used)| window(quota, used, now, width)),
     )
 }
 
-fn window(quota: &EnvironmentFact, used: f64, now: SystemTime) -> String {
+fn window(quota: &EnvironmentFact, used: f64, now: SystemTime, width: usize) -> String {
     let name = printable(&quota.identity.key["quota.".len()..].replace('.', " "));
     let resets_at =
         number(quota, "resets_at_ms").map(|resets_at| from_milliseconds(resets_at as u64));
     let percent = format!("{}%", used.round());
     if is_stale(quota.observed, now) || resets_at.is_some_and(|resets_at| resets_at <= now) {
         let read = format!("stale, last read {} ago", age(now, quota.observed));
-        return item(&percent, UNAVAILABLE, &name, &read);
+        return item(width, &percent, UNAVAILABLE, &name, &read);
     }
     percent_item(
+        width,
         used,
         &name,
         &resets_at
@@ -119,20 +128,25 @@ fn window(quota: &EnvironmentFact, used: f64, now: SystemTime) -> String {
     )
 }
 
-fn this_machine(facts: &[EnvironmentFact]) -> Vec<String> {
+fn this_machine(facts: &[EnvironmentFact], width: usize) -> Vec<String> {
     let share = |name: &str, key: &str| {
         let fact = machine(facts, key)?;
         let used = number(fact, "used_bytes")?;
         let total = number(fact, "total_bytes")?;
         let words = format!("{} of {} used", amount(used), amount(total));
-        Some(percent_item(used / total * 100.0, name, &words))
+        Some(percent_item(width, used / total * 100.0, name, &words))
     };
     let load = || {
         let load = machine(facts, "machine.load")?;
         let one_minute = number(load, "one_minute")?;
         let cores = number(load, "cores")?;
         let words = format!("{one_minute} on {cores} cores");
-        Some(percent_item(one_minute / cores * 100.0, "load", &words))
+        Some(percent_item(
+            width,
+            one_minute / cores * 100.0,
+            "load",
+            &words,
+        ))
     };
     section(
         paint("Machine", RAM),
@@ -147,8 +161,9 @@ fn this_machine(facts: &[EnvironmentFact]) -> Vec<String> {
     )
 }
 
-fn percent_item(percent: f64, name: &str, words: &str) -> String {
+fn percent_item(width: usize, percent: f64, name: &str, words: &str) -> String {
     item(
+        width,
         &format!("{}%", percent.round()),
         usage_mark(percent).map_or(FIGURE, |mark| mark.colour),
         name,
@@ -164,11 +179,17 @@ fn folder(agent: &Agent, home: Option<&Path>) -> String {
         .unwrap_or_else(|| printable(&agent.session))
 }
 
-fn item(figure: &str, colour: Colour, name: &str, words: &str) -> String {
+fn item(width: usize, figure: &str, colour: Colour, name: &str, words: &str) -> String {
+    let figure = format!("{figure:>3}");
+    let words_cells = match words.is_empty() {
+        true => 0,
+        false => cells(words) + 2,
+    };
+    let room = width.saturating_sub(2 + cells(&figure) + 2 + words_cells);
     let mut line = format!(
         "  {}  {}",
-        paint(&format!("{figure:>3}"), colour),
-        paint(name, FIGURE)
+        paint(&figure, colour),
+        paint(&cut(name, room), FIGURE)
     );
     if !words.is_empty() {
         line = format!("{line}  {}", paint(words, SECONDARY));

@@ -215,3 +215,22 @@ fn the_detail_shows_the_machines_memory_swap_disk_and_load() {
         ]
     );
 }
+
+#[test]
+fn a_detail_line_too_wide_for_the_width_has_its_folder_cut_ending_in_an_ellipsis() {
+    let agents = [agent(
+        "/srv/a-very-long-folder-name-for-the-project",
+        State::Blocked {
+            reason: None,
+            tool: None,
+        },
+        3,
+    )];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 40, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        ["Needs you", "   3m  /srv/a-very-long-…  waits for you"]
+    );
+}

@@ -5,7 +5,7 @@ mod tests;
 pub use client::GitHubPullRequestClient;
 use environment::{
     CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
-    Inspection, InspectionFailure, Subject,
+    InspectionFailure, Subject,
 };
 use serde_json::Value;
 use std::time::SystemTime;
@@ -27,7 +27,11 @@ impl EnvironmentFactMapper for GitHubPullRequestEnvironmentFactMapper {
         None
     }
 
-    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         let pages: Vec<Value> = serde_json::Deserializer::from_str(answer)
             .into_iter()
             .collect::<Result<_, _>>()
@@ -38,11 +42,11 @@ impl EnvironmentFactMapper for GitHubPullRequestEnvironmentFactMapper {
                     .iter()
                     .filter_map(|error| error.get("message")?.as_str())
                     .collect();
-                return failed(FailureKind::Refused, &messages.join("; "));
+                return Err(failure(FailureKind::Refused, &messages.join("; ")));
             }
         }
         read(&pages, observed)
-            .unwrap_or_else(|| failed(FailureKind::Unreadable, "unreadable answer"))
+            .unwrap_or_else(|| Err(failure(FailureKind::Unreadable, "unreadable answer")))
     }
 }
 
@@ -54,15 +58,11 @@ fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
     }
 }
 
-fn failed(kind: FailureKind, message: &str) -> Inspection {
-    Inspection {
-        facts: vec![],
-        failures: vec![failure(kind, message)],
-    }
-}
-
-fn read(pages: &[Value], observed: SystemTime) -> Option<Inspection> {
-    let mut inspection = Inspection::default();
+fn read(
+    pages: &[Value],
+    observed: SystemTime,
+) -> Option<Result<Vec<EnvironmentFact>, InspectionFailure>> {
+    let mut facts = vec![];
     for (list, requested, named) in [
         ("mine", false, "open pull requests of mine"),
         (
@@ -78,22 +78,20 @@ fn read(pages: &[Value], observed: SystemTime) -> Option<Inspection> {
         {
             let nodes = search.get("nodes")?.as_array()?;
             for node in nodes {
-                inspection
-                    .facts
-                    .extend(pull_request(node, requested, observed)?);
+                facts.extend(pull_request(node, requested, observed)?);
             }
             read += nodes.len() as u64;
             total = Some(search.get("issueCount")?.as_u64()?);
         }
         let total = total?;
         if read < total {
-            return Some(failed(
+            return Some(Err(failure(
                 FailureKind::Lost,
                 &format!("read {read} of {total} {named}"),
-            ));
+            )));
         }
     }
-    Some(inspection)
+    Some(Ok(facts))
 }
 
 fn pull_request(

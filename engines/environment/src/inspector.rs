@@ -10,18 +10,12 @@ pub struct InspectionFailure {
     pub message: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Inspection {
-    pub facts: Vec<EnvironmentFact>,
-    pub failures: Vec<InspectionFailure>,
-}
-
 pub trait EnvironmentInspector {
-    fn inspect(&self) -> Inspection;
+    fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure>;
 }
 
-impl<F: Fn() -> Inspection> EnvironmentInspector for F {
-    fn inspect(&self) -> Inspection {
+impl<F: Fn() -> Result<Vec<EnvironmentFact>, InspectionFailure>> EnvironmentInspector for F {
+    fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         self()
     }
 }

@@ -3,7 +3,7 @@ mod tests;
 
 use crate::machine;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, Inspection,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, InspectionFailure,
 };
 use std::time::SystemTime;
 
@@ -30,11 +30,15 @@ impl EnvironmentFactMapper for MachineSwapEnvironmentFactMapper {
         Some(machine::identity(KEY))
     }
 
-    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<environment::EnvironmentFact>, InspectionFailure> {
         let pieces = bytes_after(answer, "total = ")
             .zip(bytes_after(answer, "used = "))
             .map(|(total, used)| vec![("total_bytes", total), ("used_bytes", used)]);
-        machine::inspection(KEY, pieces, observed, "sysctl vm.swapusage")
+        machine::fact_or_failure(KEY, pieces, observed, "sysctl vm.swapusage")
     }
 }
 

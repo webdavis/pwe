@@ -5,7 +5,7 @@ mod tests;
 mod usage_events;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
     from_milliseconds,
 };
 use open_waits::OpenWaits;
@@ -66,8 +66,12 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
         None
     }
 
-    fn map(&self, answer: &str, read: SystemTime) -> Inspection {
-        let mut inspection = Inspection::default();
+    fn map(
+        &self,
+        answer: &str,
+        read: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        let mut facts = vec![];
         let mut numbered = self.numbered.borrow_mut();
         let mut waits = self.waits.borrow_mut();
         let lines: Vec<(&str, Option<Event>)> = answer
@@ -91,7 +95,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                 let observed = just_after_the_last
                     .or_else(just_before_the_next)
                     .unwrap_or(read);
-                inspection.facts.push(EnvironmentFact {
+                facts.push(EnvironmentFact {
                     identity: FactIdentity {
                         subject: self.session(),
                         key: "journal.unusable_report".to_string(),
@@ -116,19 +120,17 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                 .filter(|last| event.sequence > *last)
                 .map_or(1, |last| last + 1);
             if event.sequence > expected {
-                inspection
-                    .facts
-                    .push(event.hole(expected, event.sequence - 1));
+                facts.push(event.hole(expected, event.sequence - 1));
             }
             match event.facts() {
-                Ok(facts) => {
-                    inspection.facts.extend(facts);
-                    inspection.facts.extend(waits.follow(event));
+                Ok(event_facts) => {
+                    facts.extend(event_facts);
+                    facts.extend(waits.follow(event));
                 }
-                Err(unusable) => inspection.facts.push(event.unusable(unusable)),
+                Err(unusable) => facts.push(event.unusable(unusable)),
             }
         }
-        inspection
+        Ok(facts)
     }
 }
 

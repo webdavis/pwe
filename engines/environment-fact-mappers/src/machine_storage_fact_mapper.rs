@@ -3,7 +3,7 @@ mod tests;
 
 use crate::machine;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, Inspection,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, InspectionFailure,
 };
 use std::time::SystemTime;
 
@@ -30,7 +30,11 @@ impl EnvironmentFactMapper for MachineStorageEnvironmentFactMapper {
         Some(machine::identity(KEY))
     }
 
-    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<environment::EnvironmentFact>, InspectionFailure> {
         let pieces = answer.lines().nth(1).and_then(|volume| {
             let mut columns = volume.split_whitespace().skip(1);
             let total = kilobytes(columns.next()?)?;
@@ -41,7 +45,7 @@ impl EnvironmentFactMapper for MachineStorageEnvironmentFactMapper {
                 ("used_bytes", total - available),
             ])
         });
-        machine::inspection(KEY, pieces, observed, "df")
+        machine::fact_or_failure(KEY, pieces, observed, "df")
     }
 }
 

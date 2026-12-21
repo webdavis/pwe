@@ -1,6 +1,6 @@
 use super::MachineLoadEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
     InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
@@ -20,20 +20,17 @@ fn map_reads_the_load_averages_and_the_cores_sysctl_printed() {
 
     assert_eq!(
         inspection,
-        Inspection {
-            facts: vec![EnvironmentFact {
-                identity: named(),
-                value: FactValue::Pieces(BTreeMap::from([
-                    ("one_minute".to_string(), FactValue::Number(6.66)),
-                    ("five_minutes".to_string(), FactValue::Number(10.09)),
-                    ("fifteen_minutes".to_string(), FactValue::Number(24.89)),
-                    ("cores".to_string(), FactValue::Number(10.0)),
-                ])),
-                observed: SystemTime::UNIX_EPOCH,
-                since: None,
-            }],
-            failures: vec![],
-        }
+        Ok(vec![EnvironmentFact {
+            identity: named(),
+            value: FactValue::Pieces(BTreeMap::from([
+                ("one_minute".to_string(), FactValue::Number(6.66)),
+                ("five_minutes".to_string(), FactValue::Number(10.09)),
+                ("fifteen_minutes".to_string(), FactValue::Number(24.89)),
+                ("cores".to_string(), FactValue::Number(10.0)),
+            ])),
+            observed: SystemTime::UNIX_EPOCH,
+            since: None,
+        }])
     );
 }
 
@@ -47,12 +44,12 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_load_of_this_machine() {
             Some(named())
         );
         assert_eq!(
-            inspection.failures,
-            vec![InspectionFailure {
+            inspection,
+            Err(InspectionFailure {
                 identity: Some(named()),
                 kind: FailureKind::Unreadable,
                 message: "sysctl vm.loadavg: unreadable answer".to_string(),
-            }],
+            }),
             "{answer}"
         );
     }

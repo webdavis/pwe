@@ -605,3 +605,33 @@ fn agent_list_still_shows_an_agent_when_its_facts_cannot_be_saved() {
     );
     assert_eq!(listed.exit_code, 1);
 }
+
+#[test]
+fn agent_history_tells_one_agents_story_from_its_journal() {
+    let outside = Outside::new("agent-history");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    outside.reader.files.lock().unwrap().insert(
+        journal.join("omp-01a2.jsonl"),
+        Ok(include_bytes!("../../contract/omp-events.jsonl").to_vec()),
+    );
+
+    outside.run(&["service", "run"]);
+    let told = outside.run(&["agent", "history", "01a2", "--output", "json"]);
+
+    let json: serde_json::Value = serde_json::from_str(&told.output).unwrap();
+    let states: Vec<&str> = json["states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| entry["state"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        states,
+        [
+            "idle", "working", "blocked", "working", "blocked", "working", "done", "working",
+            "blocked", "working", "error", "working", "idle", "ended"
+        ],
+        "{}",
+        told.output
+    );
+}

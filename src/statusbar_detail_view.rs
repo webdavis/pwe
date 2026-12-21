@@ -2,9 +2,9 @@
 mod tests;
 
 use crate::age::age;
-use crate::agent_view::state_detail;
 use crate::printable::printable;
 use crate::shown_folder::shown_folder;
+use crate::state_detail::state_detail;
 use crate::statusbar::badge::foreground;
 use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, RAM, SECONDARY, UNAVAILABLE};
 use crate::statusbar::fit::{cells, fit};

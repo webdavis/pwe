@@ -4,6 +4,7 @@ mod tests;
 use crate::age::age;
 use crate::printable::printable;
 use crate::shown_folder::shown_folder;
+use crate::state_detail::state_detail;
 use agent::{Agent, State};
 use std::path::Path;
 use std::time::SystemTime;
@@ -57,22 +58,6 @@ fn detail(agent: &Agent) -> String {
     .flatten()
     .collect();
     parts.join(", ")
-}
-
-pub fn state_detail(state: &State) -> Option<String> {
-    match state {
-        State::Unknown { reason } => Some(reason.clone()),
-        State::Blocked {
-            reason: Some(reason),
-            tool: Some(tool),
-        } => Some(format!("waits for {reason} of {tool}")),
-        State::Blocked {
-            reason: Some(reason),
-            tool: None,
-        } => Some(format!("waits for {reason}")),
-        State::Error { message } => message.clone(),
-        _ => None,
-    }
 }
 
 fn table<const N: usize>(rows: &[[String; N]]) -> String {

@@ -580,3 +580,22 @@ fn the_later_of_two_holes_revealed_in_one_millisecond_is_the_hole() {
         Some(hole("01a2", 4, 4, 6_000).value)
     );
 }
+
+#[test]
+fn the_later_of_two_unusable_reports_in_one_millisecond_is_the_unusable_report() {
+    let lines = line(1, 6_000, "01a2", r#""event":"mode_change""#)
+        + &line(2, 6_000, "01a2", r#""event":"model_change""#);
+
+    assert_eq!(
+        newest(&lines, "journal.unusable_report"),
+        Some(
+            unusable(
+                "01a2",
+                "unknown_event",
+                "unknown event \"model_change\"",
+                6_000
+            )
+            .value
+        )
+    );
+}

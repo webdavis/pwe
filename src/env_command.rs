@@ -3,8 +3,7 @@ mod tests;
 
 use crate::command::{Answer, Command};
 use crate::failure_line::failure_line;
-use crate::printable::printable;
-use environment::{EnvironmentInspector, FactHistory};
+use environment::{EnvironmentHistory, EnvironmentInspector};
 use environment_json::{encode, encode_history};
 use std::time::SystemTime;
 
@@ -18,7 +17,8 @@ const EXAMPLES: &str = "  pwe env list --output json\n";
 
 pub struct EnvCommand<'a> {
     pub inspector: &'a dyn EnvironmentInspector,
-    pub history: &'a dyn FactHistory,
+    pub history: &'a dyn EnvironmentHistory,
+    pub current_time: &'a dyn Fn() -> SystemTime,
 }
 
 impl Command for EnvCommand<'_> {
@@ -57,11 +57,12 @@ impl Command for EnvCommand<'_> {
 
 impl EnvCommand<'_> {
     fn history(&self) -> Answer {
-        match self.history.retrieve(SystemTime::UNIX_EPOCH) {
+        let held = self
+            .history
+            .inspect_between(SystemTime::UNIX_EPOCH, (self.current_time)());
+        match held {
             Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
-            Err(failure) => {
-                Answer::runtime_failure(format!("pwe: {}\n", printable(&failure.message)))
-            }
+            Err(failure) => Answer::runtime_failure(failure_line(&failure)),
         }
     }
 }

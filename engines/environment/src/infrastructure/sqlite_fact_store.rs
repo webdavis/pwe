@@ -3,7 +3,7 @@ mod saved_fact_text;
 mod tests;
 
 use crate::{
-    FactChange, FactHistory, FactStore, FailureKind, SavedFact, SourceFailure, from_milliseconds,
+    FactChange, FactStore, FailureKind, SavedFact, SourceFailure, from_milliseconds,
     to_milliseconds,
 };
 use rusqlite::{Connection, Params, Row, params};
@@ -31,13 +31,6 @@ const NEWEST: &str = "
     SELECT subject, key, value, since_ms, observed_ms
     FROM saved_facts
     WHERE id IN (SELECT MAX(id) FROM saved_facts GROUP BY subject, key)
-    ORDER BY id
-";
-
-const SINCE: &str = "
-    SELECT subject, key, value, since_ms, observed_ms
-    FROM saved_facts
-    WHERE observed_ms >= ?1
     ORDER BY id
 ";
 
@@ -116,12 +109,6 @@ fn patiently(step: impl Fn() -> rusqlite::Result<()>) -> rusqlite::Result<()> {
             }
             answered => return answered,
         }
-    }
-}
-
-impl FactHistory for SQLiteFactStore {
-    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, SourceFailure> {
-        saved(self.connection()?, SINCE, [to_milliseconds(since) as i64])
     }
 }
 

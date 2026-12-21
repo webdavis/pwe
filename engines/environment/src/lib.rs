@@ -29,7 +29,7 @@ pub use external_inspector::ExternalEnvironmentInspector;
 pub use fact::{EnvironmentFact, FactIdentity};
 pub use fact_cache_policy::FactCachePolicy;
 pub use fact_mapper::EnvironmentFactMapper;
-pub use fact_store::{FactHistory, FactStore};
+pub use fact_store::FactStore;
 pub use fact_value::FactValue;
 pub use failure::{FailureKind, SourceFailure};
 pub use fallback_inspector::FallbackEnvironmentInspector;

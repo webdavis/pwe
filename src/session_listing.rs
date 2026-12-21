@@ -30,7 +30,10 @@ fn session_of(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Sess
     let ended = text_of(facts, "session.state")? == "ended";
     let heard = facts
         .iter()
-        .filter(|fact| !fact.identity.key.starts_with("journal."))
+        .filter(|fact| {
+            !fact.identity.key.starts_with("journal.")
+                && fact.identity.key != "session.process_state"
+        })
         .map(|fact| fact.observed)
         .max()?;
     let mut missed = vec![];

@@ -538,3 +538,30 @@ fn agent_list_shows_what_a_journal_reported_without_the_service_having_run() {
         "{listed}"
     );
 }
+
+#[test]
+fn env_list_shows_a_session_a_journal_reported_without_the_service_having_run() {
+    let outside = Outside::new("env-without-service");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let started = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01b7","event":"session_start","folder":"/work"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01b7.jsonl"), Ok(started.into()));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"session","harness":"omp","session":"01b7"},"#,
+            r#""key":"session.state","#
+        )),
+        "{listed}"
+    );
+}

@@ -230,10 +230,6 @@ impl CompositionRoot<'_> {
             gatherer: &here,
             record: &remembered,
         };
-        let sessions = ScopedEnvironmentInspector {
-            inner: &remembered,
-            scope: &|identity| HarnessEventEnvironmentFactMapper::reports(&identity.subject),
-        };
         let recent = LocalEnvironmentInspector {
             store: &facts,
             policy: FactCachePolicy::FIVE_MINUTES,
@@ -243,14 +239,11 @@ impl CompositionRoot<'_> {
             inner: &recent,
             scope: &|identity| GitHubPullRequestEnvironmentFactMapper::reports(&identity.subject),
         };
-        let sessions = EnvironmentInspectorFactGathererAdapter {
-            inspector: &sessions,
-        };
         let pull_requests = EnvironmentInspectorFactGathererAdapter {
             inspector: &pull_requests,
         };
         let listed = FactGathererComposite {
-            gatherers: &[&recorded, &sessions, &pull_requests],
+            gatherers: &[&recorded, &session_facts, &pull_requests],
         };
         let env = EnvCommand {
             gatherer: &listed,

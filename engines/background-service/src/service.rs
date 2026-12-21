@@ -11,11 +11,13 @@ pub enum Record {
 pub enum Service {
     NeverRan,
     Running,
+    Stopped,
 }
 
 pub fn service(record: Record) -> Service {
     match record {
         Record::Missing => Service::NeverRan,
-        Record::Kept { .. } => Service::Running,
+        Record::Kept { running: true } => Service::Running,
+        Record::Kept { running: false } => Service::Stopped,
     }
 }

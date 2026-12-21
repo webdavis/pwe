@@ -3,22 +3,10 @@ mod tests;
 
 use crate::{Agent, State};
 use std::cmp::Reverse;
-use std::time::SystemTime;
 
-#[derive(Debug, PartialEq)]
-pub struct Listing {
-    pub agents: Vec<Agent>,
-    pub failures: Vec<String>,
-    pub now: SystemTime,
-}
-
-pub fn list(mut agents: Vec<Agent>, failures: Vec<String>, now: SystemTime) -> Listing {
+pub fn list(mut agents: Vec<Agent>) -> Vec<Agent> {
     agents.sort_by_key(|agent| (need(agent.state.as_ref()), Reverse(agent.since)));
-    Listing {
-        agents,
-        failures,
-        now,
-    }
+    agents
 }
 
 fn need(state: Option<&State>) -> u8 {

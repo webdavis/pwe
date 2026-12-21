@@ -1,14 +1,13 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{Agent, Listing, State};
+use agent::{Agent, State};
 use environment::{FactValue, to_milliseconds};
 use environment_json::encode_value;
 
-pub fn agent_json(listing: &Listing) -> String {
-    let agents: Vec<String> = listing.agents.iter().map(encode_agent).collect();
-    let failures: Vec<String> = listing
-        .failures
+pub fn agent_json(agents: &[Agent], failures: &[String]) -> String {
+    let agents: Vec<String> = agents.iter().map(encode_agent).collect();
+    let failures: Vec<String> = failures
         .iter()
         .map(|failure| object(&[("message", Some(text(failure)))]))
         .collect();

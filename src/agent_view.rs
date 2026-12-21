@@ -1,34 +1,16 @@
 #[cfg(test)]
 mod tests;
 
-use crate::command::Answer;
 use crate::printable::printable;
-use agent::{Agent, Listing, State};
+use agent::{Agent, State};
 use std::path::Path;
 use std::time::SystemTime;
 
 const COLUMNS: usize = 6;
 
-pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
-    let rows: Vec<[String; COLUMNS]> = listing
-        .agents
-        .iter()
-        .map(|agent| row(agent, listing.now, home))
-        .collect();
-    listing_answer(table(&rows), listing)
-}
-
-pub fn listing_answer(output: String, listing: &Listing) -> Answer {
-    let error: String = listing
-        .failures
-        .iter()
-        .map(|failure| format!("pwe: {}\n", printable(failure)))
-        .collect();
-    Answer {
-        output,
-        exit_code: if error.is_empty() { 0 } else { 1 },
-        error,
-    }
+pub fn agent_view(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> String {
+    let rows: Vec<[String; COLUMNS]> = agents.iter().map(|agent| row(agent, now, home)).collect();
+    table(&rows)
 }
 
 fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS] {

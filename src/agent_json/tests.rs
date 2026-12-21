@@ -1,5 +1,5 @@
 use super::agent_json;
-use agent::{Agent, Listing, State};
+use agent::{Agent, State};
 use environment::from_milliseconds;
 use std::path::PathBuf;
 
@@ -27,14 +27,14 @@ fn a_listing_is_the_json_of_the_saved_example() {
         message: Some("529 \"overloaded\"".to_string()),
     });
     let unknown = agent("01c3", 1_765_670_300_000);
-    let listing = Listing {
-        agents: vec![subagent, failed, unknown],
-        failures: vec!["saved facts: disk full".to_string()],
-        now: from_milliseconds(1_765_670_500_000),
-    };
-
     assert_eq!(
-        format!("{}\n", agent_json(&listing)),
+        format!(
+            "{}\n",
+            agent_json(
+                &[subagent, failed, unknown],
+                &["saved facts: disk full".to_string()]
+            )
+        ),
         include_str!("../../contract/agent-list.json")
     );
 }

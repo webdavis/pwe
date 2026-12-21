@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{Agent, Listing, State, list};
+use agent::{Agent, State, list};
 use environment::{FactCachePolicy, FactValue, SavedFact, SourceFailure, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -11,10 +11,10 @@ pub fn session_listing(
     saved: Result<Vec<SavedFact>, SourceFailure>,
     policy: FactCachePolicy,
     now: SystemTime,
-) -> Listing {
+) -> (Vec<Agent>, Vec<String>) {
     match saved {
-        Ok(saved) => list(agents(&saved, policy, now), vec![], now),
-        Err(failure) => list(vec![], vec![failure.message], now),
+        Ok(saved) => (list(agents(&saved, policy, now)), vec![]),
+        Err(failure) => (vec![], vec![failure.message]),
     }
 }
 

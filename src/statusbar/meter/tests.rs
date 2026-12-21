@@ -29,3 +29,8 @@ fn a_reading_of_nothing_leaves_the_meter_empty() {
 fn a_reading_just_below_everything_stops_half_a_step_short() {
     assert_eq!(meter(99.0), ("━━━━━╸".to_string(), String::new()));
 }
+
+#[test]
+fn a_reading_of_everything_fills_the_meter() {
+    assert_eq!(meter(100.0), ("━━━━━━".to_string(), String::new()));
+}

@@ -1,0 +1,30 @@
+use crate::{Freshness, Reading, Severity, Window, reading};
+use std::time::{Duration, SystemTime};
+
+const MINUTE: Duration = Duration::from_secs(60);
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_765_670_500)
+}
+
+fn window(used_percent: f64, read: SystemTime) -> Window {
+    Window {
+        name: "5h".to_string(),
+        used_percent,
+        read,
+        resets_at: Some(now() + 120 * MINUTE),
+    }
+}
+
+#[test]
+fn a_window_used_under_80_percent_and_read_a_quarter_of_an_hour_ago_is_normal_and_fresh() {
+    let reading = reading(&window(79.9, now() - 15 * MINUTE), now());
+
+    assert_eq!(
+        reading,
+        Reading {
+            severity: Severity::Normal,
+            freshness: Freshness::Fresh,
+        }
+    );
+}

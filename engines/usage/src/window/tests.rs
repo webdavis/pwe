@@ -28,3 +28,10 @@ fn a_window_used_under_80_percent_and_read_a_quarter_of_an_hour_ago_is_normal_an
         }
     );
 }
+
+#[test]
+fn a_window_used_at_80_percent_or_more_is_a_warning() {
+    let reading = reading(&window(80.0, now() - MINUTE), now());
+
+    assert_eq!(reading.severity, Severity::Warning);
+}

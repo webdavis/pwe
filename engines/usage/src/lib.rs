@@ -1,3 +1,5 @@
+mod severity;
 mod window;
 
-pub use window::{Freshness, Reading, Severity, Window, reading};
+pub use severity::Severity;
+pub use window::{Freshness, Reading, Window, reading};

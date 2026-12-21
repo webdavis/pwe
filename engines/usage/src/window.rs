@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::severity::{Severity, severity};
 use std::time::SystemTime;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -9,11 +10,6 @@ pub struct Window {
     pub used_percent: f64,
     pub read: SystemTime,
     pub resets_at: Option<SystemTime>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Severity {
-    Normal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,9 +23,9 @@ pub struct Reading {
     pub freshness: Freshness,
 }
 
-pub fn reading(_window: &Window, _now: SystemTime) -> Reading {
+pub fn reading(window: &Window, _now: SystemTime) -> Reading {
     Reading {
-        severity: Severity::Normal,
+        severity: severity(window.used_percent),
         freshness: Freshness::Fresh,
     }
 }

@@ -6,6 +6,7 @@ local kind
 local process_failure
 local run_failure
 local kind_failure
+local timed_out
 
 rex = {
   action = function(action)
@@ -40,6 +41,9 @@ rex = {
     if kind_failure then
       return { ok = false, code = 1, stdout = "", stderr = kind_failure }
     end
+    if timed_out then
+      return { ok = false, code = -1, signal = "SIGTERM", timed_out = true, stdout = "", stderr = "" }
+    end
     return { ok = true, code = 0, stdout = kind .. "\n", stderr = "" }
   end,
 }
@@ -53,6 +57,7 @@ local function load_paste()
   process_failure = nil
   run_failure = nil
   kind_failure = nil
+  timed_out = nil
   assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
 end
 
@@ -144,5 +149,23 @@ expect(
   "pane.paste"
 )
 expect("the paste in a pane with no foreground program asks Rex for nothing more", #queued + #sent, 1)
+
+load_paste()
+foreground = "omp"
+timed_out = true
+
+local pasted_in_time, late = pcall(paste)
+
+expect(
+  "the paste in omp whose pwe did not answer in time still presses ctrl+shift+v",
+  sent[1] and sent[1].arguments.parts[1].key,
+  "ctrl+shift+v"
+)
+expect("the paste in omp whose pwe did not answer in time raises", pasted_in_time, false)
+expect(
+  "the raised failure says pwe did not answer in time",
+  late,
+  "pwe clipboard get kind did not answer within 2 seconds"
+)
 
 print("rex paste: ok")

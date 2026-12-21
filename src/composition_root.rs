@@ -162,9 +162,20 @@ impl CompositionRoot<'_> {
         let service_saved = EnvironmentInspectorFactGathererAdapter {
             inspector: &service_saved,
         };
+        let (process_client, process_mapper) =
+            ProcessStateEnvironmentFactMapper::with_client(runner);
+        let process_check = ExternalEnvironmentInspector {
+            client: &process_client,
+            mapper: &process_mapper,
+            current_time,
+        };
+        let process_check = EnvironmentInspectorFactGathererAdapter {
+            inspector: &process_check,
+        };
         let service_state = ServiceStateFactGatherer {
             saved: &remembered,
-            runner,
+            processes: &process_mapper,
+            check: &process_check,
             current_time,
         };
         let service = FactGathererComposite {

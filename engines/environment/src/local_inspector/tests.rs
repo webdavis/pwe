@@ -30,6 +30,13 @@ impl FactStore for StoreStub {
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         Ok(vec![])
     }
+
+    fn retrieve_newest(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Option<SavedFact>, SourceFailure> {
+        Ok(None)
+    }
 }
 
 struct StoreSpy {
@@ -59,6 +66,13 @@ impl FactStore for StoreSpy {
         _until: SystemTime,
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         Ok(vec![])
+    }
+
+    fn retrieve_newest(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Option<SavedFact>, SourceFailure> {
+        Ok(None)
     }
 }
 
@@ -318,6 +332,13 @@ impl FactStore for StoreFake {
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         Ok(vec![])
     }
+
+    fn retrieve_newest(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Option<SavedFact>, SourceFailure> {
+        Ok(None)
+    }
 }
 
 fn open(number: u64, observed: SystemTime) -> EnvironmentFact {
@@ -378,6 +399,13 @@ impl FactStore for BetweenSpy {
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         self.asked.borrow_mut().push((since, until));
         self.held.clone()
+    }
+
+    fn retrieve_newest(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Option<SavedFact>, SourceFailure> {
+        Ok(None)
     }
 }
 

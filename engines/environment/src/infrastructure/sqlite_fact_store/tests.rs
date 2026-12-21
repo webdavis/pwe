@@ -273,3 +273,20 @@ fn stores_opened_at_once_on_facts_nobody_has_kept_yet_can_all_read_them() {
 
     assert_eq!(refused, vec![]);
 }
+
+#[test]
+fn the_newest_saved_fact_of_one_identity_is_retrieved_alone() {
+    let sut = make_sut();
+    inserting(
+        &sut,
+        &[began("a", "one", 1_000), began("b", "other", 1_000)],
+    )
+    .unwrap();
+    inserting(&sut, &[began("a", "two", 2_000)]).unwrap();
+
+    assert_eq!(
+        sut.retrieve_newest(&identity("a")),
+        Ok(Some(saved("a", "two", 2_000, 2_000)))
+    );
+    assert_eq!(sut.retrieve_newest(&identity("c")), Ok(None));
+}

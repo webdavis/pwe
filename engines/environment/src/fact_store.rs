@@ -1,4 +1,4 @@
-use crate::{FactChange, SavedFact, SourceFailure};
+use crate::{FactChange, FactIdentity, SavedFact, SourceFailure};
 use std::time::SystemTime;
 
 pub trait FactStore {
@@ -12,4 +12,5 @@ pub trait FactStore {
         since: SystemTime,
         until: SystemTime,
     ) -> Result<Vec<SavedFact>, SourceFailure>;
+    fn retrieve_newest(&self, identity: &FactIdentity) -> Result<Option<SavedFact>, SourceFailure>;
 }

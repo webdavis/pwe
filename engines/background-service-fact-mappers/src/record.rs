@@ -1,12 +1,22 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
+use environment::{
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
+};
 
 pub fn record() -> FactIdentity {
     FactIdentity {
         subject: Subject::Machine,
         key: "service.process".to_string(),
+    }
+}
+
+pub fn unreadable_record() -> InspectionFailure {
+    InspectionFailure {
+        identity: Some(record()),
+        kind: FailureKind::Unreadable,
+        message: "unreadable value".to_string(),
     }
 }
 

@@ -1,5 +1,7 @@
-use crate::{process_to_check, record, running};
-use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
+use crate::{process_to_check, record, running, unreadable_record};
+use environment::{
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
+};
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
@@ -68,4 +70,16 @@ fn the_service_runs_when_its_checked_process_state_says_running() {
 #[test]
 fn the_record_of_the_service_is_its_service_process_fact() {
     assert_eq!(record(), machine("service.process"));
+}
+
+#[test]
+fn a_record_that_cannot_be_understood_is_a_failure_naming_it() {
+    assert_eq!(
+        unreadable_record(),
+        InspectionFailure {
+            identity: Some(machine("service.process")),
+            kind: FailureKind::Unreadable,
+            message: "unreadable value".to_string(),
+        }
+    );
 }

@@ -76,3 +76,16 @@ fn an_agent_is_unknown_since_the_newest_report_missed_after_its_state_was_said()
         (unknown("report 3 was not received"), at(95))
     );
 }
+
+#[test]
+fn a_state_said_at_the_same_time_as_or_after_a_missed_report_is_kept() {
+    let agent = decide(Session {
+        said: said(State::Working, 90, 80),
+        missed: vec![
+            missed(90, "report 3 was not received"),
+            missed(85, "report 2 was not received"),
+        ],
+        ..session()
+    });
+    assert_eq!((agent.state, agent.since), (State::Working, at(80)));
+}

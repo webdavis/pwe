@@ -1,8 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use super::colours::{BAR, Colour, SECONDARY, SURFACE, TRACK, UNAVAILABLE};
+use super::colours::{BAR, Colour, FIGURE, SECONDARY, SURFACE, TRACK, UNAVAILABLE};
 use super::meter::meter;
+use super::states::usage_mark;
 
 const LEFT_CAP: &str = "";
 const RIGHT_CAP: &str = "";
@@ -42,6 +43,17 @@ pub fn muted(text: &str) -> Field {
 pub fn meter_line(percent: f64, colour: Colour) -> Field {
     let (active, track) = meter(percent);
     vec![run(&active, colour, false), run(&track, TRACK, false)]
+}
+
+pub fn usage(percent: f64, colour: Colour) -> Vec<Field> {
+    let mark = usage_mark(percent);
+    vec![
+        meter_line(percent, mark.map_or(colour, |mark| mark.colour)),
+        figure(
+            &format!("{}%{}", percent.round(), mark.map_or("", |mark| mark.sign)),
+            mark.map_or(FIGURE, |mark| mark.colour),
+        ),
+    ]
 }
 
 fn run(text: &str, colour: Colour, bold: bool) -> Run {

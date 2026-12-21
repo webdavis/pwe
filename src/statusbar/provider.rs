@@ -1,10 +1,10 @@
 #[cfg(test)]
 mod tests;
 
-use super::badge::{Badge, Field, badge, figure, label, meter_line, muted, secondary};
-use super::colours::{self, Colour, FIGURE};
+use super::badge::{Badge, Field, badge, label, muted, secondary, usage};
+use super::colours::{self, Colour};
 use super::pieces::number;
-use super::states::{is_stale, usage_mark};
+use super::states::is_stale;
 use crate::agent_view::age;
 use environment::{EnvironmentFact, Subject, from_milliseconds};
 use std::time::SystemTime;
@@ -66,12 +66,7 @@ pub fn provider_badge(
             continue;
         }
         fields.push(label(window, provider.colour));
-        let mark = usage_mark(used);
-        let stroke = mark.map_or(provider.colour, |mark| mark.colour);
-        let ink = mark.map_or(FIGURE, |mark| mark.colour);
-        let sign = mark.map_or("", |mark| mark.sign);
-        fields.push(meter_line(used, stroke));
-        fields.push(figure(&format!("{}%{sign}", used.round()), ink));
+        fields.extend(usage(used, provider.colour));
         if let Some(resets_at) = resets_at {
             fields.push(secondary(&format!("{RESET}{}", age(resets_at, now))));
         }

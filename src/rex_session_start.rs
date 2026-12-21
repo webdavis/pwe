@@ -35,7 +35,7 @@ impl RexSessionStart<'_> {
             ),
             ..failure
         })?;
-        match session_naming(&settings) {
+        match session_naming(&settings)? {
             Some(true) => words.push("--feature-session-naming=true"),
             Some(false) => words.push("--feature-session-naming=false"),
             None => {}

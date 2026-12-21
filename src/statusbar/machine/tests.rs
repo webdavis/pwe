@@ -1,4 +1,4 @@
-use super::ram;
+use super::{ram, swap};
 use crate::statusbar::plain::plain;
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::time::{Duration, SystemTime};
@@ -35,4 +35,16 @@ fn the_ram_badge_shows_the_memory_used_of_the_total_with_its_meter() {
     let shown = ram(&facts).map(|badge| plain(&badge.paint()));
 
     assert_eq!(shown.as_deref(), Some(" RAM ━━━━━━ 20/32G "));
+}
+
+#[test]
+fn the_swap_badge_shows_the_swap_used() {
+    let facts = [machine(
+        "machine.swap",
+        &[("total_bytes", 2.0 * GIGABYTE), ("used_bytes", GIGABYTE)],
+    )];
+
+    let shown = swap(&facts).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some(" Swap 1G "));
 }

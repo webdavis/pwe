@@ -63,3 +63,16 @@ fn fetch_returns_only_the_lines_added_since_the_last_fetch() {
     assert_eq!(second, Ok("two\n".to_string()));
     assert_eq!(sut.fetch(), Ok(String::new()));
 }
+
+#[test]
+fn fetch_leaves_a_line_still_being_written_for_the_next_fetch() {
+    let reader = ReaderFake::holding("one\ntw");
+    let sut = make_sut(&reader);
+    let first = sut.fetch();
+    reader.write("one\ntwo\n");
+
+    let second = sut.fetch();
+
+    assert_eq!(first, Ok("one\n".to_string()));
+    assert_eq!(second, Ok("two\n".to_string()));
+}

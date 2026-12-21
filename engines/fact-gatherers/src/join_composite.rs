@@ -12,8 +12,9 @@ pub struct FactGathererJoinComposite<'a> {
 
 impl FactGatherer for FactGathererJoinComposite<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        let (saved, _) = self.saved.gather();
-        let (fresh, _) = self.fresh.gather();
-        (joined(saved, &fresh), vec![])
+        let (saved, mut failures) = self.saved.gather();
+        let (fresh, more) = self.fresh.gather();
+        failures.extend(more);
+        (joined(saved, &fresh), failures)
     }
 }

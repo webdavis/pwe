@@ -33,8 +33,5 @@ pub fn done(agents: &[Agent]) -> Option<Badge> {
         .iter()
         .filter(|agent| agent.state == State::Done)
         .count();
-    Some(badge(vec![
-        label("Done", DONE),
-        figure(&done.to_string(), FIGURE),
-    ]))
+    (done > 0).then(|| badge(vec![label("Done", DONE), figure(&done.to_string(), FIGURE)]))
 }

@@ -70,7 +70,7 @@ fn statusbar_width_sets_the_rows_width() {
 }
 
 #[test]
-fn statusbar_says_nothing_about_failed_sources_and_exits_0() {
+fn statusbar_says_each_failed_source_and_exits_1_with_the_row_still_printed() {
     let gatherer = GathererStub {
         failing: vec!["machine.memory: memory_pressure: not installed".to_string()],
     };
@@ -84,9 +84,17 @@ fn statusbar_says_nothing_about_failed_sources_and_exits_0() {
 
     let answer = command
         .run(&[])
-        .map(|answer| (answer.error, answer.exit_code));
+        .map(|answer| (plain(&answer.output), answer.error, answer.exit_code));
 
-    assert_eq!(answer, Some((String::new(), 0)));
+    assert_eq!(
+        answer,
+        Some((
+            format!(" {} Swap ?\n", "─".repeat(186)),
+            "pwe: machine.memory: memory_pressure: not installed\npwe: saved facts: disk full\n"
+                .to_string(),
+            1
+        ))
+    );
 }
 
 #[test]

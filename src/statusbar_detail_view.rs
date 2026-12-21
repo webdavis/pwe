@@ -4,7 +4,7 @@ mod tests;
 use crate::agent_view::{age, shown_folder, state_detail};
 use crate::printable::printable;
 use crate::statusbar::badge::foreground;
-use crate::statusbar::colours::{Colour, FIGURE, NEEDS_YOU, SECONDARY};
+use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, SECONDARY};
 use crate::statusbar_view::statusbar_view;
 use agent::{Agent, State};
 use environment::EnvironmentFact;
@@ -22,6 +22,7 @@ pub fn statusbar_detail_view(
 ) -> String {
     let mut lines = vec![statusbar_view(facts, agents, now, width)];
     lines.extend(waiting(agents, now, home));
+    lines.extend(done(agents, now, home));
     lines.join("\n")
 }
 
@@ -42,6 +43,20 @@ fn waiting(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String
                 &printable(&what),
             )
         }),
+    )
+}
+
+fn done(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Vec<String> {
+    let mut done: Vec<&Agent> = agents
+        .iter()
+        .filter(|agent| agent.state == State::Done)
+        .collect();
+    done.sort_by_key(|agent| std::cmp::Reverse(agent.since));
+    section(
+        "Done",
+        DONE,
+        done.into_iter()
+            .map(|agent| item(&age(now, agent.since), &folder(agent, home), "finished")),
     )
 }
 

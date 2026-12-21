@@ -58,3 +58,33 @@ fn fetch_asks_github_once_for_both_lists_when_neither_has_more() {
         assert!(asked[0][4].contains(part), "{part} in {}", asked[0][4]);
     }
 }
+
+#[test]
+fn fetch_asks_again_for_only_the_list_that_has_more_from_where_it_stopped() {
+    let first = json!({"data": {"mine": list(Some("c\"1")), "reviewing": list(None)}});
+    let second = json!({"data": {"mine": list(Some("c2"))}});
+    let third = json!({"data": {"mine": list(None)}});
+    let runner = answering(vec![
+        Ok(first.to_string()),
+        Ok(second.to_string()),
+        Ok(third.to_string()),
+    ]);
+    let sut = GitHubPullRequestClient { runner: &runner };
+
+    let fetched = sut.fetch();
+
+    assert_eq!(fetched, Ok(format!("{first}\n{second}\n{third}")));
+    let asked = runner.asked.into_inner();
+    assert_eq!(asked.len(), 3);
+    assert!(
+        asked[1][4].contains(r#" mine: search(type: ISSUE, first: 100, after: "c\"1", query: "#),
+        "{}",
+        asked[1][4]
+    );
+    assert!(
+        asked[2][4].contains(r#" mine: search(type: ISSUE, first: 100, after: "c2", query: "#),
+        "{}",
+        asked[2][4]
+    );
+    assert!(!asked[1][4].contains("reviewing:"), "{}", asked[1][4]);
+}

@@ -24,22 +24,57 @@ pub struct GitHubPullRequestClient<'a> {
 
 impl EnvironmentClient for GitHubPullRequestClient<'_> {
     fn fetch(&self) -> Result<String, SourceFailure> {
-        let answer = self.runner.run(&["gh", "api", "graphql", "-f", &query()])?;
-        let page: Option<Value> = serde_json::from_str(&answer).ok();
-        Ok(page.map_or(answer, |page| page.to_string()))
+        let mut unread: Vec<Unread> = LISTS
+            .iter()
+            .map(|(name, search)| Unread {
+                name,
+                search,
+                after: None,
+            })
+            .collect();
+        let mut pages = vec![];
+        while !unread.is_empty() {
+            let answer = self
+                .runner
+                .run(&["gh", "api", "graphql", "-f", &query(&unread)])?;
+            let page: Option<Value> = serde_json::from_str(&answer).ok();
+            unread.retain_mut(|list| {
+                list.after = page.as_ref().and_then(|page| next(page, list.name));
+                list.after.is_some()
+            });
+            pages.push(page.map_or(answer, |page| page.to_string()));
+        }
+        Ok(pages.join("\n"))
     }
 }
 
-fn query() -> String {
-    let searches: String = LISTS
+struct Unread {
+    name: &'static str,
+    search: &'static str,
+    after: Option<String>,
+}
+
+fn next(page: &Value, list: &str) -> Option<String> {
+    let info = page.pointer(&format!("/data/{list}/pageInfo"))?;
+    info.get("hasNextPage")?.as_bool()?.then_some(())?;
+    Some(info.get("endCursor")?.as_str()?.to_string())
+}
+
+fn query(unread: &[Unread]) -> String {
+    let searches: String = unread
         .iter()
-        .map(|(name, search)| {
+        .map(|list| {
+            let after = list
+                .after
+                .as_deref()
+                .map(|cursor| format!(", after: {}", Value::from(cursor)))
+                .unwrap_or_default();
             format!(
                 concat!(
-                    r#" {}: search(type: ISSUE, first: 100, query: "{}")"#,
+                    r#" {}: search(type: ISSUE, first: 100{}, query: "{}")"#,
                     " {{ issueCount pageInfo {{ hasNextPage endCursor }} nodes {{ ...pull }} }}"
                 ),
-                name, search
+                list.name, after, list.search
             )
         })
         .collect();

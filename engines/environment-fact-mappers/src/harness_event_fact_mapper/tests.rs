@@ -485,3 +485,16 @@ fn told_the_last_report_already_read_it_expects_the_one_after_it() {
 
     assert_eq!(inspection.facts[0], hole("01a2", 2, 2, 6_100));
 }
+
+#[test]
+fn told_no_report_was_read_it_forgets_the_last_one() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    sut.map(
+        &line(1, 6_000, "01a2", r#""event":"agent_start""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    sut.continue_after(None);
+
+    assert_eq!(sut.last_report(), None);
+}

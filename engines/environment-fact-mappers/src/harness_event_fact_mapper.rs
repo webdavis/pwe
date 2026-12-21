@@ -52,9 +52,10 @@ impl HarnessEventEnvironmentFactMapper {
             return;
         };
         let journal = (harness.clone(), session.clone());
-        if let Some(report) = report {
-            self.numbered.borrow_mut().insert(journal, report);
-        }
+        match report {
+            Some(report) => self.numbered.borrow_mut().insert(journal, report),
+            None => self.numbered.borrow_mut().remove(&journal),
+        };
     }
 
     pub fn reports(subject: &Subject) -> bool {

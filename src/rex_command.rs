@@ -40,17 +40,8 @@ impl Command for RexCommand<'_> {
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
         match words {
-            ["get", "loader"] => Some(
-                self.pwe
-                    .and_then(Path::to_str)
-                    .map(|pwe| Answer::success(self.config.loader(pwe)))
-                    .unwrap_or_else(|| {
-                        Answer::runtime_failure(
-                            "pwe: cannot tell where it is installed\n".to_string(),
-                        )
-                    }),
-            ),
-            ["get", "config"] => Some(Answer::success(self.config.config())),
+            ["get", "loader"] => Some(self.for_installed(|pwe| self.config.loader(pwe))),
+            ["get", "config"] => Some(self.for_installed(|pwe| self.config.config(pwe))),
             ["session-start", "--agent", agent] => Some(match (self.session_start)(agent) {
                 Ok(text) => Answer::success(text),
                 Err(failure) => {
@@ -59,5 +50,16 @@ impl Command for RexCommand<'_> {
             }),
             _ => None,
         }
+    }
+}
+
+impl RexCommand<'_> {
+    fn for_installed(&self, lua: impl Fn(&str) -> String) -> Answer {
+        self.pwe
+            .and_then(Path::to_str)
+            .map(|pwe| Answer::success(lua(pwe)))
+            .unwrap_or_else(|| {
+                Answer::runtime_failure("pwe: cannot tell where it is installed\n".to_string())
+            })
     }
 }

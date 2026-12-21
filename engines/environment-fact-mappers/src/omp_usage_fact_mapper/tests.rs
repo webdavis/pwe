@@ -146,3 +146,22 @@ fn an_account_omp_gives_no_email_for_is_named_by_its_credential() {
         }]
     );
 }
+
+#[test]
+fn a_limit_omp_gives_no_window_or_no_used_fraction_for_is_left_out() {
+    let mut unmeasured = limit("7d", 0.0);
+    unmeasured["amount"] = json!({"unit": "percent"});
+    let mut windowless = limit("1d", 0.5);
+    windowless["window"] = Value::Null;
+
+    let (facts, _) = mapped(&answer(vec![report(vec![
+        limit("5h", 0.42),
+        unmeasured,
+        windowless,
+    ])]));
+
+    assert_eq!(
+        facts,
+        vec![fact("quota.5h", numbers(&[("used_percent", 42.0)]))]
+    );
+}

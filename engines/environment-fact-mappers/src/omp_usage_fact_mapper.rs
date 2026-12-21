@@ -66,7 +66,7 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
         .get("limits")?
         .as_array()?
         .iter()
-        .map(|limit| {
+        .filter_map(|limit| {
             let fraction = limit.pointer("/amount/usedFraction")?.as_f64()?;
             let window = limit.pointer("/window/id")?.as_str()?;
             let key = match limit.pointer("/scope/tier").and_then(Value::as_str) {
@@ -84,6 +84,6 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
             }
             Some(about(key, FactValue::Pieces(pieces)))
         })
-        .collect::<Option<_>>()?;
+        .collect();
     Some(plan.into_iter().chain(quotas).collect())
 }

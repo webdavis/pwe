@@ -28,3 +28,17 @@ fn a_pull_request_fact_older_than_five_minutes_is_not_allowed_and_one_younger_is
         now()
     ));
 }
+
+#[test]
+fn a_session_fact_is_allowed_however_old() {
+    let session = Subject::Session {
+        harness: "omp".to_string(),
+        session: "01a2".to_string(),
+    };
+
+    assert!(FactCachePolicy::allows(
+        &session,
+        SystemTime::UNIX_EPOCH,
+        now()
+    ));
+}

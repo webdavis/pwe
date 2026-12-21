@@ -18,8 +18,11 @@ impl FactCachePolicy {
         max_age: Duration::from_secs(5 * 60),
     };
 
-    pub fn allows(_subject: &Subject, observed: SystemTime, now: SystemTime) -> bool {
-        Self::FIVE_MINUTES.allows_age(observed, now)
+    pub fn allows(subject: &Subject, observed: SystemTime, now: SystemTime) -> bool {
+        match subject {
+            Subject::Session { .. } => true,
+            _ => Self::FIVE_MINUTES.allows_age(observed, now),
+        }
     }
 
     pub fn allows_age(&self, observed: SystemTime, now: SystemTime) -> bool {

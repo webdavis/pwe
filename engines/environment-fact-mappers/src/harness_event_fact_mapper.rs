@@ -41,6 +41,13 @@ impl HarnessEventEnvironmentFactMapper {
         }
     }
 
+    pub fn journal_status(&self) -> FactIdentity {
+        FactIdentity {
+            subject: self.session(),
+            key: "journal.status".to_string(),
+        }
+    }
+
     pub fn last_report(&self) -> Option<u64> {
         self.numbered
             .borrow()

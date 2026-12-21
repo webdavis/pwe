@@ -541,10 +541,9 @@ fn journal_gatherer<'a>(
 ) -> Box<dyn FactGatherer + 'a> {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let mapper = HarnessEventEnvironmentFactMapper::of_journal(&name);
-    let status = mapper.as_ref().map(|mapper| FactIdentity {
-        subject: mapper.session(),
-        key: "journal.status".to_string(),
-    });
+    let status = mapper
+        .as_ref()
+        .map(HarnessEventEnvironmentFactMapper::journal_status);
     let gatherer = SessionJournalFactGatherer::new(
         SessionJournalEnvironmentClient::new(reader, file.to_path_buf()),
         mapper,

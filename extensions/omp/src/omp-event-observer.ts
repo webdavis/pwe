@@ -38,8 +38,15 @@ export class OmpEventObserver {
   }
 
   private async start(name: string, payload: OmpPayload, ctx: ExtensionContext): Promise<void> {
-    const process = await this.process();
+    let process: HarnessProcess | undefined;
+    let failure: unknown;
+    try {
+      process = await this.process();
+    } catch (error) {
+      failure = error;
+    }
     this.report(name, payload, ctx, { ...sessionOf(ctx), process });
+    if (process === undefined) this.failures.report("session_start_process", failure, ctx);
   }
 
   private async process(): Promise<HarnessProcess> {
@@ -53,6 +60,7 @@ export class OmpEventObserver {
       "-p",
       String(this.pid),
     ]);
+    if (outcome.code !== 0) throw new Error(`ps exited ${outcome.code}: ${outcome.stderr.trim()}`);
     return { pid: this.pid, started: outcome.stdout.trim() };
   }
 

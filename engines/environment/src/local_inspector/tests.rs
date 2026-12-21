@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, FactCachePolicy, FactChange,
-    FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
-    SourceFailure, Subject,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentRecord, FactCachePolicy,
+    FactChange, FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure,
+    SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -480,5 +480,23 @@ fn inspect_between_fails_with_what_kept_its_store_from_being_read() {
             kind: FailureKind::Unreadable,
             message: "saved facts: disk gone".to_string(),
         })
+    );
+}
+
+#[test]
+fn as_a_record_it_saves_the_facts_it_is_handed() {
+    let store = StoreSpy {
+        saved: Ok(vec![]),
+        inserted: RefCell::new(vec![]),
+        insertion: Ok(()),
+    };
+    let sut = make_sut(&store);
+
+    let saved = EnvironmentRecord::save(&sut, &[observed("main", 10)]);
+
+    assert_eq!(saved, Ok(()));
+    assert_eq!(
+        store.inserted.into_inner(),
+        vec![vec![FactChange::Began(observed("main", 10))]]
     );
 }

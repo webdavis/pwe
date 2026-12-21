@@ -1,21 +1,15 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{Agent, CutOff, Missed, Process, Said, Session, State, list};
-use environment::{FactValue, SavedFact, SourceFailure, Subject};
+use agent::{CutOff, Missed, Process, Said, Session, State};
+use environment::{EnvironmentFact, FactValue, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
-pub fn session_listing(saved: Result<Vec<SavedFact>, SourceFailure>) -> (Vec<Agent>, Vec<String>) {
-    match saved {
-        Ok(saved) => (list(sessions(&saved)), vec![]),
-        Err(failure) => (vec![], vec![failure.message]),
-    }
-}
-
-fn sessions(saved: &[SavedFact]) -> Vec<Session> {
-    let mut sessions: BTreeMap<(&str, &str), Vec<&SavedFact>> = BTreeMap::new();
-    for fact in saved {
+pub fn sessions(facts: &[EnvironmentFact]) -> Vec<Session> {
+    let mut sessions: BTreeMap<(&str, &str), Vec<&EnvironmentFact>> = BTreeMap::new();
+    for fact in facts {
         if let Subject::Session { harness, session } = &fact.identity.subject {
             sessions.entry((harness, session)).or_default().push(fact);
         }
@@ -26,7 +20,7 @@ fn sessions(saved: &[SavedFact]) -> Vec<Session> {
         .collect()
 }
 
-fn session_of(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Session> {
+fn session_of(harness: &str, session: &str, facts: &[&EnvironmentFact]) -> Option<Session> {
     let ended = text_of(facts, "session.state")? == "ended";
     let heard = facts
         .iter()
@@ -41,7 +35,7 @@ fn session_of(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Sess
         Some(state) => Some(Said {
             state,
             at: fact.observed,
-            since: fact.since,
+            since: since(fact),
         }),
         None => {
             missed.push(Missed {
@@ -78,7 +72,7 @@ fn session_of(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Sess
     let cut_off = find(facts, "journal.status")
         .filter(|_| piece_of(facts, "journal.status", "state").as_deref() == Some("unreadable"))
         .map(|status| CutOff {
-            since: status.since,
+            since: since(status),
             reason: format!(
                 "its journal cannot be read: {}",
                 piece_of(facts, "journal.status", "reason").unwrap_or_default()
@@ -96,14 +90,16 @@ fn session_of(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Sess
         cut_off,
         heard,
         process: match find(facts, "session.process_state") {
-            Some(state) if text(state) == Some("gone") => Process::Gone { since: state.since },
+            Some(state) if text(state) == Some("gone") => Process::Gone {
+                since: since(state),
+            },
             _ if find(facts, "session.process").is_some() => Process::Running,
             _ => Process::Unreported,
         },
     })
 }
 
-fn known_state(state: &SavedFact, facts: &[&SavedFact]) -> Option<State> {
+fn known_state(state: &EnvironmentFact, facts: &[&EnvironmentFact]) -> Option<State> {
     match text(state)? {
         "idle" => Some(State::Idle),
         "working" => Some(State::Working),
@@ -114,7 +110,7 @@ fn known_state(state: &SavedFact, facts: &[&SavedFact]) -> Option<State> {
         "done" => Some(State::Done),
         "error" => Some(State::Error {
             message: find(facts, "agent.error")
-                .filter(|error| error.observed >= state.since)
+                .filter(|error| error.observed >= since(state))
                 .and_then(text)
                 .map(str::to_string),
         }),
@@ -122,11 +118,11 @@ fn known_state(state: &SavedFact, facts: &[&SavedFact]) -> Option<State> {
     }
 }
 
-fn text_of<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a str> {
+fn text_of<'a>(facts: &[&'a EnvironmentFact], key: &str) -> Option<&'a str> {
     find(facts, key).and_then(text)
 }
 
-fn piece_of(facts: &[&SavedFact], key: &str, name: &str) -> Option<String> {
+fn piece_of(facts: &[&EnvironmentFact], key: &str, name: &str) -> Option<String> {
     match &find(facts, key)?.value {
         FactValue::Pieces(pieces) => match pieces.get(name)? {
             FactValue::Text(text) => Some(text.clone()),
@@ -136,7 +132,7 @@ fn piece_of(facts: &[&SavedFact], key: &str, name: &str) -> Option<String> {
     }
 }
 
-fn number_piece(fact: &SavedFact, name: &str) -> Option<u64> {
+fn number_piece(fact: &EnvironmentFact, name: &str) -> Option<u64> {
     match &fact.value {
         FactValue::Pieces(pieces) => match pieces.get(name)? {
             FactValue::Number(number) => Some(*number as u64),
@@ -146,13 +142,17 @@ fn number_piece(fact: &SavedFact, name: &str) -> Option<u64> {
     }
 }
 
-fn find<'a>(facts: &[&'a SavedFact], key: &str) -> Option<&'a SavedFact> {
+fn find<'a>(facts: &[&'a EnvironmentFact], key: &str) -> Option<&'a EnvironmentFact> {
     facts.iter().find(|fact| fact.identity.key == key).copied()
 }
 
-fn text(fact: &SavedFact) -> Option<&str> {
+fn text(fact: &EnvironmentFact) -> Option<&str> {
     match &fact.value {
         FactValue::Text(text) => Some(text),
         _ => None,
     }
+}
+
+fn since(fact: &EnvironmentFact) -> SystemTime {
+    fact.since.unwrap_or(fact.observed)
 }

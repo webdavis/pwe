@@ -872,3 +872,98 @@ fn agent_list_leaves_out_a_session_whose_harness_process_is_gone() {
 
     assert!(!listed.contains("01a2"), "{listed}");
 }
+
+#[test]
+fn agent_list_shows_what_a_journal_reported_without_the_service_having_run() {
+    let outside = Outside::new("agent-without-service");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let reports = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
+        "\n",
+        r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"agent_start"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01a2.jsonl"), Ok(reports.into()));
+
+    let listed = outside.run(&["agent", "list"]).output;
+
+    assert!(
+        listed.contains("01a2") && listed.contains("working"),
+        "{listed}"
+    );
+}
+
+#[test]
+fn env_list_shows_a_session_a_journal_reported_without_the_service_having_run() {
+    let outside = Outside::new("env-without-service");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let started = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01b7","event":"session_start","folder":"/work"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01b7.jsonl"), Ok(started.into()));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"session","harness":"omp","session":"01b7"},"#,
+            r#""key":"session.state","#
+        )),
+        "{listed}"
+    );
+}
+
+#[test]
+fn agent_list_still_shows_an_agent_when_its_facts_cannot_be_saved() {
+    let outside = Outside::new("agent-cannot-save");
+    let state = outside.state.clone().unwrap().join("pwe");
+    outside.run(&["agent", "list"]);
+    let saved = state.join("environment.sqlite");
+    let mut read_only = std::fs::metadata(&saved).unwrap().permissions();
+    read_only.set_readonly(true);
+    std::fs::set_permissions(&saved, read_only).unwrap();
+    let reports = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
+        "\n",
+        r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"agent_start"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(state.join("journal/omp-01a2.jsonl"), Ok(reports.into()));
+
+    let listed = outside.run(&["agent", "list"]);
+
+    assert!(
+        listed.output.contains("01a2") && listed.output.contains("working"),
+        "{}",
+        listed.output
+    );
+    assert!(
+        listed.error.contains("pwe: not saved: "),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}

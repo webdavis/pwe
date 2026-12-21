@@ -9,6 +9,7 @@ default-members = [".", "engines/*"]
 
 [dependencies]
 agent = { path = "engines/agent" }
+agent-fact-mappers = { path = "engines/agent-fact-mappers" }
 environment = { path = "engines/environment" }
 environment-json = { path = "engines/environment-json" }
 environment-fact-mappers = { path = "engines/environment-fact-mappers" }

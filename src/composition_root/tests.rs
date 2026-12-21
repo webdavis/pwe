@@ -101,3 +101,19 @@ fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
     );
     assert_eq!(listed.exit_code, 1);
 }
+
+#[test]
+fn rex_get_config_prints_the_config_rex_loads() {
+    let outside = Outside::new("rex-config");
+
+    let config = outside.run(&["rex", "get", "config"]);
+
+    assert!(
+        config
+            .output
+            .ends_with(include_str!("../../rex/config.lua")),
+        "{}",
+        config.output
+    );
+    assert_eq!(config.exit_code, 0);
+}

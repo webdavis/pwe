@@ -82,14 +82,7 @@ fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, String> 
 
 impl FactStore for SQLiteFactStore {
     fn retrieve(&self) -> Result<Vec<SavedFact>, String> {
-        let connection = self.connection()?;
-        let mut statement = connection.prepare(NEWEST).map_err(complaint)?;
-        let rows = statement.query_map([], columns).map_err(complaint)?;
-        let mut saved = vec![];
-        for row in rows {
-            saved.push(saved_fact(row.map_err(complaint)?)?);
-        }
-        Ok(saved)
+        newest(self.connection()?)
     }
 
     fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
@@ -130,6 +123,16 @@ impl FactStore for SQLiteFactStore {
         }
         transaction.commit().map_err(complaint)
     }
+}
+
+fn newest(connection: &Connection) -> Result<Vec<SavedFact>, String> {
+    let mut statement = connection.prepare(NEWEST).map_err(complaint)?;
+    let rows = statement.query_map([], columns).map_err(complaint)?;
+    let mut saved = vec![];
+    for row in rows {
+        saved.push(saved_fact(row.map_err(complaint)?)?);
+    }
+    Ok(saved)
 }
 
 type Columns = (String, String, String, String, i64, i64);

@@ -10,8 +10,15 @@ pub struct Shown {
     pub value: u8,
 }
 
-pub fn row(left: Vec<Shown>, right: Vec<Shown>, width: usize) -> String {
-    let gap = width - side_width(&left) - side_width(&right);
+pub fn row(mut left: Vec<Shown>, mut right: Vec<Shown>, width: usize) -> String {
+    while side_width(&left) + side_width(&right) + 1 > width {
+        let Some(lowest) = left.iter().chain(&right).map(|shown| shown.value).min() else {
+            break;
+        };
+        left.retain(|shown| shown.value != lowest);
+        right.retain(|shown| shown.value != lowest);
+    }
+    let gap = width.saturating_sub(side_width(&left) + side_width(&right));
     let between = match gap {
         3.. => format!(" {} ", THREAD.repeat(gap - 2)),
         _ => " ".repeat(gap),

@@ -417,3 +417,20 @@ fn journal_bookkeeping_read_again_by_the_clock_is_not_hearing_from_the_session()
         (unknown("not heard from in too long"), last_heard)
     );
 }
+
+#[test]
+fn one_missed_report_is_named_alone() {
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+            with_numbers(
+                saved("01a2", "journal.hole", "", ago(10)),
+                &[("first", 3.0), ("last", 3.0), ("revealed_ms", 5.0)],
+            ),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(agents[0].state, unknown("report 3 was not received"));
+}

@@ -87,3 +87,13 @@ fn get_kind_with_a_pasteboard_reads_the_pasteboard_it_names() {
 
     assert_eq!(answer, Some(Answer::success("image\n".to_string())));
 }
+
+#[test]
+fn get_kind_prints_text_when_the_clipboard_holds_text() {
+    let reader = reader(Ok(some_text()));
+    let command = ClipboardCommand { reader: &reader };
+
+    let answer = command.run(&["get", "kind"]);
+
+    assert_eq!(answer, Some(Answer::success("text\n".to_string())));
+}

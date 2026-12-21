@@ -1,7 +1,8 @@
 use super::CompositionRoot;
 use crate::command::Answer;
 use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
-use service::{InspectionFailureLog, InspectionTrigger};
+use fact_gatherers::FailureLog;
+use service::InspectionTrigger;
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -65,8 +66,8 @@ struct LogSpy {
     written: Mutex<Vec<String>>,
 }
 
-impl InspectionFailureLog for LogSpy {
-    fn record(&self, failures: &[Box<dyn Error>]) {
+impl FailureLog for LogSpy {
+    fn write(&self, failures: &[Box<dyn Error>]) {
         self.written
             .lock()
             .unwrap()
@@ -74,11 +75,16 @@ impl InspectionFailureLog for LogSpy {
     }
 }
 
-struct TriggerThatNeverFires;
+struct TriggerThatFires {
+    left: Mutex<usize>,
+}
 
-impl InspectionTrigger for TriggerThatNeverFires {
+impl InspectionTrigger for TriggerThatFires {
     fn wait(&self) -> bool {
-        false
+        let mut left = self.left.lock().unwrap();
+        let fires = *left > 0;
+        *left = left.saturating_sub(1);
+        fires
     }
 }
 
@@ -87,6 +93,7 @@ struct Outside {
     reader: ReaderStub,
     log: LogSpy,
     state: Option<PathBuf>,
+    firings: usize,
 }
 
 impl Outside {
@@ -104,6 +111,7 @@ impl Outside {
                 written: Mutex::new(vec![]),
             },
             state: Some(state),
+            firings: 0,
         }
     }
 
@@ -114,8 +122,16 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
-            file_change_trigger: &|_, _| Box::new(TriggerThatNeverFires),
-            interval_trigger: &|_| Box::new(TriggerThatNeverFires),
+            file_change_trigger: &|_, _| {
+                Box::new(TriggerThatFires {
+                    left: Mutex::new(self.firings),
+                })
+            },
+            interval_trigger: &|_| {
+                Box::new(TriggerThatFires {
+                    left: Mutex::new(self.firings),
+                })
+            },
             pwe: None,
             home: None,
             folder: "/work".to_string(),
@@ -322,8 +338,16 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
-            file_change_trigger: &|_, _| Box::new(TriggerThatNeverFires),
-            interval_trigger: &|_| Box::new(TriggerThatNeverFires),
+            file_change_trigger: &|_, _| {
+                Box::new(TriggerThatFires {
+                    left: Mutex::new(0),
+                })
+            },
+            interval_trigger: &|_| {
+                Box::new(TriggerThatFires {
+                    left: Mutex::new(0),
+                })
+            },
             pwe: None,
             home: None,
             folder: "/work".to_string(),
@@ -607,7 +631,9 @@ fn service_run_asks_github_again_every_15_seconds() {
     let root = CompositionRoot {
         interval_trigger: &|interval| {
             ASKED.lock().unwrap().push(interval);
-            Box::new(TriggerThatNeverFires)
+            Box::new(TriggerThatFires {
+                left: Mutex::new(0),
+            })
         },
         ..outside.root()
     };
@@ -628,7 +654,9 @@ fn service_run_reads_the_journals_as_soon_as_their_folder_changes() {
                 .lock()
                 .unwrap()
                 .push((folder.map(Path::to_path_buf), at_most));
-            Box::new(TriggerThatNeverFires)
+            Box::new(TriggerThatFires {
+                left: Mutex::new(0),
+            })
         },
         ..outside.root()
     };
@@ -659,6 +687,25 @@ fn service_run_logs_that_what_the_journals_report_could_not_be_saved() {
         written
             .iter()
             .any(|failure| failure.starts_with("not saved: saved facts: ")),
+        "{written:?}"
+    );
+}
+
+#[test]
+fn service_run_logs_a_failure_once_while_it_stays_the_same() {
+    let mut outside = Outside::new("service-logs-once");
+    outside.firings = 2;
+    outside.runner.answers("gh", Err("gh: no token"));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert_eq!(
+        written
+            .iter()
+            .filter(|failure| failure.contains("gh: no token"))
+            .count(),
+        1,
         "{written:?}"
     );
 }

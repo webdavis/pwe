@@ -197,3 +197,22 @@ fn env_list_shows_what_it_remembers_and_the_failure_when_a_source_fails() {
     );
     assert_eq!(listed.exit_code, 1);
 }
+
+#[test]
+fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
+    let mut outside = Outside::new("list-cannot-save");
+    outside.state = None;
+    outside.runner.answers("git", Ok("main\n"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(listed.output.contains(BRANCH_MAIN), "{}", listed.output);
+    assert!(
+        listed
+            .error
+            .contains("pwe: git.branch: not saved: saved facts: no folder to keep them in\n"),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}

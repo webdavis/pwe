@@ -353,3 +353,20 @@ fn a_report_that_could_not_be_used_makes_the_agent_unknown_with_the_reason() {
         )
     );
 }
+
+#[test]
+fn a_usage_report_that_could_not_be_used_leaves_the_state_known() {
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+            with_pieces(
+                saved("01a2", "journal.unusable_usage_report", "", ago(10)),
+                &[("kind", "malformed"), ("detail", "no token count")],
+            ),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(agents[0].state, State::Working);
+}

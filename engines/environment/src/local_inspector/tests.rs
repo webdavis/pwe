@@ -1,7 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity, FactStore,
-    FactValue, FailureKind, Inspection, InspectionFailure, SavedFact, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, FactCachePolicy, FactChange,
+    FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
+    SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -410,4 +411,51 @@ fn a_pull_request_github_stopped_listing_is_left_out_while_one_it_lists_again_st
     let inspection = sut.inspect();
 
     assert_eq!(inspection.facts, vec![held_since(first, open(25, second))]);
+}
+
+struct BetweenSpy {
+    held: Result<Vec<SavedFact>, SourceFailure>,
+    asked: RefCell<Vec<(SystemTime, SystemTime)>>,
+}
+
+impl FactStore for BetweenSpy {
+    fn retrieve(&self) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(vec![])
+    }
+
+    fn insert(
+        &self,
+        _changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>,
+    ) -> Result<(), SourceFailure> {
+        Ok(())
+    }
+
+    fn retrieve_between(
+        &self,
+        since: SystemTime,
+        until: SystemTime,
+    ) -> Result<Vec<SavedFact>, SourceFailure> {
+        self.asked.borrow_mut().push((since, until));
+        self.held.clone()
+    }
+}
+
+#[test]
+fn inspect_between_returns_each_value_its_store_held_between_however_old_with_when_it_began() {
+    let store = BetweenSpy {
+        held: Ok(vec![held("main", 2, 5), held("feat", 6, 6)]),
+        asked: RefCell::new(vec![]),
+    };
+    let sut = make_sut(&store);
+
+    let history = sut.inspect_between(at(5), at(6));
+
+    assert_eq!(
+        history,
+        Ok(vec![
+            held_since(at(2), observed("main", 5)),
+            held_since(at(6), observed("feat", 6))
+        ])
+    );
+    assert_eq!(store.asked.into_inner(), vec![(at(5), at(6))]);
 }

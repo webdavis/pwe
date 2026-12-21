@@ -73,7 +73,7 @@ impl Badge {
             .collect();
         let cap = format!("{}{}", background(BAR), foreground(SURFACE));
         format!(
-            "{cap}{LEFT_CAP}{} {} {cap}{RIGHT_CAP}",
+            "{cap}{LEFT_CAP}{}{}{cap}{RIGHT_CAP}",
             background(SURFACE),
             fields.join(" ")
         )
@@ -86,7 +86,7 @@ impl Badge {
             .flatten()
             .map(|run| run.text.chars().count())
             .sum();
-        text + self.fields.len().saturating_sub(1) + 4
+        text + self.fields.len().saturating_sub(1) + 2
     }
 }
 

@@ -44,7 +44,7 @@ fn a_provider_badge_shows_each_windows_meter_use_and_time_to_reset() {
 
     assert_eq!(
         shown.as_deref(),
-        Some(" Claude 5h ━━━━━━ 54% 2h  7d ━━━━━━ 37% 4d ")
+        Some("Claude 5h ━━━━━━ 54% 2h  7d ━━━━━━ 37% 4d")
     );
 }
 
@@ -62,7 +62,7 @@ fn a_provider_badge_reads_the_account_its_quota_was_last_reported_for() {
 
     let shown = provider_badge(&facts, &CLAUDE, now()).map(|badge| plain(&badge.paint()));
 
-    assert_eq!(shown.as_deref(), Some(" Claude 5h ━━━━━━ 54% 2h "));
+    assert_eq!(shown.as_deref(), Some("Claude 5h ━━━━━━ 54% 2h"));
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn a_window_not_reported_for_a_quarter_of_an_hour_reads_stale_with_its_age() {
 
     assert_eq!(
         shown.as_deref(),
-        Some(" Claude 5h ━━━━━━ 54% 2h  7d stale 20m ")
+        Some("Claude 5h ━━━━━━ 54% 2h  7d stale 20m")
     );
 }
 
@@ -112,7 +112,7 @@ fn a_window_whose_reset_has_passed_reads_stale() {
     let shown =
         provider_badge(&facts, &CLAUDE, now() + 10 * MINUTE).map(|badge| plain(&badge.paint()));
 
-    assert_eq!(shown.as_deref(), Some(" Claude 5h stale 11m "));
+    assert_eq!(shown.as_deref(), Some("Claude 5h stale 11m"));
 }
 
 #[test]

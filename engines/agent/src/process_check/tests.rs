@@ -37,3 +37,13 @@ fn a_session_that_ended_needs_no_process_check() {
         ..session()
     }));
 }
+
+#[test]
+fn a_session_whose_process_was_found_gone_needs_no_process_check() {
+    assert!(!needs_process_check(&Session {
+        process: Process::Gone {
+            since: SystemTime::UNIX_EPOCH + Duration::from_secs(90),
+        },
+        ..session()
+    }));
+}

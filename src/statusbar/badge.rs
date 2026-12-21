@@ -78,6 +78,16 @@ impl Badge {
             fields.join(" ")
         )
     }
+
+    pub fn width(&self) -> usize {
+        let text: usize = self
+            .fields
+            .iter()
+            .flatten()
+            .map(|run| run.text.chars().count())
+            .sum();
+        text + self.fields.len().saturating_sub(1) + 4
+    }
 }
 
 impl Run {

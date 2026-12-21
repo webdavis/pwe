@@ -1,8 +1,15 @@
 local _, pwe = ...
 local detail = '"$0" statusbar --detail --width "$(tput cols)"; read -rsn1'
+local open
 
 local function peek(context)
-  rex.session.new_layer({
+  if open then
+    local layer = open.layer_id
+    open = nil
+    rex.session.close_layer({ session_id = context.session_id, layer_id = layer })
+    return
+  end
+  open = rex.session.new_layer({
     session_id = context.session_id,
     bounds = { 0.15, 0.2, 0.7, 0.6 },
     focus = true,

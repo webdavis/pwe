@@ -774,3 +774,42 @@ fn service_run_records_the_other_journals_when_one_cannot_be_read() {
         listed.output
     );
 }
+
+#[test]
+fn service_run_saves_whether_each_journal_could_be_read_and_where_reading_stopped() {
+    let outside = Outside::new("service-journal-status");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let denied = SourceFailure {
+        kind: FailureKind::Unavailable,
+        message: "permission denied".to_string(),
+    };
+    let started = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01b7","event":"session_start","folder":"/work"}"#,
+        "\n"
+    );
+    {
+        let mut files = outside.reader.files.lock().unwrap();
+        files.insert(journal.join("omp-01a2.jsonl"), Err(denied));
+        files.insert(journal.join("omp-01b7.jsonl"), Ok(started.into()));
+    }
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(r#"omp-01a2.jsonl: permission denied","state":"unreadable"}"#),
+        "{listed}"
+    );
+    assert!(
+        listed.contains(r#""session":"01b7"},"key":"journal.status","value":{"state":"readable"}"#),
+        "{listed}"
+    );
+    assert!(
+        listed.contains(&format!(
+            r#""session":"01b7"}},"key":"journal.read_position","value":{{"bytes":{},"report":1}}"#,
+            started.len()
+        )),
+        "{listed}"
+    );
+}

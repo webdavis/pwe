@@ -165,3 +165,19 @@ fn gather_fails_with_why_its_folder_could_not_be_listed() {
     assert_eq!(facts, vec![]);
     assert_eq!(messages(&failures), vec!["/journal: permission denied"]);
 }
+
+#[test]
+fn gather_without_a_folder_fails_saying_so() {
+    let reader = holding(&[]);
+    let start = |file: &Path| -> Box<dyn FactGatherer> {
+        Box::new(GathererStub {
+            file: file.to_path_buf(),
+        })
+    };
+    let sut = FactGathererPerFileComposite::new(&reader, None, &start);
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![]);
+    assert_eq!(messages(&failures), vec!["no folder to read files from"]);
+}

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 pub struct Scratch {
-    folder: PathBuf,
+    pub folder: PathBuf,
 }
 
 impl Scratch {
@@ -12,6 +12,7 @@ impl Scratch {
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("home")).unwrap();
         std::fs::create_dir_all(folder.join("state")).unwrap();
+        std::fs::create_dir_all(folder.join("bin")).unwrap();
         Self { folder }
     }
 
@@ -20,7 +21,8 @@ impl Scratch {
         pwe.args(words)
             .current_dir(&self.folder)
             .env("HOME", self.folder.join("home"))
-            .env("XDG_STATE_HOME", self.folder.join("state"));
+            .env("XDG_STATE_HOME", self.folder.join("state"))
+            .env("PATH", self.folder.join("bin"));
         pwe
     }
 }

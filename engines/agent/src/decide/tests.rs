@@ -1,4 +1,4 @@
-use super::{CutOff, Missed, Said, Session, decide};
+use super::{CutOff, Missed, Process, Said, Session, decide};
 use crate::State;
 use std::time::{Duration, SystemTime};
 
@@ -18,6 +18,7 @@ fn session() -> Session {
         missed: vec![],
         cut_off: None,
         heard: at(100),
+        process: Process::Running,
     }
 }
 
@@ -119,4 +120,18 @@ fn an_agent_whose_session_ended_has_ended_since_it_was_last_heard_from() {
         ..session()
     });
     assert_eq!((agent.state, agent.since), (State::Ended, at(100)));
+}
+
+#[test]
+fn an_agent_whose_harness_process_is_gone_has_ended_since_it_was_found_gone() {
+    let agent = decide(Session {
+        said: said(State::Working, 90, 80),
+        cut_off: Some(CutOff {
+            since: at(60),
+            reason: "its journal cannot be read: denied".to_string(),
+        }),
+        process: Process::Gone { since: at(120) },
+        ..session()
+    });
+    assert_eq!((agent.state, agent.since), (State::Ended, at(120)));
 }

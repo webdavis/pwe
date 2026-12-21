@@ -1,5 +1,5 @@
 use super::list;
-use crate::{Said, Session, State};
+use crate::{Process, Said, Session, State};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -26,6 +26,7 @@ fn session(name: &str, state: Option<State>, since: SystemTime) -> Session {
         missed: vec![],
         cut_off: None,
         heard: since,
+        process: Process::Running,
     }
 }
 

@@ -295,3 +295,42 @@ fn gather_asks_only_for_the_read_position_of_its_own_session() {
         }]
     );
 }
+
+#[test]
+fn gather_reads_from_the_start_and_says_so_when_the_saved_position_cannot_be_understood() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Text("halfway".to_string()),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        vec!["session.state", "agent.state", "journal.read_position"]
+    );
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
+    );
+}

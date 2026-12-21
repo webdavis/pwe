@@ -1,0 +1,40 @@
+use crate::process_to_check;
+use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
+use std::collections::BTreeMap;
+use std::time::SystemTime;
+
+fn machine(key: &str) -> FactIdentity {
+    FactIdentity {
+        subject: Subject::Machine,
+        key: key.to_string(),
+    }
+}
+
+fn kept(value: FactValue) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: machine("service.process"),
+        value,
+        observed: SystemTime::UNIX_EPOCH,
+        since: Some(SystemTime::UNIX_EPOCH),
+    }
+}
+
+#[test]
+fn the_kept_process_of_the_service_is_checked_under_its_process_state() {
+    let saved = kept(FactValue::Pieces(BTreeMap::from([
+        ("pid".to_string(), FactValue::Number(777.0)),
+        (
+            "started".to_string(),
+            FactValue::Text("Fri Dec 18 07:30:51 2026".to_string()),
+        ),
+    ])));
+
+    assert_eq!(
+        process_to_check(&saved),
+        Some((
+            machine("service.process_state"),
+            777,
+            "Fri Dec 18 07:30:51 2026".to_string()
+        ))
+    );
+}

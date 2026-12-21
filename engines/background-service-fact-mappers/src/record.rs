@@ -1,0 +1,23 @@
+#[cfg(test)]
+mod tests;
+
+use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
+
+pub fn process_to_check(kept: &EnvironmentFact) -> Option<(FactIdentity, u64, String)> {
+    let FactValue::Pieces(pieces) = &kept.value else {
+        return None;
+    };
+    let (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) =
+        (pieces.get("pid"), pieces.get("started"))
+    else {
+        return None;
+    };
+    Some((
+        FactIdentity {
+            subject: Subject::Machine,
+            key: "service.process_state".to_string(),
+        },
+        *pid as u64,
+        started.clone(),
+    ))
+}

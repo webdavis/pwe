@@ -396,3 +396,19 @@ fn a_session_not_heard_from_for_a_week_whose_process_runs_keeps_its_state() {
         (State::Working, week_ago)
     );
 }
+
+#[test]
+fn a_check_of_the_harness_process_is_not_hearing_from_the_session() {
+    let (agents, _) = session_listing(Ok(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        observed_at(
+            saved("01a2", "session.process_state", "running", ago(60)),
+            ago(1),
+        ),
+    ]));
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (unknown("no report has said its state"), ago(60))
+    );
+}

@@ -1,4 +1,4 @@
-use crate::service;
+use crate::{service, service_fact};
 use background_service::Service;
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::time::SystemTime;
@@ -26,4 +26,18 @@ fn the_background_services_state_is_read_from_its_service_state_fact() {
         assert_eq!(service(&[service_state(word)]), state, "{word}");
     }
     assert_eq!(service(&[]), None);
+}
+
+#[test]
+fn the_background_services_state_is_written_as_its_service_state_fact() {
+    for (state, word) in [
+        (Service::NeverRan, "never_started"),
+        (Service::Stopped, "stopped"),
+        (Service::Running, "running"),
+    ] {
+        assert_eq!(
+            service_fact(state, SystemTime::UNIX_EPOCH),
+            service_state(word)
+        );
+    }
 }

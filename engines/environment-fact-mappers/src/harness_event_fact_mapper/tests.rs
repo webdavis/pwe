@@ -143,6 +143,26 @@ fn a_report_the_harness_could_not_make_is_a_fact_naming_the_report_and_the_error
     );
 }
 
+#[test]
+fn a_start_time_the_harness_could_not_read_is_a_fact_naming_it_and_the_error() {
+    let inspection = map(&line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"session_start_process","error":"ps exited 1: no such process""#,
+    ));
+
+    assert_eq!(
+        inspection,
+        Ok(vec![unusable(
+            "01a2",
+            "report_failed",
+            r#"omp session 01a2 could not report "session_start_process": "ps exited 1: no such process""#,
+            6_000
+        )])
+    );
+}
+
 fn hole(session: &str, first: u64, last: u64, at_ms: u64) -> EnvironmentFact {
     fact(
         session,

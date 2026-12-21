@@ -1,4 +1,4 @@
-use super::agent_view;
+use super::{agent_history_view, agent_view};
 use agent::{Agent, State};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -159,4 +159,16 @@ fn an_agent_whose_state_pwe_cannot_tell_shows_why() {
         row_of(unknown, None),
         "unknown  3h  omp  /a  01a2  reports 3 to 4 were not received\n"
     );
+}
+
+#[test]
+fn a_story_that_ended_shows_ended_with_its_age() {
+    let story = [Agent::new(
+        "omp".to_string(),
+        "01a2".to_string(),
+        State::Ended,
+        ago(60),
+    )];
+
+    assert_eq!(agent_history_view(&story, now()), "ended  1m\n");
 }

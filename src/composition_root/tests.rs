@@ -681,6 +681,20 @@ fn service_run_saves_the_usage_codex_reports_when_omp_fails_and_logs_the_failure
 }
 
 #[test]
+fn service_run_does_not_ask_codex_when_omp_gave_codex_usage_whatever_failed_for_another_provider() {
+    let outside = Outside::new("codex-not-asked");
+    outside.runner.answers(
+        "omp usage --json",
+        Ok(include_str!("../../contract/omp-usage-answer.json")),
+    );
+    outside.conversation.answers(Ok(CODEX_USAGE));
+
+    outside.run(&["service", "run"]);
+
+    assert_eq!(*outside.conversation.asked.lock().unwrap(), 0);
+}
+
+#[test]
 fn env_list_and_statusbar_still_show_the_saved_usage_with_its_age_when_omp_fails() {
     let outside = Outside::new("saved-usage-when-omp-fails");
     outside.runner.answers("omp usage --json", Ok(OMP_USAGE));

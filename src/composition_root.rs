@@ -44,7 +44,8 @@ use fact_gatherers::{
     EnvironmentInspectorFactGathererAdapter, FactGatherer, FactGathererComposite,
     FactGathererJoinComposite, FactGathererLogDecorator, FactGathererPerFileComposite,
     FactGathererRecordDecorator, FactGathererRefreshedDecorator, FactGathererStatusDecorator,
-    FactGathererWithFallbackComposite, FailureLog, FailureLogChangeDecorator,
+    FactGathererWithFallbackComposite, FactGathererWithFallbackForMissingComposite, FailureLog,
+    FailureLogChangeDecorator,
 };
 use service::{EnvironmentMonitor, Trigger};
 use std::error::Error;
@@ -499,9 +500,10 @@ impl CompositionRoot<'_> {
                 current_time: self.current_time,
             };
             let codex = EnvironmentInspectorFactGathererAdapter { inspector: &codex };
-            let usage = FactGathererWithFallbackComposite {
+            let usage = FactGathererWithFallbackForMissingComposite {
                 primary: &omp,
                 fallback: &codex,
+                wanted: &CodexUsageEnvironmentFactMapper::reports,
             };
             let usage = FactGathererRecordDecorator {
                 gatherer: &usage,

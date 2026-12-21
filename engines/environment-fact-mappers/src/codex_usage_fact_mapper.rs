@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 const COMMAND: &[&str] = &["codex", "app-server"];
+const PROVIDER: &str = "openai-codex";
 
 pub struct CodexUsageEnvironmentFactMapper;
 
@@ -24,6 +25,10 @@ impl CodexUsageEnvironmentFactMapper {
             },
             Self,
         )
+    }
+
+    pub fn reports(identity: &FactIdentity) -> bool {
+        matches!(&identity.subject, Subject::Account { provider, .. } if provider == PROVIDER)
     }
 }
 
@@ -57,7 +62,7 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
             .get("result")
     };
     let subject = Subject::Account {
-        provider: "openai-codex".to_string(),
+        provider: PROVIDER.to_string(),
         account: result(1)?.pointer("/account/email")?.as_str()?.to_string(),
     };
     let primary = result(2)?.pointer("/rateLimits/primary")?;

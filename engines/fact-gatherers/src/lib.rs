@@ -10,6 +10,7 @@ mod record_decorator;
 mod refreshed_decorator;
 mod status_decorator;
 mod with_fallback_composite;
+mod with_fallback_for_missing_composite;
 
 pub use composite::FactGathererComposite;
 pub use environment_inspector_adapter::EnvironmentInspectorFactGathererAdapter;
@@ -23,3 +24,4 @@ pub use record_decorator::FactGathererRecordDecorator;
 pub use refreshed_decorator::FactGathererRefreshedDecorator;
 pub use status_decorator::FactGathererStatusDecorator;
 pub use with_fallback_composite::FactGathererWithFallbackComposite;
+pub use with_fallback_for_missing_composite::FactGathererWithFallbackForMissingComposite;

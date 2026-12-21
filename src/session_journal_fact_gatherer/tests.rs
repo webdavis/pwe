@@ -233,6 +233,43 @@ fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
 }
 
 #[test]
+fn gather_resumes_after_a_saved_position_that_names_no_report() {
+    let first = report(1, "session_start");
+    let reader = ReaderFake {
+        content: RefCell::new(first.clone() + &report(2, "agent_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([(
+            "bytes".to_string(),
+            FactValue::Number(first.len() as f64),
+        )])),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        vec!["journal.hole", "agent.state", "journal.read_position"]
+    );
+    assert!(failures.is_empty());
+}
+
+#[test]
 fn gather_reads_again_what_was_not_saved() {
     let reader = ReaderFake {
         content: RefCell::new(report(1, "session_start")),

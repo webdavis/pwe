@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { IntervalUsageReporter } from "../../../src/interval-usage-reporter.ts";
-import { ClockStub } from "../../helpers/clock-stub.ts";
 import { HarnessEventReporterSpy } from "../../helpers/harness-event-reporter-spy.ts";
 import { UsageReaderStub } from "../../helpers/usage-reader-stub.ts";
 
 function makeSUT() {
   const reporter = new HarnessEventReporterSpy();
-  const clock = new ClockStub();
+  const clock = { time: 0 };
   const reader = new UsageReaderStub();
-  const sut = new IntervalUsageReporter(reporter, clock);
+  const sut = new IntervalUsageReporter(reporter, () => clock.time);
   return { sut, reporter, clock, reader };
 }
 

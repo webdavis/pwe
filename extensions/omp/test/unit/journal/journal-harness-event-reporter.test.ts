@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { JournalHarnessEventReporter } from "../../../src/journal-harness-event-reporter.ts";
-import { ClockStub } from "../../helpers/clock-stub.ts";
 import { FileAppenderSpy } from "../../helpers/file-appender-spy.ts";
 
 function makeSUT() {
   const appender = new FileAppenderSpy();
-  const clock = new ClockStub();
-  const reporter = new JournalHarnessEventReporter(appender, clock, "/state/pwe");
+  const clock = { time: 0 };
+  const reporter = new JournalHarnessEventReporter(appender, () => clock.time, "/state/pwe");
   return { reporter, appender, clock };
 }
 
@@ -77,7 +76,7 @@ describe("JournalHarnessEventReporter", () => {
 
   test("fails every report, appending nothing, when pwe has no state folder", () => {
     const appender = new FileAppenderSpy();
-    const reporter = new JournalHarnessEventReporter(appender, new ClockStub(), undefined);
+    const reporter = new JournalHarnessEventReporter(appender, () => 0, undefined);
 
     expect(() => reporter.report({ session: "01a2", event: "agent_start" })).toThrow(
       "pwe has no state folder: XDG_STATE_HOME is not an absolute path and the home folder is unknown",

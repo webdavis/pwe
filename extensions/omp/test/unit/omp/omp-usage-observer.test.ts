@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { IntervalUsageReporter } from "../../../src/interval-usage-reporter.ts";
 import { OmpFailureReporter } from "../../../src/omp-failure-reporter.ts";
 import { OmpUsageObserver } from "../../../src/omp-usage-observer.ts";
-import { ClockStub } from "../../helpers/clock-stub.ts";
 import { HarnessEventReporterSpy } from "../../helpers/harness-event-reporter-spy.ts";
 import { OmpEventsSpy } from "../../helpers/omp-events-spy.ts";
 import { UsageReaderStub } from "../../helpers/usage-reader-stub.ts";
@@ -13,7 +12,7 @@ function makeSUT() {
   const reader = new UsageReaderStub();
   reader.report = { accounts: [] };
   new OmpUsageObserver(
-    new IntervalUsageReporter(reporter, new ClockStub()),
+    new IntervalUsageReporter(reporter, () => 0),
     new OmpFailureReporter(reporter),
     () => reader,
   ).observe(omp);

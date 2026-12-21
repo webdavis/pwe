@@ -12,10 +12,10 @@ use crate::session_listing::session_listing;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use crate::state_folder::state_folder;
 use environment::{
-    Clock, CommandRunner, CompositeEnvironmentInspector, EnvironmentWatch,
-    ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
-    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
-    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
+    CommandRunner, CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector,
+    FactCachePolicy, FactStore, FallbackEnvironmentInspector, FileReader, JournalEnvironmentClient,
+    LocalEnvironmentInspector, Pause, SavingEnvironmentInspector, ScopedEnvironmentInspector,
+    Subject, WatchLog,
 };
 use environment_queries::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -28,7 +28,7 @@ use environment_queries::{
 };
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
 const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(60);
@@ -38,7 +38,7 @@ pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause> + Sync;
 pub struct CompositionRoot<'a> {
     pub runner: &'a (dyn CommandRunner + Sync),
     pub reader: &'a (dyn FileReader + Sync),
-    pub clock: &'a (dyn Clock + Sync),
+    pub current_time: &'a (dyn Fn() -> SystemTime + Sync),
     pub log: &'a (dyn WatchLog + Sync),
     pub interval_pause: &'a StartIntervalPause,
     pub pwe: Option<PathBuf>,
@@ -52,6 +52,7 @@ pub struct CompositionRoot<'a> {
 impl CompositionRoot<'_> {
     pub fn run(&self, arguments: &[String]) -> Answer {
         let runner: &dyn CommandRunner = self.runner;
+        let current_time: &dyn Fn() -> SystemTime = self.current_time;
         let home = self.home.as_deref();
         let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
             runner,
@@ -62,33 +63,33 @@ impl CompositionRoot<'_> {
         let branch = ExternalEnvironmentInspector {
             client: &branch_client,
             mapper: &branch_mapper,
-            clock: self.clock,
+            current_time,
         };
         let (memory_client, memory_mapper) =
             MachineMemoryEnvironmentFactMapper::with_client(runner);
         let memory = ExternalEnvironmentInspector {
             client: &memory_client,
             mapper: &memory_mapper,
-            clock: self.clock,
+            current_time,
         };
         let (swap_client, swap_mapper) = MachineSwapEnvironmentFactMapper::with_client(runner);
         let swap = ExternalEnvironmentInspector {
             client: &swap_client,
             mapper: &swap_mapper,
-            clock: self.clock,
+            current_time,
         };
         let (load_client, load_mapper) = MachineLoadEnvironmentFactMapper::with_client(runner);
         let load = ExternalEnvironmentInspector {
             client: &load_client,
             mapper: &load_mapper,
-            clock: self.clock,
+            current_time,
         };
         let (storage_client, storage_mapper) =
             MachineStorageEnvironmentFactMapper::with_client(runner);
         let storage = ExternalEnvironmentInspector {
             client: &storage_client,
             mapper: &storage_mapper,
-            clock: self.clock,
+            current_time,
         };
         let environment = CompositeEnvironmentInspector {
             inspectors: &[&branch, &memory, &swap, &load, &storage],
@@ -102,7 +103,7 @@ impl CompositionRoot<'_> {
             session_listing(
                 FactStore::retrieve(&facts),
                 FactCachePolicy::ONE_DAY,
-                self.clock.now(),
+                current_time(),
             )
         };
         let agents = AgentCommand { list: &list, home };
@@ -113,7 +114,7 @@ impl CompositionRoot<'_> {
         let remembered = LocalEnvironmentInspector {
             store: &facts,
             policy: FactCachePolicy::ONE_DAY,
-            clock: self.clock,
+            current_time,
         };
         let falling_back = FallbackEnvironmentInspector {
             primary: &saving,
@@ -126,7 +127,7 @@ impl CompositionRoot<'_> {
         let recent = LocalEnvironmentInspector {
             store: &facts,
             policy: FactCachePolicy::FIVE_MINUTES,
-            clock: self.clock,
+            current_time,
         };
         let pull_requests = ScopedEnvironmentInspector {
             inner: &recent,
@@ -149,7 +150,7 @@ impl CompositionRoot<'_> {
             let harnesses = ExternalEnvironmentInspector {
                 client: &journals,
                 mapper: &events,
-                clock: self.clock,
+                current_time: self.current_time,
             };
             let reported = CompositeEnvironmentInspector {
                 inspectors: &[&harnesses],
@@ -173,7 +174,7 @@ impl CompositionRoot<'_> {
             let github = ExternalEnvironmentInspector {
                 client: &github_client,
                 mapper: &github_mapper,
-                clock: self.clock,
+                current_time: self.current_time,
             };
             let recording = SavingEnvironmentInspector {
                 inner: &github,

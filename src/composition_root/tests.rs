@@ -1,8 +1,7 @@
 use super::CompositionRoot;
 use crate::command::Answer;
 use environment::{
-    Clock, CommandRunner, FailureKind, FileReader, InspectionFailure, Pause, SourceFailure,
-    WatchLog,
+    CommandRunner, FailureKind, FileReader, InspectionFailure, Pause, SourceFailure, WatchLog,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -62,14 +61,6 @@ impl FileReader for ReaderStub {
     }
 }
 
-struct ClockStub;
-
-impl Clock for ClockStub {
-    fn now(&self) -> SystemTime {
-        now()
-    }
-}
-
 struct LogSpy {
     written: Mutex<Vec<String>>,
 }
@@ -121,7 +112,7 @@ impl Outside {
         CompositionRoot {
             runner: &self.runner,
             reader: &self.reader,
-            clock: &ClockStub,
+            current_time: &now,
             log: &self.log,
             interval_pause: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
@@ -328,7 +319,7 @@ impl Outside {
         CompositionRoot {
             runner: &self.runner,
             reader: &self.reader,
-            clock: &ClockStub,
+            current_time: &now,
             log: &self.log,
             interval_pause: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
@@ -553,14 +544,6 @@ fn agent_list_lists_a_working_agent_the_service_recorded() {
     assert!(listed.output.contains("working"), "{}", listed.output);
 }
 
-struct TwoDaysLaterClock;
-
-impl Clock for TwoDaysLaterClock {
-    fn now(&self) -> SystemTime {
-        now() + Duration::from_secs(2 * 24 * 60 * 60)
-    }
-}
-
 #[test]
 fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
     let outside = Outside::new("agents-stale");
@@ -584,7 +567,7 @@ fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
     );
     outside.run(&["service", "run"]);
     let two_days_later = CompositionRoot {
-        clock: &TwoDaysLaterClock,
+        current_time: &|| now() + Duration::from_secs(2 * 24 * 60 * 60),
         ..outside.root()
     };
 

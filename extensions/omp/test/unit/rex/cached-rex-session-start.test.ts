@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { CachedRexSessionStart } from "../../../src/cached-rex-session-start.ts";
-import { ClockStub } from "../../helpers/clock-stub.ts";
 import { RexSessionStartStub } from "../../helpers/rex-session-start-stub.ts";
 
 function makeSUT() {
   const inner = new RexSessionStartStub();
-  const clock = new ClockStub();
-  const sessionStart = new CachedRexSessionStart(inner, clock);
+  const clock = { time: 0 };
+  const sessionStart = new CachedRexSessionStart(inner, () => clock.time);
   return { sessionStart, inner, clock };
 }
 

@@ -9,6 +9,7 @@ pub enum Warning {
     ServiceNeverRan,
     ServiceNotRunning,
     PullRequestsNeverRefreshed,
+    PullRequestsNotRefreshed { age: Duration },
 }
 
 pub fn service_warning(service: Service) -> Option<Warning> {
@@ -25,8 +26,9 @@ pub fn refresh_warning(
     now: SystemTime,
     limit: Duration,
 ) -> Option<Warning> {
-    match refreshed {
-        None => Some(Warning::PullRequestsNeverRefreshed),
-        Some(_) => None,
-    }
+    let Some(refreshed) = refreshed else {
+        return Some(Warning::PullRequestsNeverRefreshed);
+    };
+    let age = now.duration_since(refreshed).unwrap_or_default();
+    (age > limit).then_some(Warning::PullRequestsNotRefreshed { age })
 }

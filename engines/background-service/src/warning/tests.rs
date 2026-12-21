@@ -35,3 +35,16 @@ fn pull_requests_a_running_service_never_refreshed_are_warned_of() {
         Some(Warning::PullRequestsNeverRefreshed)
     );
 }
+
+#[test]
+fn pull_requests_a_running_service_refreshed_longer_ago_than_the_limit_are_warned_of_with_the_age()
+{
+    let twelve_minutes = Duration::from_secs(12 * 60);
+
+    assert_eq!(
+        refresh_warning(Service::Running, Some(now() - twelve_minutes), now(), LIMIT),
+        Some(Warning::PullRequestsNotRefreshed {
+            age: twelve_minutes
+        })
+    );
+}

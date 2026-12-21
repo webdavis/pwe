@@ -101,7 +101,7 @@ impl EnvironmentMemory for LocalEnvironmentInspector<'_> {
                 message: failure.message,
             })?;
         Ok(newest
-            .filter(|saved| self.policy.allows_age(saved.observed, now))
+            .filter(|saved| FactCachePolicy::allows(&saved.identity.subject, saved.observed, now))
             .map(held))
     }
 }

@@ -2,7 +2,8 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    InspectionFailure, Subject,
 };
 use std::time::SystemTime;
 
@@ -23,6 +24,14 @@ impl EnvironmentFactMapper for ServiceStartEnvironmentFactMapper {
         answer: &str,
         observed: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        let started = answer.trim();
+        if started.is_empty() {
+            return Err(InspectionFailure {
+                identity: self.sole_identity(),
+                kind: FailureKind::Unreadable,
+                message: format!("ps: no start time for process {}", self.pid),
+            });
+        }
         Ok(vec![EnvironmentFact {
             identity: FactIdentity {
                 subject: Subject::Machine,
@@ -31,10 +40,7 @@ impl EnvironmentFactMapper for ServiceStartEnvironmentFactMapper {
             value: FactValue::Pieces(
                 [
                     ("pid".to_string(), FactValue::Number(self.pid as f64)),
-                    (
-                        "started".to_string(),
-                        FactValue::Text(answer.trim().to_string()),
-                    ),
+                    ("started".to_string(), FactValue::Text(started.to_string())),
                 ]
                 .into(),
             ),

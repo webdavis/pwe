@@ -131,3 +131,20 @@ fn a_window_used_at_80_percent_or_more_is_marked_as_a_warning() {
         "{painted:?}"
     );
 }
+
+#[test]
+fn a_window_used_at_95_percent_or_more_is_marked_as_critical() {
+    let facts = [quota("me@example.com", "5h", 96.0, HOUR)];
+
+    let painted = provider_badge(&facts, &CLAUDE, now()).map(|badge| badge.paint());
+
+    assert!(
+        painted
+            .as_deref()
+            .is_some_and(|painted| painted.contains(concat!(
+                "\u{1b}[38;2;255;137;156m━━━━━╸\u{1b}[38;2;89;108;134m ",
+                "\u{1b}[38;2;255;137;156m\u{1b}[1m96%!!\u{1b}[22m"
+            ))),
+        "{painted:?}"
+    );
+}

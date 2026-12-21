@@ -1,8 +1,9 @@
-use super::colours::{Colour, WARNING};
+use super::colours::{CRITICAL, Colour, WARNING};
 use std::time::{Duration, SystemTime};
 
 const STALE_AFTER: Duration = Duration::from_secs(15 * 60);
 const WARNING_AT: f64 = 80.0;
+const CRITICAL_AT: f64 = 95.0;
 
 #[derive(Clone, Copy)]
 pub struct Mark {
@@ -16,8 +17,15 @@ pub fn is_stale(observed: SystemTime, now: SystemTime) -> bool {
 }
 
 pub fn usage_mark(percent: f64) -> Option<Mark> {
-    (percent >= WARNING_AT).then_some(Mark {
-        colour: WARNING,
-        sign: "!",
-    })
+    match percent {
+        CRITICAL_AT.. => Some(Mark {
+            colour: CRITICAL,
+            sign: "!!",
+        }),
+        WARNING_AT.. => Some(Mark {
+            colour: WARNING,
+            sign: "!",
+        }),
+        _ => None,
+    }
 }

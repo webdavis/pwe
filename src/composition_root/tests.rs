@@ -309,6 +309,22 @@ fn service_run_saves_the_process_it_runs_in() {
 }
 
 #[test]
+fn service_run_saves_its_process_again_each_round_so_it_is_still_shown_after_a_day() {
+    let mut outside = Outside::new("service-process-each-round");
+    outside.firings = 1;
+    outside.interval_moves_clock = Duration::from_secs(2 * 24 * 60 * 60);
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(listed.contains(r#""key":"service.process""#), "{listed}");
+}
+
+#[test]
 fn service_run_logs_a_source_that_fails() {
     let outside = Outside::new("service-logs");
     outside.runner.answers("gh", Err("gh: no token"));

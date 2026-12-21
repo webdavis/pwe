@@ -171,3 +171,30 @@ fn a_service_process_saved_without_its_pieces_has_never_started_and_nothing_is_r
     assert!(failures.is_empty());
     assert!(runner.ran.borrow().is_empty());
 }
+
+#[test]
+fn a_service_process_saved_without_its_start_has_never_started_and_nothing_is_run() {
+    let runner = runner();
+    let saved = MemoryStub {
+        recalled: Ok(Some(EnvironmentFact {
+            identity: machine("service.process"),
+            value: FactValue::Pieces(BTreeMap::from([(
+                "pid".to_string(),
+                FactValue::Number(777.0),
+            )])),
+            observed: SystemTime::UNIX_EPOCH,
+            since: Some(SystemTime::UNIX_EPOCH),
+        })),
+    };
+
+    let (facts, failures) = ServiceStateFactGatherer {
+        saved: &saved,
+        runner: &runner,
+        current_time: &now,
+    }
+    .gather();
+
+    assert_eq!(facts, [service_state("never_started")]);
+    assert!(failures.is_empty());
+    assert!(runner.ran.borrow().is_empty());
+}

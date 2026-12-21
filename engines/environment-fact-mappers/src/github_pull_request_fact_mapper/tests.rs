@@ -284,3 +284,26 @@ fn map_reads_the_pull_requests_on_every_page_of_an_answer() {
     assert_eq!(inspection.failures, vec![]);
     assert!(read(25) && read(26) && read(7), "{:?}", inspection.facts);
 }
+
+#[test]
+fn a_later_page_that_carries_errors_refuses_the_whole_answer() {
+    let pages = format!(
+        "{}\n{}",
+        page(Some((2, vec![pull_request(25)])), Some((0, vec![]))),
+        json!({"errors": [{"message": "API rate limit exceeded"}]})
+    );
+
+    let inspection = mapped(&pages);
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                kind: FailureKind::Refused,
+                message: "gh api graphql: API rate limit exceeded".to_string(),
+            }],
+        }
+    );
+}

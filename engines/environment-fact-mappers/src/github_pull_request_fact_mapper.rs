@@ -2,39 +2,19 @@ mod client;
 #[cfg(test)]
 mod tests;
 
+pub use client::GitHubPullRequestClient;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
-    FactValue, FailureKind, Inspection, InspectionFailure, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    Inspection, InspectionFailure, Subject,
 };
 use serde_json::Value;
 use std::time::SystemTime;
 
-const COMMAND: &[&str] = &[
-    "gh",
-    "api",
-    "graphql",
-    "-f",
-    concat!(
-        "query={",
-        r#" mine: search(type: ISSUE, first: 100, query: "is:pr is:open author:@me archived:false") { issueCount nodes { ...pull } }"#,
-        r#" reviewing: search(type: ISSUE, first: 100, query: "is:pr is:open review-requested:@me archived:false") { issueCount nodes { ...pull } }"#,
-        " } fragment pull on PullRequest {",
-        " repository { nameWithOwner } number title url state isDraft reviewDecision mergeStateStatus",
-        " commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }"
-    ),
-];
-
 pub struct GitHubPullRequestEnvironmentFactMapper;
 
 impl GitHubPullRequestEnvironmentFactMapper {
-    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
-        (
-            CommandEnvironmentClient {
-                runner,
-                command: COMMAND,
-            },
-            Self,
-        )
+    pub fn with_client(runner: &dyn CommandRunner) -> (GitHubPullRequestClient<'_>, Self) {
+        (GitHubPullRequestClient { runner }, Self)
     }
 
     pub fn reports(subject: &Subject) -> bool {

@@ -276,7 +276,7 @@ impl CompositionRoot<'_> {
             current_time,
         };
         let env = EnvCommand {
-            gatherer: &listed,
+            list: &listed,
             history: &remembered,
             current_time,
         };

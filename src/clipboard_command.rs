@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::printable::printable;
 use clipboard::{ClipboardReader, Kind, kind};
 
 const USAGE: &str = "  pwe clipboard get kind
@@ -30,10 +31,12 @@ impl Command for ClipboardCommand<'_> {
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
         match words {
-            ["get", "kind"] => Some(Answer::success(format!(
-                "{}\n",
-                word(kind(self.reader.held()))
-            ))),
+            ["get", "kind"] => Some(match self.reader.held() {
+                Ok(held) => Answer::success(format!("{}\n", word(kind(held)))),
+                Err(failure) => {
+                    Answer::runtime_failure(format!("pwe: {}\n", printable(&failure.message)))
+                }
+            }),
             _ => None,
         }
     }

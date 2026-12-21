@@ -7,6 +7,7 @@ use super::pieces::number;
 use environment::{EnvironmentFact, Subject};
 
 const GIGABYTE: f64 = 1_073_741_824.0;
+const MEGABYTE: f64 = 1_048_576.0;
 
 pub fn ram(facts: &[EnvironmentFact]) -> Option<Badge> {
     let memory = machine(facts, "machine.memory")?;
@@ -30,8 +31,15 @@ pub fn swap(facts: &[EnvironmentFact]) -> Option<Badge> {
     let used = number(machine(facts, "machine.swap")?, "used_bytes")?;
     Some(badge(vec![
         label("Swap", SWAP),
-        figure(&format!("{}G", (used / GIGABYTE).round()), FIGURE),
+        figure(&amount(used), FIGURE),
     ]))
+}
+
+fn amount(bytes: f64) -> String {
+    match bytes {
+        GIGABYTE.. => format!("{}G", (bytes / GIGABYTE).round()),
+        _ => format!("{}M", (bytes / MEGABYTE).round()),
+    }
 }
 
 fn machine<'a>(facts: &'a [EnvironmentFact], key: &str) -> Option<&'a EnvironmentFact> {

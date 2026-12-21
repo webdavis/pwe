@@ -48,3 +48,18 @@ fn the_swap_badge_shows_the_swap_used() {
 
     assert_eq!(shown.as_deref(), Some(" Swap 1G "));
 }
+
+#[test]
+fn swap_under_a_gigabyte_reads_in_megabytes() {
+    let facts = [machine(
+        "machine.swap",
+        &[
+            ("total_bytes", 2.0 * GIGABYTE),
+            ("used_bytes", 300.0 * 1_048_576.0),
+        ],
+    )];
+
+    let shown = swap(&facts).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some(" Swap 300M "));
+}

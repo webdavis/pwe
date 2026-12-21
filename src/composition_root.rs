@@ -33,6 +33,7 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
     omp_usage_fact_mapper::OmpUsageEnvironmentFactMapper,
+    process_state_fact_mapper::ProcessStateEnvironmentFactMapper,
     service_start_fact_mapper::ServiceStartEnvironmentFactMapper,
 };
 use fact_gatherers::{
@@ -403,10 +404,20 @@ impl CompositionRoot<'_> {
                 gatherer: &github,
                 record: &remembered,
             };
+            let (process_client, process_mapper) =
+                ProcessStateEnvironmentFactMapper::with_client(self.runner);
+            let process_check = ExternalEnvironmentInspector {
+                client: &process_client,
+                mapper: &process_mapper,
+                current_time: self.current_time,
+            };
+            let process_check = EnvironmentInspectorFactGathererAdapter {
+                inspector: &process_check,
+            };
             let processes = SessionProcessFactGatherer {
                 saved: &remembered,
-                runner: self.runner,
-                current_time: self.current_time,
+                processes: &process_mapper,
+                check: &process_check,
             };
             let processes = FactGathererRecordDecorator {
                 gatherer: &processes,

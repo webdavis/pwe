@@ -21,6 +21,9 @@ mod service_warning_fact_gatherer;
 mod session_journal_fact_gatherer;
 mod session_process_fact_gatherer;
 mod state_folder;
+mod statusbar {
+    pub mod meter;
+}
 mod stderr_failure_log;
 mod time_argument;
 

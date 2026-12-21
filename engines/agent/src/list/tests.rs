@@ -44,6 +44,19 @@ fn a_session_that_ended_is_left_out() {
 }
 
 #[test]
+fn a_session_whose_harness_process_is_gone_is_left_out() {
+    let agents = list(vec![
+        Session {
+            process: Process::Gone { since: ago(1) },
+            ..session("gone", Some(State::Working), ago(1))
+        },
+        session("live", Some(State::Working), ago(1)),
+    ]);
+    let sessions: Vec<_> = agents.iter().map(|agent| &agent.session).collect();
+    assert_eq!(sessions, ["live"]);
+}
+
+#[test]
 fn a_done_agent_stays_done_however_long_ago_it_finished() {
     let agents = list(vec![session(
         "done",

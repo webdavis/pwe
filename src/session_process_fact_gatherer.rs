@@ -21,7 +21,7 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
             Ok(saved) => saved,
             Err(failure) => return (vec![], vec![Box::new(failure)]),
         };
-        let reported = saved
+        let reported: Vec<_> = saved
             .iter()
             .filter(|fact| fact.identity.key == "session.process")
             .filter_map(|fact| {
@@ -36,6 +36,9 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
                 Some((fact.identity.subject.clone(), *pid as u64, started.clone()))
             })
             .collect();
+        if reported.is_empty() {
+            return (vec![], vec![]);
+        }
         let (client, mapper) =
             SessionProcessEnvironmentFactMapper::with_client(self.runner, reported);
         let inspector = ExternalEnvironmentInspector {

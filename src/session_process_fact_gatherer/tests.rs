@@ -123,3 +123,14 @@ fn gathers_whether_the_process_of_each_live_session_that_reported_one_still_runs
         ]]
     );
 }
+
+#[test]
+fn runs_nothing_when_no_session_reported_a_process() {
+    let runner = runner();
+
+    assert_eq!(
+        gather(vec![fact("01a2", "session.state", text("live"))], &runner),
+        []
+    );
+    assert!(runner.ran.borrow().is_empty());
+}

@@ -5,6 +5,8 @@ use environment::{
     EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
 };
 
+const PROCESS_STATE: &str = "service.process_state";
+
 pub fn record() -> FactIdentity {
     FactIdentity {
         subject: Subject::Machine,
@@ -32,7 +34,7 @@ pub fn process_to_check(kept: &EnvironmentFact) -> Option<(FactIdentity, u64, St
     Some((
         FactIdentity {
             subject: Subject::Machine,
-            key: "service.process_state".to_string(),
+            key: PROCESS_STATE.to_string(),
         },
         *pid as u64,
         started.clone(),
@@ -42,7 +44,7 @@ pub fn process_to_check(kept: &EnvironmentFact) -> Option<(FactIdentity, u64, St
 pub fn running(checked: &[EnvironmentFact]) -> bool {
     checked.iter().any(|fact| {
         fact.identity.subject == Subject::Machine
-            && fact.identity.key == "service.process_state"
+            && fact.identity.key == PROCESS_STATE
             && matches!(&fact.value, FactValue::Text(state) if state == "running")
     })
 }

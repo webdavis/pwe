@@ -263,3 +263,18 @@ fn codex_logged_in_without_a_chatgpt_plan_is_a_failure_saying_how_it_is_logged_i
         ))
     );
 }
+
+#[test]
+fn a_chatgpt_account_codex_gives_no_email_for_is_a_failure_and_its_usage_is_not_saved() {
+    assert_eq!(
+        mapped(&answer(
+            json!({"type": "chatgpt", "email": null, "planType": "pro"}),
+            window(31, 300),
+            Value::Null
+        )),
+        Err(failure(
+            FailureKind::Lost,
+            "Codex did not say which ChatGPT account it is logged in as"
+        ))
+    );
+}

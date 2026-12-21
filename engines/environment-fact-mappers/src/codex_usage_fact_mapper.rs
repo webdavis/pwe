@@ -93,9 +93,15 @@ fn read(
             &format!("Codex is logged in with {kind}, not a ChatGPT plan"),
         )));
     }
+    let Some(email) = account.get("email").and_then(Value::as_str) else {
+        return Some(Err(failure(
+            FailureKind::Lost,
+            "Codex did not say which ChatGPT account it is logged in as",
+        )));
+    };
     let subject = Subject::Account {
         provider: PROVIDER.to_string(),
-        account: account.get("email")?.as_str()?.to_string(),
+        account: email.to_string(),
     };
     let about = |(key, value): (String, FactValue)| EnvironmentFact {
         identity: FactIdentity {

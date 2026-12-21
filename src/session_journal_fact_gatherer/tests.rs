@@ -334,3 +334,38 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_position_cannot_be_und
         vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
     );
 }
+
+#[test]
+fn gather_reads_from_the_start_and_says_so_when_the_saved_position_is_not_a_number() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([(
+            "bytes".to_string(),
+            FactValue::Text("40".to_string()),
+        )])),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts[0].identity.key, "session.state");
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
+    );
+}

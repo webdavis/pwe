@@ -64,3 +64,16 @@ fn the_machines_readings_are_its_memory_swap_storage_and_load() {
         }
     );
 }
+
+#[test]
+fn a_reading_without_its_total_still_says_what_is_used() {
+    let facts = [reading("machine.swap", &[("used_bytes", 1.0)])];
+
+    assert_eq!(
+        machine(&facts).swap,
+        Some(Amount {
+            used: 1.0,
+            total: None,
+        })
+    );
+}

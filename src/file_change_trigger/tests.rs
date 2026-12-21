@@ -44,3 +44,18 @@ fn fires_when_a_file_appears_in_its_folder() {
 
     assert!(fired);
 }
+
+#[test]
+fn fires_when_a_file_that_appeared_after_it_started_grows() {
+    let folder = folder("grows");
+    let journal = folder.join("omp-01a2.jsonl");
+    let sut = FileChangeTrigger::watching(Some(&folder), Duration::from_secs(60));
+    append(&journal, "one\n");
+    let sut = fires_soon(sut).expect("a trigger that saw the file appear");
+
+    append(&journal, "two\n");
+    let fired = fires_soon(sut).is_some();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert!(fired);
+}

@@ -75,6 +75,11 @@ impl EnvCommand<'_> {
         if !json {
             return Some(no_plain_listing("history"));
         }
+        if since > until {
+            return Some(Answer::usage_failure(
+                "pwe: env history --since is later than --until\n".to_string(),
+            ));
+        }
         Some(match self.history.inspect_between(since, until) {
             Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
             Err(failure) => Answer::runtime_failure(failure_line(&failure)),

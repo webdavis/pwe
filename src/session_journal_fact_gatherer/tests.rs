@@ -339,3 +339,34 @@ fn gather_asks_only_for_the_read_position_of_its_own_session() {
         }]
     );
 }
+
+#[test]
+fn gather_reads_from_the_start_when_the_saved_position_is_not_a_number() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let nothing_saved = Record::default();
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([(
+            "bytes".to_string(),
+            FactValue::Text("40".to_string()),
+        )])),
+        observed: now(),
+        since: None,
+    }]);
+    let file = PathBuf::from("/journal/omp-01a2.jsonl");
+
+    let (from_start, _) =
+        SessionJournalFactGatherer::new(&reader, file.clone(), &nothing_saved, &now).gather();
+    let (facts, _) = SessionJournalFactGatherer::new(&reader, file, &saved, &now).gather();
+
+    assert_eq!(facts, from_start);
+}

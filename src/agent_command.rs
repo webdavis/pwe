@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::agent_json::agent_json;
+use crate::agent_json::{agent_history_json, agent_json};
 use crate::agent_view::{agent_history_view, agent_view};
 use crate::command::{Answer, Command};
 use crate::printable::printable;
@@ -14,10 +14,11 @@ const USAGE: &str = "  pwe agent list       List the coding agents running on th
                        Print the coding agents as JSON
   pwe agent history <session>
                        Tell how one agent's state changed, oldest first
+  pwe agent history <session> --output json
+                       Print how one agent's state changed as JSON
 ";
 
-const EXAMPLES: &str =
-    "  pwe agent list\n  pwe agent list --output json\n  pwe agent history 01a2\n";
+const EXAMPLES: &str = "  pwe agent list\n  pwe agent list --output json\n  pwe agent history 01a2\n  pwe agent history 01a2 --output json\n";
 
 type Told = (Vec<Agent>, Vec<String>);
 
@@ -53,13 +54,23 @@ impl Command for AgentCommand<'_> {
                 let output = format!("{}\n", agent_json(&agents, &failures));
                 Some(answer(output, &failures))
             }
-            ["history", session] => {
+            ["history", session, format @ ..] => {
+                let json = match format {
+                    [] => false,
+                    ["--output", "json"] => true,
+                    _ => return None,
+                };
                 let now = (self.current_time)();
                 let (story, mut failures) = (self.history)(session, SystemTime::UNIX_EPOCH, now);
                 if story.is_empty() {
                     failures.push(format!("no reports from session {session}"));
                 }
-                Some(answer(agent_history_view(&story, now), &failures))
+                let output = if json {
+                    format!("{}\n", agent_history_json(session, &story, &failures))
+                } else {
+                    agent_history_view(&story, now)
+                };
+                Some(answer(output, &failures))
             }
             _ => None,
         }

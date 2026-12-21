@@ -4,6 +4,7 @@ local closed
 local open_answer
 local open_failure
 local handlers
+local close_failure
 
 rex = {
   action = function(action)
@@ -24,6 +25,9 @@ rex = {
     end,
     close_layer = function(arguments)
       closed[#closed + 1] = arguments
+      if close_failure then
+        return nil, close_failure
+      end
       return {}, nil
     end,
   },
@@ -36,6 +40,7 @@ local function load_with(options)
   closed = {}
   handlers = {}
   open_failure = nil
+  close_failure = nil
   assert(loadfile("rex/peek.lua"))(options, "/Users/me/.cargo/bin/pwe")
 end
 
@@ -96,5 +101,12 @@ expect("the raised failure is Rex's own words", failure, "conflict: the session 
 open_answer, open_failure = { layer_id = "layer:peek", block_ids = { "block:peek" } }, nil
 peek()
 expect("after a failed open the peek opens rather than closes", #closed, 0)
+
+load_with({})
+peek()
+close_failure = "not_found: no such layer"
+raised, failure = pcall(peek)
+expect("a failure to close the peek is raised", raised, false)
+expect("the raised close failure is Rex's own words", failure, "not_found: no such layer")
 
 print("rex peek: ok")

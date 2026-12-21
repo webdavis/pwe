@@ -536,7 +536,7 @@ fn journal_gatherer<'a>(
     saved: &'a dyn EnvironmentMemory,
     current_time: &'a dyn Fn() -> SystemTime,
     file: &Path,
-) -> Box<dyn FactGatherer + 'a> {
+) -> Result<Box<dyn FactGatherer + 'a>, Box<dyn Error>> {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let mapper = HarnessEventEnvironmentFactMapper::of_journal(&name);
     let status = mapper
@@ -549,12 +549,12 @@ fn journal_gatherer<'a>(
         saved,
         current_time,
     );
-    match status {
+    Ok(match status {
         Some(status) => Box::new(FactGathererStatusDecorator {
             gatherer,
             status,
             current_time,
         }),
         None => Box::new(gatherer),
-    }
+    })
 }

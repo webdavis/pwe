@@ -5,10 +5,12 @@ use crate::FactGatherer;
 use environment::{EnvironmentFact, FileReader, InspectionFailure};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-pub type StartFactGatherer<'a> = dyn Fn(&Path) -> Box<dyn FactGatherer + 'a> + 'a;
+pub type StartFactGatherer<'a> =
+    dyn Fn(&Path) -> Result<Box<dyn FactGatherer + 'a>, Box<dyn Error>> + 'a;
 
 pub struct FactGathererPerFileComposite<'a> {
     reader: &'a dyn FileReader,
@@ -52,9 +54,16 @@ impl FactGatherer for FactGathererPerFileComposite<'_> {
         let mut started = self.started.borrow_mut();
         started.retain(|name, _| names.contains(name));
         for name in names {
-            let gatherer = started
-                .entry(name)
-                .or_insert_with_key(|name| (self.start)(&folder.join(name)));
+            let gatherer = match started.entry(name) {
+                Entry::Occupied(gatherer) => gatherer.into_mut(),
+                Entry::Vacant(file) => match (self.start)(&folder.join(file.key())) {
+                    Ok(gatherer) => file.insert(gatherer),
+                    Err(failure) => {
+                        all_failures.push(failure);
+                        continue;
+                    }
+                },
+            };
             let (facts, failures) = gatherer.gather();
             all_facts.extend(facts);
             all_failures.extend(failures);

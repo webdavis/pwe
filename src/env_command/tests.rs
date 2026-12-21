@@ -60,6 +60,11 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> GathererStub {
     }
 }
 
+static NOTHING: GathererStub = GathererStub {
+    facts: Vec::new(),
+    failing: Vec::new(),
+};
+
 fn env_command<'a>(
     list: &'a GathererStub,
     history: &'a HistorySpy,
@@ -67,6 +72,7 @@ fn env_command<'a>(
 ) -> EnvCommand<'a> {
     EnvCommand {
         list,
+        list_fetching_remote: &NOTHING,
         history,
         current_time,
     }
@@ -102,6 +108,26 @@ fn list_prints_the_facts_its_gatherer_gathered_as_one_line_of_json() {
 
     assert_eq!(answer.output, BRANCH_JSON);
     assert_eq!(answer.error, "");
+    assert_eq!(answer.exit_code, 0);
+}
+
+#[test]
+fn list_fetching_remote_prints_what_the_gatherer_that_asks_github_now_gathered() {
+    let saved = finding(vec![], &[]);
+    let remote = finding(vec![branch()], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = EnvCommand {
+        list: &saved,
+        list_fetching_remote: &remote,
+        history: &history,
+        current_time: &now,
+    };
+
+    let answer = sut
+        .run(&["list", "--fetch-remote", "--output", "json"])
+        .unwrap();
+
+    assert_eq!(answer.output, BRANCH_JSON);
     assert_eq!(answer.exit_code, 0);
 }
 

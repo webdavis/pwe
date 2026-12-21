@@ -277,6 +277,7 @@ impl CompositionRoot<'_> {
         };
         let env = EnvCommand {
             list: &listed,
+            list_fetching_remote: &listed,
             history: &remembered,
             current_time,
         };

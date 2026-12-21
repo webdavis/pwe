@@ -19,6 +19,7 @@ const EXAMPLES: &str = "  pwe env list --output json\n";
 
 pub struct EnvCommand<'a> {
     pub list: &'a dyn FactGatherer,
+    pub list_fetching_remote: &'a dyn FactGatherer,
     pub history: &'a dyn EnvironmentHistory,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
@@ -37,13 +38,14 @@ impl Command for EnvCommand<'_> {
     }
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
-        match words {
-            ["list", "--output", "json"] => {}
+        let list = match words {
+            ["list", "--output", "json"] => self.list,
+            ["list", "--fetch-remote", "--output", "json"] => self.list_fetching_remote,
             ["history", range @ ..] => return self.history(range),
             ["list"] => return Some(no_plain_listing("list")),
             _ => return None,
-        }
-        let (facts, failures) = self.list.gather();
+        };
+        let (facts, failures) = list.gather();
         let error: String = failures
             .iter()
             .map(|failure| failure_line(failure.as_ref()))

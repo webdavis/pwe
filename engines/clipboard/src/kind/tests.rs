@@ -41,3 +41,16 @@ fn a_clipboard_that_holds_neither_is_other() {
 
     assert_eq!(found, Kind::Other);
 }
+
+#[test]
+fn an_image_with_plain_text_beside_it_is_an_image() {
+    let held = Held {
+        image: true,
+        plain_text: true,
+        ..nothing()
+    };
+
+    let found = kind(held);
+
+    assert_eq!(found, Kind::Image);
+}

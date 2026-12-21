@@ -2,8 +2,8 @@
 mod tests;
 
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactCachePolicy, FactChange, FactIdentity, FactStore,
-    FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, FactCachePolicy, FactChange,
+    FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
 };
 use std::collections::HashMap;
 use std::time::SystemTime;
@@ -22,12 +22,7 @@ impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
                 facts: saved
                     .into_iter()
                     .filter(|saved| self.policy.allows(saved.observed, now))
-                    .map(|saved| EnvironmentFact {
-                        identity: saved.identity,
-                        value: saved.value,
-                        observed: saved.observed,
-                        since: Some(saved.since),
-                    })
+                    .map(held)
                     .collect(),
                 failures: vec![],
             },
@@ -85,4 +80,30 @@ fn changes(saved: Vec<SavedFact>, facts: &[EnvironmentFact]) -> Vec<FactChange> 
         newest.insert(fact.identity.clone(), (fact.value.clone(), fact.observed));
     }
     changes
+}
+
+impl EnvironmentHistory for LocalEnvironmentInspector<'_> {
+    fn inspect_between(
+        &self,
+        since: SystemTime,
+        until: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        self.store
+            .retrieve_between(since, until)
+            .map(|saved| saved.into_iter().map(held).collect())
+            .map_err(|failure| InspectionFailure {
+                identity: None,
+                kind: failure.kind,
+                message: failure.message,
+            })
+    }
+}
+
+fn held(saved: SavedFact) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: saved.identity,
+        value: saved.value,
+        observed: saved.observed,
+        since: Some(saved.since),
+    }
 }

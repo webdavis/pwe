@@ -17,6 +17,7 @@ mod service_command;
 mod session_listing;
 mod state_folder;
 mod stderr_inspection_failure_log;
+mod time_argument;
 
 use composition_root::CompositionRoot;
 use file_change_inspection_trigger::FileChangeInspectionTrigger;

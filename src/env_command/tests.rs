@@ -1,11 +1,11 @@
 use super::EnvCommand;
 use crate::command::Command;
 use environment::{
-    EnvironmentFact, EnvironmentInspector, FactHistory, FactIdentity, FactValue, FailureKind,
-    Inspection, InspectionFailure, SavedFact, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, FactIdentity, FactValue,
+    FailureKind, Inspection, InspectionFailure, Subject,
 };
 use std::cell::Cell;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 struct InspectorStub {
     inspection: Inspection,
@@ -18,22 +18,30 @@ impl EnvironmentInspector for InspectorStub {
 }
 
 struct HistorySpy {
-    asked_since: Cell<Option<SystemTime>>,
-    history: Result<Vec<SavedFact>, SourceFailure>,
+    asked: Cell<Option<(SystemTime, SystemTime)>>,
+    history: Result<Vec<EnvironmentFact>, InspectionFailure>,
 }
 
-impl FactHistory for HistorySpy {
-    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, SourceFailure> {
-        self.asked_since.set(Some(since));
+impl EnvironmentHistory for HistorySpy {
+    fn inspect_between(
+        &self,
+        since: SystemTime,
+        until: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        self.asked.set(Some((since, until)));
         self.history.clone()
     }
 }
 
-fn history_of(history: Result<Vec<SavedFact>, SourceFailure>) -> HistorySpy {
+fn history_of(history: Result<Vec<EnvironmentFact>, InspectionFailure>) -> HistorySpy {
     HistorySpy {
-        asked_since: Cell::new(None),
+        asked: Cell::new(None),
         history,
     }
+}
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_000)
 }
 
 fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> InspectorStub {
@@ -83,6 +91,7 @@ fn list_prints_the_facts_its_inspector_found_as_one_line_of_json() {
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history_of(Ok(vec![])),
+        current_time: &now,
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
@@ -98,6 +107,7 @@ fn list_prints_each_failure_as_an_error_line_naming_its_fact_and_exits_1() {
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history_of(Ok(vec![])),
+        current_time: &now,
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
@@ -125,6 +135,7 @@ fn list_prints_a_failure_without_its_control_characters() {
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history_of(Ok(vec![])),
+        current_time: &now,
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
@@ -138,6 +149,7 @@ fn words_env_does_not_have_are_left_to_the_caller() {
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history_of(Ok(vec![])),
+        current_time: &now,
     };
 
     for words in [&[][..], &["list", "extra"], &["show"]] {
@@ -151,6 +163,7 @@ fn list_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is(
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history_of(Ok(vec![])),
+        current_time: &now,
     };
 
     let answer = sut.run(&["list"]).unwrap();
@@ -178,6 +191,7 @@ fn list_prints_a_failure_that_names_no_fact_as_its_message_alone() {
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history_of(Ok(vec![])),
+        current_time: &now,
     };
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
@@ -188,20 +202,19 @@ fn list_prints_a_failure_that_names_no_fact_as_its_message_alone() {
 #[test]
 fn history_prints_every_saved_fact_since_the_beginning_as_one_line_of_json() {
     let inspector = finding(vec![], &[]);
-    let history = history_of(Ok(vec![SavedFact {
-        identity: branch().identity,
-        value: FactValue::Text("main".to_string()),
-        since: SystemTime::UNIX_EPOCH,
-        observed: SystemTime::UNIX_EPOCH,
+    let history = history_of(Ok(vec![EnvironmentFact {
+        since: Some(SystemTime::UNIX_EPOCH),
+        ..branch()
     }]));
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history,
+        current_time: &now,
     };
 
     let answer = sut.run(&["history", "--output", "json"]).unwrap();
 
-    assert_eq!(history.asked_since.get(), Some(SystemTime::UNIX_EPOCH));
+    assert_eq!(history.asked.get(), Some((SystemTime::UNIX_EPOCH, now())));
     assert_eq!(
         answer.output,
         concat!(
@@ -217,13 +230,15 @@ fn history_prints_every_saved_fact_since_the_beginning_as_one_line_of_json() {
 #[test]
 fn history_that_could_not_be_read_is_a_failure_without_control_characters() {
     let inspector = finding(vec![], &[]);
-    let history = history_of(Err(SourceFailure {
+    let history = history_of(Err(InspectionFailure {
+        identity: None,
         kind: FailureKind::Unavailable,
         message: "saved facts: \u{1b}[2Jgone".to_string(),
     }));
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history,
+        current_time: &now,
     };
 
     let answer = sut.run(&["history", "--output", "json"]).unwrap();
@@ -239,6 +254,7 @@ fn history_without_an_output_format_is_a_usage_failure_that_names_the_one_there_
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history_of(Ok(vec![])),
+        current_time: &now,
     };
 
     let answer = sut.run(&["history"]).unwrap();
@@ -247,6 +263,178 @@ fn history_without_an_output_format_is_a_usage_failure_that_names_the_one_there_
     assert_eq!(
         answer.error,
         "pwe: env history has no plain listing yet\nRun: pwe env history --output json\n"
+    );
+    assert_eq!(answer.exit_code, 2);
+}
+
+#[test]
+fn history_since_an_exact_time_asks_for_what_held_from_then_until_now() {
+    let inspector = finding(vec![], &[]);
+    let history = history_of(Ok(vec![]));
+    let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history,
+        current_time: &later,
+    };
+
+    let answer = sut
+        .run(&[
+            "history",
+            "--since",
+            "2026-12-19T14:00:00Z",
+            "--output",
+            "json",
+        ])
+        .unwrap();
+
+    assert_eq!(
+        history.asked.get(),
+        Some((
+            SystemTime::UNIX_EPOCH + Duration::from_secs(1_797_688_800),
+            later()
+        ))
+    );
+    assert_eq!(answer.exit_code, 0);
+}
+
+#[test]
+fn history_since_a_length_of_time_asks_for_what_held_from_that_long_before_now() {
+    for (length, seconds) in [
+        ("30s", 30),
+        ("10m", 600),
+        ("3h", 10_800),
+        ("2d", 172_800),
+        ("1w", 604_800),
+    ] {
+        let inspector = finding(vec![], &[]);
+        let history = history_of(Ok(vec![]));
+        let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+        let sut = EnvCommand {
+            inspector: &inspector,
+            history: &history,
+            current_time: &later,
+        };
+
+        let answer = sut.run(&["history", "--since", length, "--output", "json"]);
+
+        assert_eq!(
+            history.asked.get(),
+            Some((later() - Duration::from_secs(seconds), later())),
+            "{length}"
+        );
+        assert_eq!(answer.map(|answer| answer.exit_code), Some(0), "{length}");
+    }
+}
+
+#[test]
+fn history_until_a_time_asks_for_what_held_up_to_then_wherever_the_time_is_written() {
+    let day = Duration::from_secs(86_400);
+    let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    for (words, since, until) in [
+        (
+            vec!["history", "--until", "1d", "--output", "json"],
+            SystemTime::UNIX_EPOCH,
+            later() - day,
+        ),
+        (
+            vec![
+                "history", "--since", "2d", "--until", "1d", "--output", "json",
+            ],
+            later() - 2 * day,
+            later() - day,
+        ),
+        (
+            vec![
+                "history", "--output", "json", "--until", "1d", "--since", "2d",
+            ],
+            later() - 2 * day,
+            later() - day,
+        ),
+    ] {
+        let inspector = finding(vec![], &[]);
+        let history = history_of(Ok(vec![]));
+        let sut = EnvCommand {
+            inspector: &inspector,
+            history: &history,
+            current_time: &later,
+        };
+
+        let answer = sut.run(&words);
+
+        assert_eq!(history.asked.get(), Some((since, until)), "{words:?}");
+        assert_eq!(answer.map(|answer| answer.exit_code), Some(0), "{words:?}");
+    }
+}
+
+#[test]
+fn history_with_a_time_it_cannot_read_is_a_usage_failure_that_names_the_ways_to_write_one() {
+    for flag in ["--since", "--until"] {
+        let inspector = finding(vec![], &[]);
+        let history = history_of(Ok(vec![]));
+        let sut = EnvCommand {
+            inspector: &inspector,
+            history: &history,
+            current_time: &now,
+        };
+
+        let answer = sut
+            .run(&["history", flag, "\u{1b}[2Jsoon", "--output", "json"])
+            .unwrap();
+
+        assert_eq!(history.asked.get(), None, "{flag}");
+        assert_eq!(answer.output, "", "{flag}");
+        assert_eq!(
+            answer.error,
+            concat!(
+                "pwe: env history cannot read \"[2Jsoon\" as a time\n",
+                "Write an exact time like 2026-12-19T14:00:00Z, ",
+                "or how long ago like 30s, 10m, 3h, 2d or 1w\n"
+            ),
+            "{flag}"
+        );
+        assert_eq!(answer.exit_code, 2, "{flag}");
+    }
+}
+
+#[test]
+fn usage_shows_that_history_takes_a_time_to_start_from_and_a_time_to_stop_at() {
+    let inspector = finding(vec![], &[]);
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history_of(Ok(vec![])),
+        current_time: &now,
+    };
+
+    let usage = sut.usage();
+
+    assert!(
+        usage.contains("pwe env history [--since <time>] [--until <time>] --output json\n"),
+        "{usage}"
+    );
+}
+
+#[test]
+fn history_that_would_start_after_it_stops_is_a_usage_failure() {
+    let inspector = finding(vec![], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history,
+        current_time: &now,
+    };
+
+    let answer = sut
+        .run(&[
+            "history", "--since", "1m", "--until", "2m", "--output", "json",
+        ])
+        .unwrap();
+
+    assert_eq!(history.asked.get(), None);
+    assert_eq!(answer.output, "");
+    assert_eq!(
+        answer.error,
+        "pwe: env history --since is later than --until\n"
     );
     assert_eq!(answer.exit_code, 2);
 }

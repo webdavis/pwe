@@ -207,31 +207,6 @@ fn no_other_program_can_save_while_insert_decides_its_changes() {
 }
 
 #[test]
-fn the_history_since_a_time_is_every_saved_fact_last_observed_from_then_on_oldest_first() {
-    let sut = make_sut();
-    let inserted = inserting(
-        &sut,
-        &[
-            began("git.branch", "old", 1_000),
-            began("git.branch", "main", 2_000),
-            continued("git.branch", 5_000),
-            began("git.branch", "feat", 6_000),
-        ],
-    );
-
-    let history = crate::FactHistory::retrieve(&sut, at(5_000));
-
-    assert_eq!(inserted, Ok(()));
-    assert_eq!(
-        history,
-        Ok(vec![
-            saved("git.branch", "main", 2_000, 5_000),
-            saved("git.branch", "feat", 6_000, 6_000),
-        ])
-    );
-}
-
-#[test]
 fn a_saved_fact_that_cannot_be_understood_is_unreadable() {
     let sut = make_sut();
     let _ = sut.connection().unwrap().execute(
@@ -243,6 +218,32 @@ fn a_saved_fact_that_cannot_be_understood_is_unreadable() {
     let failure = sut.retrieve().unwrap_err();
 
     assert_eq!(failure.kind, FailureKind::Unreadable);
+}
+
+#[test]
+fn the_facts_between_two_times_are_every_value_that_held_at_a_moment_between_oldest_first() {
+    let sut = make_sut();
+    let inserted = inserting(
+        &sut,
+        &[
+            began("git.branch", "old", 1_000),
+            began("git.branch", "main", 2_000),
+            continued("git.branch", 5_000),
+            began("git.branch", "feat", 6_000),
+            began("git.branch", "late", 9_000),
+        ],
+    );
+
+    let between = sut.retrieve_between(at(5_000), at(6_000));
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        between,
+        Ok(vec![
+            saved("git.branch", "main", 2_000, 5_000),
+            saved("git.branch", "feat", 6_000, 6_000),
+        ])
+    );
 }
 
 #[test]

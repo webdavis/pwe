@@ -138,7 +138,8 @@ impl CompositionRoot<'_> {
         };
         let env = EnvCommand {
             inspector: &listed,
-            history: &facts,
+            history: &remembered,
+            current_time,
         };
         let record_harnesses = || {
             let facts = SQLiteFactStore::at(saved.clone());

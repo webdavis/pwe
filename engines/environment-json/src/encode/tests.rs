@@ -1,7 +1,6 @@
 use super::{encode, encode_history};
 use environment::{
-    EnvironmentFact, FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure,
-    SavedFact, Subject,
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -197,7 +196,7 @@ fn an_empty_history_is_a_versioned_object_with_no_saved_facts() {
 
 #[test]
 fn each_saved_fact_carries_its_identity_its_value_and_how_long_it_held() {
-    let held = |value: &str, since_ms: u64, observed_ms: u64| SavedFact {
+    let held = |value: &str, since_ms: u64, observed_ms: u64| EnvironmentFact {
         identity: FactIdentity {
             subject: Subject::Folder {
                 path: "/work".to_string(),
@@ -205,7 +204,7 @@ fn each_saved_fact_carries_its_identity_its_value_and_how_long_it_held() {
             key: "git.branch".to_string(),
         },
         value: FactValue::Text(value.to_string()),
-        since: SystemTime::UNIX_EPOCH + Duration::from_millis(since_ms),
+        since: Some(SystemTime::UNIX_EPOCH + Duration::from_millis(since_ms)),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
     };
 
@@ -224,7 +223,7 @@ fn each_saved_fact_carries_its_identity_its_value_and_how_long_it_held() {
 
 #[test]
 fn the_saved_history_example_is_what_encode_history_writes() {
-    let history = [SavedFact {
+    let history = [EnvironmentFact {
         identity: FactIdentity {
             subject: Subject::Folder {
                 path: "/work".to_string(),
@@ -232,7 +231,7 @@ fn the_saved_history_example_is_what_encode_history_writes() {
             key: "git.branch".to_string(),
         },
         value: FactValue::Text("feat/\"quoted\"".to_string()),
-        since: SystemTime::UNIX_EPOCH + Duration::from_millis(1_765_670_400_000),
+        since: Some(SystemTime::UNIX_EPOCH + Duration::from_millis(1_765_670_400_000)),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(1_765_674_000_000),
     }];
 

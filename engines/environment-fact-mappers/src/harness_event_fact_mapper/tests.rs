@@ -335,3 +335,28 @@ fn a_session_whose_first_report_is_not_numbered_1_is_missing_the_reports_before_
         ]
     );
 }
+
+#[test]
+fn a_number_no_higher_than_the_last_means_the_count_began_again_at_1() {
+    let began_again = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_100, "01a2", r#""event":"agent_start""#)
+        + &line(1, 6_200, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_300, "01a2", r#""event":"agent_start""#);
+    let began_again_without_its_first = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_100, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_200, "01a2", r#""event":"agent_start""#);
+
+    let holes = |lines: &str| -> Vec<EnvironmentFact> {
+        map(lines)
+            .facts
+            .into_iter()
+            .filter(|fact| fact.identity.key == "journal.hole")
+            .collect()
+    };
+
+    assert_eq!(holes(&began_again), vec![]);
+    assert_eq!(
+        holes(&began_again_without_its_first),
+        vec![hole("01a2", 1, 1, 6_200)]
+    );
+}

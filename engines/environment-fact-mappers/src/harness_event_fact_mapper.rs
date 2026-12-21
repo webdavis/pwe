@@ -42,7 +42,9 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                     (event.harness.clone(), event.session.clone()),
                     event.sequence,
                 );
-                let expected = last.map_or(1, |last| last + 1);
+                let expected = last
+                    .filter(|last| event.sequence > *last)
+                    .map_or(1, |last| last + 1);
                 if event.sequence > expected {
                     inspection
                         .facts

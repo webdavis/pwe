@@ -36,7 +36,7 @@ impl FactGatherer for FactGathererPerFileComposite<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
         let (mut all_facts, mut all_failures) = (vec![], vec![]);
         let Some(folder) = &self.folder else {
-            return (all_facts, all_failures);
+            return (all_facts, vec!["no folder to read files from".into()]);
         };
         let names = match self.reader.entries(folder) {
             Ok(names) => names,

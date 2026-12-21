@@ -169,3 +169,22 @@ fn statusbar_detail_without_a_width_cuts_the_detail_to_the_rows_196_columns() {
     assert_eq!(lines[2].chars().count(), 196, "{output}");
     assert!(lines[2].ends_with("…  finished"), "{output}");
 }
+
+#[test]
+fn words_statusbar_does_not_have_are_left_to_the_caller() {
+    let gatherer = GathererStub { failing: vec![] };
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &no_agents,
+        current_time: &now,
+        home: None,
+    };
+
+    for words in [
+        &["--detail", "--width"][..],
+        &["--wide"],
+        &["--width", "40", "--detail"],
+    ] {
+        assert_eq!(command.run(words), None, "{words:?}");
+    }
+}

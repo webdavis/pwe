@@ -21,6 +21,7 @@ pub fn kind(held: Held) -> Kind {
         Held {
             image: true,
             rich_text: false,
+            file: false,
             ..
         } => Kind::Image,
         Held {

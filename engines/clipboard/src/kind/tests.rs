@@ -67,3 +67,16 @@ fn an_image_beside_rich_text_is_text() {
 
     assert_eq!(found, Kind::Text);
 }
+
+#[test]
+fn a_copied_file_is_never_an_image() {
+    let held = Held {
+        image: true,
+        file: true,
+        ..nothing()
+    };
+
+    let found = kind(held);
+
+    assert_eq!(found, Kind::Other);
+}

@@ -1401,7 +1401,12 @@ fn statusbar_prints_one_row_from_the_saved_facts() {
     let told = outside.run(&["statusbar"]);
     let row = plain(&told.output);
 
-    assert_eq!((told.exit_code, told.error.as_str()), (0, ""));
+    assert_eq!(told.exit_code, 1, "{}", told.error);
+    assert!(
+        told.error.contains("pwe: git.branch: git: not installed\n"),
+        "{}",
+        told.error
+    );
     assert_eq!(row.lines().count(), 1, "{row}");
     assert_eq!(row.trim_end_matches('\n').chars().count(), 196, "{row}");
     for reading in [
@@ -1450,7 +1455,12 @@ fn statusbar_detail_prints_the_row_and_the_detail_from_the_saved_facts() {
     let shown = plain(&told.output);
     let lines: Vec<&str> = shown.lines().collect();
 
-    assert_eq!((told.exit_code, told.error.as_str()), (0, ""));
+    assert_eq!(told.exit_code, 1, "{}", told.error);
+    assert!(
+        told.error.contains("pwe: git.branch: git: not installed\n"),
+        "{}",
+        told.error
+    );
     assert_eq!(lines[0].chars().count(), 150, "{shown}");
     for line in [
         "  42%  5h  resets in 1h",

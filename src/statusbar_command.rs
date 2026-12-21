@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::printable::printable;
 use crate::statusbar_detail_view::statusbar_detail_view;
 use crate::statusbar_view::statusbar_view;
 use agent::Agent;
@@ -48,13 +49,27 @@ impl Command for StatusbarCommand<'_> {
             ["--detail", "--width", columns] => (true, columns.parse().ok()?),
             _ => return None,
         };
-        let (facts, _) = self.list.gather();
-        let (agents, _) = (self.agents)();
+        let (facts, failed) = self.list.gather();
+        let (agents, agents_failed) = (self.agents)();
         let now = (self.current_time)();
         let shown = match detail {
             true => statusbar_detail_view(&facts, &agents, now, width, self.home),
             false => statusbar_view(&facts, &agents, now, width),
         };
-        Some(Answer::success(format!("{shown}\n")))
+        let mut failures: Vec<String> = failed.iter().map(|failure| failure.to_string()).collect();
+        for failure in agents_failed {
+            if !failures.contains(&failure) {
+                failures.push(failure);
+            }
+        }
+        let error: String = failures
+            .iter()
+            .map(|failure| format!("pwe: {}\n", printable(failure)))
+            .collect();
+        Some(Answer {
+            output: format!("{shown}\n"),
+            exit_code: if error.is_empty() { 0 } else { 1 },
+            error,
+        })
     }
 }

@@ -316,6 +316,140 @@ fn env_list_says_when_pull_requests_were_not_refreshed() {
     assert_eq!(listed.exit_code, 1);
 }
 
+const ONE_PULL_REQUEST: &str = concat!(
+    r#"{"data":{"mine":{"issueCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"#,
+    r#""repository":{"nameWithOwner":"example-owner/lantern"},"number":7,"#,
+    r#""title":"Add a lamp to the porch","#,
+    r#""url":"https://github.com/example-owner/lantern/pull/7","#,
+    r#""state":"OPEN","isDraft":false,"reviewDecision":null,"mergeStateStatus":"CLEAN","#,
+    r#""commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]},"#,
+    r#""reviewing":{"issueCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]}}}"#
+);
+
+const PULL_REQUEST_TITLE: &str = r#""key":"pull_request.title","value":"Add a lamp to the porch""#;
+
+#[test]
+fn env_list_fetch_remote_asks_github_itself_and_saves_what_it_got() {
+    let outside = Outside::new("env-fetch-remote");
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+    outside.runner.answers("gh", Err("gh: no network"));
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        fetched.output.contains(PULL_REQUEST_TITLE),
+        "{}",
+        fetched.output
+    );
+    assert!(
+        listed.output.contains(PULL_REQUEST_TITLE),
+        "{}",
+        listed.output
+    );
+}
+
+#[test]
+fn env_list_fetch_remote_shows_no_old_pull_requests_when_github_fails() {
+    let outside = Outside::new("env-fetch-remote-fails");
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+    outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+    outside.runner.answers("gh", Err("gh: no network"));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+
+    assert!(
+        !fetched.output.contains(PULL_REQUEST_TITLE),
+        "{}",
+        fetched.output
+    );
+    assert!(
+        fetched.error.contains("gh: no network"),
+        "{}",
+        fetched.error
+    );
+    assert_eq!(fetched.exit_code, 1);
+}
+
+#[test]
+fn env_list_fetch_remote_does_not_say_pull_requests_were_not_refreshed() {
+    let outside = Outside::new("env-fetch-remote-refreshed");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  777 Fri Dec 18 07:30:51 2026    \n"),
+    );
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(12 * 60);
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+
+    assert!(
+        !fetched.error.contains("pull requests were last refreshed"),
+        "{}",
+        fetched.error
+    );
+}
+
+#[test]
+fn env_list_fetch_remote_shows_each_fact_once() {
+    let outside = Outside::new("env-fetch-remote-once");
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+
+    let json: serde_json::Value = serde_json::from_str(&fetched.output).unwrap();
+    let mut identities: Vec<String> = json["facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|fact| format!("{} {}", fact["subject"], fact["key"]))
+        .collect();
+    identities.sort();
+    let shown_twice: Vec<&[String]> = identities
+        .windows(2)
+        .filter(|pair| pair[0] == pair[1])
+        .collect();
+    assert_eq!(shown_twice, Vec::<&[String]>::new());
+}
+
+#[test]
+fn env_list_fetch_remote_says_only_that_github_failed_when_it_fails() {
+    let outside = Outside::new("env-fetch-remote-github-fails");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  777 Fri Dec 18 07:30:51 2026    \n"),
+    );
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(12 * 60);
+    outside.runner.answers("gh", Err("gh: no network"));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+
+    assert!(
+        fetched.error.contains("gh: no network"),
+        "{}",
+        fetched.error
+    );
+    assert!(
+        !fetched
+            .error
+            .lines()
+            .any(|line| line.starts_with("pwe: pull requests")),
+        "{}",
+        fetched.error
+    );
+}
+
 #[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");

@@ -12,6 +12,7 @@ const PULL_REQUESTS_REFRESHED_WITHIN: Duration = Duration::from_secs(5 * 60);
 pub struct ServiceWarningFactGatherer<'a> {
     pub gatherer: &'a dyn FactGatherer,
     pub current_time: &'a dyn Fn() -> SystemTime,
+    pub warns_about_refresh: bool,
 }
 
 impl FactGatherer for ServiceWarningFactGatherer<'_> {
@@ -35,7 +36,7 @@ impl FactGatherer for ServiceWarningFactGatherer<'_> {
                 "the background service has never run: pull requests and agent processes are not being refreshed"
                     .into(),
             ),
-            Some("running") => {
+            Some("running") if self.warns_about_refresh => {
                 let now = (self.current_time)();
                 match machine("github.refreshed") {
                     None => failures.push("pull requests have never been refreshed".into()),

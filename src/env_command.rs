@@ -11,14 +11,18 @@ use std::time::SystemTime;
 
 const USAGE: &str = "  pwe env list --output json
                        Print the facts of this environment as JSON
+  pwe env list --fetch-remote --output json
+                       Ask GitHub for pull requests now, save them and print the facts as JSON, -r for short
   pwe env history [--since <time>] [--until <time>] --output json
                        Print the values each fact held between two times as JSON
 ";
 
-const EXAMPLES: &str = "  pwe env list --output json\n";
+const EXAMPLES: &str =
+    "  pwe env list --output json\n  pwe env list --fetch-remote --output json\n";
 
 pub struct EnvCommand<'a> {
-    pub gatherer: &'a dyn FactGatherer,
+    pub list: &'a dyn FactGatherer,
+    pub list_fetching_remote: &'a dyn FactGatherer,
     pub history: &'a dyn EnvironmentHistory,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
@@ -37,13 +41,17 @@ impl Command for EnvCommand<'_> {
     }
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
-        match words {
-            ["list", "--output", "json"] => {}
+        let list = match words {
+            ["list", "--output", "json"] => self.list,
+            ["list", "--fetch-remote" | "-r", "--output", "json"]
+            | ["list", "--output", "json", "--fetch-remote" | "-r"] => self.list_fetching_remote,
             ["history", range @ ..] => return self.history(range),
-            ["list"] => return Some(no_plain_listing("list")),
+            ["list"] | ["list", "--fetch-remote" | "-r"] => {
+                return Some(no_plain_listing("list"));
+            }
             _ => return None,
-        }
-        let (facts, failures) = self.gatherer.gather();
+        };
+        let (facts, failures) = list.gather();
         let error: String = failures
             .iter()
             .map(|failure| failure_line(failure.as_ref()))

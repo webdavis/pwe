@@ -177,3 +177,29 @@ fn statusbar_detail_without_a_width_cuts_the_detail_to_the_rows_196_columns() {
     assert_eq!(lines[2].chars().count(), 196, "{output}");
     assert!(lines[2].ends_with("…  finished"), "{output}");
 }
+
+#[test]
+fn statusbar_detail_says_a_failed_source_and_exits_1_with_the_detail_still_printed() {
+    let gatherer = GathererStub {
+        failing: vec!["machine.memory: memory_pressure: not installed".to_string()],
+    };
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &no_agents,
+        current_time: &now,
+        home: None,
+    };
+
+    let answer = command
+        .run(&["--detail", "--width", "40"])
+        .map(|answer| (plain(&answer.output), answer.error, answer.exit_code));
+
+    assert_eq!(
+        answer,
+        Some((
+            format!(" {} Swap ?\n", "─".repeat(30)),
+            "pwe: machine.memory: memory_pressure: not installed\n".to_string(),
+            1
+        ))
+    );
+}

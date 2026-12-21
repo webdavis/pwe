@@ -48,7 +48,7 @@ fn statusbar_prints_one_row_196_columns_wide() {
 
     assert_eq!(
         answer,
-        Some((format!(" {}  Swap ? \n", "─".repeat(184)), 0))
+        Some((format!(" {} Swap ?\n", "─".repeat(186)), 0))
     );
 }
 
@@ -66,7 +66,7 @@ fn statusbar_width_sets_the_rows_width() {
         .run(&["--width", "40"])
         .map(|answer| plain(&answer.output));
 
-    assert_eq!(output, Some(format!(" {}  Swap ? \n", "─".repeat(28))));
+    assert_eq!(output, Some(format!(" {} Swap ?\n", "─".repeat(30))));
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn statusbar_detail_prints_the_row_first() {
 
     assert_eq!(
         answer,
-        Some((format!(" {}  Swap ? \n", "─".repeat(184)), 0))
+        Some((format!(" {} Swap ?\n", "─".repeat(186)), 0))
     );
 }
 

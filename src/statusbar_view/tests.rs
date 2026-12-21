@@ -97,16 +97,16 @@ fn the_statusbar_shows_the_providers_and_counts_left_and_the_machine_right() {
         ),
     ];
     let left = concat!(
-        " Claude 5h ━━━━━━ 54% 2h  ",
-        " Codex 5h ━━╸━━━ 42% 3h  ",
-        " Needs-you 1 · 14m  ",
-        " Done 1 "
+        "Claude 5h ━━━━━━ 54% 2h ",
+        "Codex 5h ━━╸━━━ 42% 3h ",
+        "Needs-you 1 · 14m ",
+        "Done 1"
     );
     let right = concat!(
-        " RAM ━━━━━━ 20/32G  ",
-        " Swap 1G  ",
-        " Disk ━━━╸━━ 62% used  ",
-        " CPU 26% "
+        "RAM ━━━━━━ 20/32G ",
+        "Swap 1G ",
+        "Disk ━━━╸━━ 62% used ",
+        "CPU 26%"
     );
     let thread = "─".repeat(196 - left.chars().count() - right.chars().count() - 2);
 

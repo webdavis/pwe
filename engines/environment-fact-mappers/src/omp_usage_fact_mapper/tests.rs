@@ -198,3 +198,39 @@ fn an_answer_it_cannot_understand_is_unreadable() {
         );
     }
 }
+
+fn with(answer: &str, list: &str, entries: Value) -> String {
+    let mut answer: Value = serde_json::from_str(answer).unwrap();
+    answer[list] = entries;
+    answer.to_string()
+}
+
+fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        kind,
+        message: message.to_string(),
+    }
+}
+
+#[test]
+fn an_account_omp_has_no_usage_for_is_a_failure_naming_it_beside_the_usage_of_the_others() {
+    let answer = with(
+        &answer(vec![report(vec![limit("5h", 0.42)])]),
+        "accountsWithoutUsage",
+        json!([{"provider": "openai-codex", "type": "oauth", "email": "other@example.com"}]),
+    );
+
+    let mapped = mapped(&answer);
+
+    assert_eq!(
+        mapped,
+        (
+            vec![fact("quota.5h", numbers(&[("used_percent", 42.0)]))],
+            vec![failure(
+                FailureKind::Unavailable,
+                "omp usage --json: no usage for the openai-codex account other@example.com"
+            )]
+        )
+    );
+}

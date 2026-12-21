@@ -24,21 +24,24 @@ impl OmpUsageEnvironmentFactMapper {
     }
 
     pub fn map(&self, answer: &str) -> (Vec<EnvironmentFact>, Vec<InspectionFailure>) {
-        match read(answer) {
-            Some(facts) => (facts, vec![]),
-            None => (
+        read(answer).unwrap_or_else(|| {
+            (
                 vec![],
-                vec![InspectionFailure {
-                    identity: None,
-                    kind: FailureKind::Unreadable,
-                    message: "omp usage --json: unreadable answer".to_string(),
-                }],
-            ),
-        }
+                vec![failure(FailureKind::Unreadable, "unreadable answer")],
+            )
+        })
     }
 }
 
-fn read(answer: &str) -> Option<Vec<EnvironmentFact>> {
+fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        kind,
+        message: format!("omp usage --json: {message}"),
+    }
+}
+
+fn read(answer: &str) -> Option<(Vec<EnvironmentFact>, Vec<InspectionFailure>)> {
     let answer: Value = serde_json::from_str(answer).ok()?;
     let reports: Vec<Vec<EnvironmentFact>> = answer
         .get("reports")?
@@ -46,7 +49,23 @@ fn read(answer: &str) -> Option<Vec<EnvironmentFact>> {
         .iter()
         .map(report)
         .collect::<Option<_>>()?;
-    Some(reports.concat())
+    let failures = answer
+        .get("accountsWithoutUsage")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|account| {
+            Some(failure(
+                FailureKind::Unavailable,
+                &format!(
+                    "no usage for the {} account {}",
+                    account.get("provider")?.as_str()?,
+                    account.get("email")?.as_str()?
+                ),
+            ))
+        })
+        .collect::<Option<_>>()?;
+    Some((reports.concat(), failures))
 }
 
 fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {

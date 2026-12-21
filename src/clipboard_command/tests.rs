@@ -97,3 +97,18 @@ fn get_kind_prints_text_when_the_clipboard_holds_text() {
 
     assert_eq!(answer, Some(Answer::success("text\n".to_string())));
 }
+
+#[test]
+fn get_kind_prints_other_when_the_clipboard_holds_neither_an_image_nor_text() {
+    let reader = reader(Ok(Held {
+        image: false,
+        plain_text: false,
+        rich_text: false,
+        file: false,
+    }));
+    let command = ClipboardCommand { reader: &reader };
+
+    let answer = command.run(&["get", "kind"]);
+
+    assert_eq!(answer, Some(Answer::success("other\n".to_string())));
+}

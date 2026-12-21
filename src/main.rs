@@ -10,6 +10,7 @@ mod printable;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod rex_session_start;
 mod service_command;
 mod sqlite_fact_store;
 mod state_folder;
@@ -38,6 +39,8 @@ fn main() -> ExitCode {
             .map(|folder| folder.to_string_lossy().into_owned())
             .unwrap_or_default(),
         xdg_state_home: std::env::var_os("XDG_STATE_HOME"),
+        rex_block: std::env::var_os("REX_BLOCK"),
+        rex_bin_dir: std::env::var_os("REX_BIN_DIR"),
     }
     .run(&arguments);
     print!("{}", answer.output);

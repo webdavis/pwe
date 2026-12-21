@@ -1,4 +1,5 @@
 type Handler = (event: never, ctx: never) => unknown;
+type CommandHandler = (args: string, ctx: never) => Promise<void>;
 
 export class OmpEventsSpy {
   sessionId = "01a2";
@@ -7,10 +8,19 @@ export class OmpEventsSpy {
   parentSession: string | undefined;
   readonly notified: { message: string; type?: string }[] = [];
   readonly handlers = new Map<string, Handler>();
+  readonly commands = new Map<string, CommandHandler>();
 
   on = (event: string, handler: Handler): void => {
     this.handlers.set(event, handler);
   };
+
+  registerCommand = (name: string, options: { handler: CommandHandler }): void => {
+    this.commands.set(name, options.handler);
+  };
+
+  runCommand(name: string): Promise<void> | undefined {
+    return this.commands.get(name)?.("", this.context() as never);
+  }
 
   emit(event: string, payload: object = {}): unknown {
     return this.handlers.get(event)?.({ type: event, ...payload } as never, this.context() as never);

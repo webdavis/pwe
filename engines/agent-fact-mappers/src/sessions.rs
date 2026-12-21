@@ -96,8 +96,11 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
             Some(state) if text(state) == Some("gone") => Process::Gone {
                 since: since(state),
             },
-            _ if find(facts, "session.process").is_some() => Process::Running,
-            _ => Process::Unreported,
+            _ => match find(facts, "session.process") {
+                Some(reported) if pid_and_start(&reported.value).is_some() => Process::Running,
+                Some(_) => Process::Unreadable,
+                None => Process::Unreported,
+            },
         },
     })
 }
@@ -158,4 +161,16 @@ fn text(fact: &EnvironmentFact) -> Option<&str> {
 
 pub(crate) fn since(fact: &EnvironmentFact) -> SystemTime {
     fact.since.unwrap_or(fact.observed)
+}
+
+pub(crate) fn pid_and_start(value: &FactValue) -> Option<(u64, String)> {
+    let FactValue::Pieces(pieces) = value else {
+        return None;
+    };
+    match (pieces.get("pid"), pieces.get("started")) {
+        (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) => {
+            Some((*pid as u64, started.clone()))
+        }
+        _ => None,
+    }
 }

@@ -151,3 +151,19 @@ fn an_agent_whose_harness_did_not_say_its_process_is_unknown_since_it_was_last_h
         )
     );
 }
+
+#[test]
+fn an_agent_whose_reported_process_cannot_be_understood_is_unknown_since_it_was_last_heard_from() {
+    let agent = decide(Session {
+        said: said(State::Working, 90, 80),
+        process: Process::Unreadable,
+        ..session()
+    });
+    assert_eq!(
+        (agent.state, agent.since),
+        (
+            unknown("pwe cannot understand which process its harness said runs it"),
+            at(100)
+        )
+    );
+}

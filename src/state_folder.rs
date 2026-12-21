@@ -12,3 +12,15 @@ pub fn state_folder(xdg_state_home: Option<&OsStr>, home: Option<&Path>) -> Opti
         .or_else(|| home.map(|home| home.join(".local/state")))
         .map(|state| state.join("pwe"))
 }
+
+pub fn saved_facts(state: &Path) -> PathBuf {
+    state.join("environment.sqlite")
+}
+
+pub fn journal_folder(state: &Path) -> PathBuf {
+    state.join("journal")
+}
+
+pub fn service_log(home: &Path) -> PathBuf {
+    home.join("Library/Logs/pwe-service.log")
+}

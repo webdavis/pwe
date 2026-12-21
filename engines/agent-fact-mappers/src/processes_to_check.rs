@@ -2,10 +2,9 @@
 mod tests;
 
 use crate::sessions;
+use crate::sessions::pid_and_start;
 use agent::needs_process_check;
-use environment::{
-    EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
-};
+use environment::{EnvironmentFact, FactIdentity, FailureKind, InspectionFailure, Subject};
 
 type ProcessToCheck = (FactIdentity, u64, String);
 
@@ -44,16 +43,4 @@ pub fn processes_to_check(
         }
     }
     (checked, unreadable)
-}
-
-fn pid_and_start(value: &FactValue) -> Option<(u64, String)> {
-    let FactValue::Pieces(pieces) = value else {
-        return None;
-    };
-    match (pieces.get("pid"), pieces.get("started")) {
-        (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) => {
-            Some((*pid as u64, started.clone()))
-        }
-        _ => None,
-    }
 }

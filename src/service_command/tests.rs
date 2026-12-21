@@ -1,5 +1,6 @@
 use super::ServiceCommand;
 use crate::command::{Answer, Command};
+use std::io;
 use std::path::Path;
 use std::sync::Mutex;
 use std::thread::{self, ThreadId};
@@ -10,7 +11,7 @@ fn run_runs_each_job_on_a_thread_of_its_own_until_every_job_stops() {
     let job = || ran.lock().unwrap().push(thread::current().id());
     let sut = ServiceCommand {
         jobs: &[&job, &job],
-        pwe: None,
+        pwe: Ok(Path::new("/bin/pwe & co")),
         log: None,
     };
 
@@ -29,7 +30,7 @@ fn words_service_does_not_have_are_left_to_the_caller() {
     let job = || *ran.lock().unwrap() += 1;
     let sut = ServiceCommand {
         jobs: &[&job],
-        pwe: Some(Path::new("/bin/pwe & co")),
+        pwe: Ok(Path::new("/bin/pwe & co")),
         log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
     };
 
@@ -45,7 +46,7 @@ fn get_launch_agent_prints_a_launch_agent_that_keeps_this_pwe_recording() {
     let job = || *ran.lock().unwrap() += 1;
     let sut = ServiceCommand {
         jobs: &[&job],
-        pwe: Some(Path::new("/bin/pwe & co")),
+        pwe: Ok(Path::new("/bin/pwe & co")),
         log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
     };
 
@@ -77,4 +78,23 @@ fn get_launch_agent_prints_a_launch_agent_that_keeps_this_pwe_recording() {
     );
     assert_eq!(answer.exit_code, 0);
     assert_eq!(*ran.lock().unwrap(), 0);
+}
+
+#[test]
+fn get_launch_agent_says_why_it_cannot_tell_where_pwe_is_installed() {
+    let why = io::Error::other("no such file or directory");
+    let sut = ServiceCommand {
+        jobs: &[],
+        pwe: Err(&why),
+        log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
+    };
+
+    let answer = sut.run(&["get", "launch-agent"]);
+
+    assert_eq!(
+        answer,
+        Some(Answer::runtime_failure(
+            "pwe: cannot tell where it is installed: no such file or directory\n".to_string()
+        ))
+    );
 }

@@ -61,10 +61,10 @@ fn messages(failures: &[Box<dyn Error>]) -> Vec<String> {
 #[test]
 fn gather_returns_what_a_gatherer_started_for_each_file_gathered_in_name_order() {
     let reader = holding(&["a.jsonl", "b.jsonl"]);
-    let start = |file: &Path| -> Box<dyn FactGatherer> {
-        Box::new(GathererStub {
+    let start = |file: &Path| -> Result<Box<dyn FactGatherer>, Box<dyn Error>> {
+        Ok(Box::new(GathererStub {
             file: file.to_path_buf(),
-        })
+        }))
     };
     let sut = FactGathererPerFileComposite::new(&reader, Some(PathBuf::from("/journal")), &start);
 
@@ -85,11 +85,11 @@ struct Started {
 }
 
 impl Started {
-    fn starting(&self, file: &Path) -> Box<dyn FactGatherer> {
+    fn starting(&self, file: &Path) -> Result<Box<dyn FactGatherer>, Box<dyn Error>> {
         self.files.borrow_mut().push(file.to_path_buf());
-        Box::new(GathererStub {
+        Ok(Box::new(GathererStub {
             file: file.to_path_buf(),
-        })
+        }))
     }
 }
 
@@ -153,10 +153,10 @@ fn gather_fails_with_why_its_folder_could_not_be_listed() {
             message: "/journal: permission denied".to_string(),
         })),
     };
-    let start = |file: &Path| -> Box<dyn FactGatherer> {
-        Box::new(GathererStub {
+    let start = |file: &Path| -> Result<Box<dyn FactGatherer>, Box<dyn Error>> {
+        Ok(Box::new(GathererStub {
             file: file.to_path_buf(),
-        })
+        }))
     };
     let sut = FactGathererPerFileComposite::new(&reader, Some(PathBuf::from("/journal")), &start);
 
@@ -169,10 +169,10 @@ fn gather_fails_with_why_its_folder_could_not_be_listed() {
 #[test]
 fn gather_without_a_folder_fails_saying_so() {
     let reader = holding(&[]);
-    let start = |file: &Path| -> Box<dyn FactGatherer> {
-        Box::new(GathererStub {
+    let start = |file: &Path| -> Result<Box<dyn FactGatherer>, Box<dyn Error>> {
+        Ok(Box::new(GathererStub {
             file: file.to_path_buf(),
-        })
+        }))
     };
     let sut = FactGathererPerFileComposite::new(&reader, None, &start);
 
@@ -180,4 +180,30 @@ fn gather_without_a_folder_fails_saying_so() {
 
     assert_eq!(facts, vec![]);
     assert_eq!(messages(&failures), vec!["no folder to read files from"]);
+}
+
+#[test]
+fn gather_fails_with_why_no_gatherer_could_be_started_for_a_file_each_time_it_gathers() {
+    let reader = holding(&["a.jsonl", "notes.txt"]);
+    let start = |file: &Path| -> Result<Box<dyn FactGatherer>, Box<dyn Error>> {
+        if file.ends_with("notes.txt") {
+            return Err(format!("{}: no gatherer for it", file.display()).into());
+        }
+        Ok(Box::new(GathererStub {
+            file: file.to_path_buf(),
+        }))
+    };
+    let sut = FactGathererPerFileComposite::new(&reader, Some(PathBuf::from("/journal")), &start);
+    sut.gather();
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![fact("/journal/a.jsonl")]);
+    assert_eq!(
+        messages(&failures),
+        vec![
+            "/journal/a.jsonl failed",
+            "/journal/notes.txt: no gatherer for it"
+        ]
+    );
 }

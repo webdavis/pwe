@@ -204,9 +204,9 @@ impl Outside {
                     },
                 })
             },
-            pwe: None,
+            pwe: Err(std::io::Error::other("where pwe is installed is not known")),
             home: None,
-            folder: "/work".to_string(),
+            folder: Ok(PathBuf::from("/work")),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
             rex_block: None,
             rex_bin_dir: None,
@@ -819,7 +819,7 @@ fn rex_get_config_prints_the_config_rex_loads() {
     let outside = Outside::new("rex-config");
 
     let root = CompositionRoot {
-        pwe: Some(PathBuf::from("/opt/pwe/pwe")),
+        pwe: Ok(PathBuf::from("/opt/pwe/pwe")),
         ..outside.root()
     };
 
@@ -911,9 +911,9 @@ impl Outside {
                     moves_clock: Duration::ZERO,
                 })
             },
-            pwe: None,
+            pwe: Err(std::io::Error::other("where pwe is installed is not known")),
             home: None,
-            folder: "/work".to_string(),
+            folder: Ok(PathBuf::from("/work")),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
             rex_block: None,
             rex_bin_dir: None,
@@ -928,7 +928,7 @@ impl Outside {
 fn service_get_launch_agent_runs_this_pwe_and_logs_in_the_home_folder() {
     let outside = Outside::new("launch-agent");
     let root = CompositionRoot {
-        pwe: Some(PathBuf::from("/opt/pwe/pwe")),
+        pwe: Ok(PathBuf::from("/opt/pwe/pwe")),
         home: Some(PathBuf::from("/Users/me")),
         ..outside.root()
     };
@@ -1054,10 +1054,22 @@ fn env_list_lists_this_machines_storage() {
     );
 }
 
+const REX_APP_SETTINGS_THAT_NAME_NO_SESSIONS: &str = concat!(
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+    "<plist version=\"1.0\">\n",
+    "<dict>\n",
+    "\t<key>rex.agents.names-sessions</key>\n",
+    "\t<false/>\n",
+    "</dict>\n",
+    "</plist>\n"
+);
+
 #[test]
 fn rex_session_start_prints_the_text_rex_gives_the_agent() {
     let outside = Outside::new("rex-session-start");
-    outside.runner.answers("defaults", Ok("0\n"));
+    outside
+        .runner
+        .answers("defaults", Ok(REX_APP_SETTINGS_THAT_NAME_NO_SESSIONS));
     outside.runner.answers("rex", Ok("Be kind.\n"));
     let root = CompositionRoot {
         rex_block: Some("block-1".into()),
@@ -1077,7 +1089,9 @@ fn rex_session_start_prints_the_text_rex_gives_the_agent() {
 #[test]
 fn rex_session_start_runs_the_rex_in_rex_bin_dir() {
     let outside = Outside::new("rex-bin-dir");
-    outside.runner.answers("defaults", Ok("0\n"));
+    outside
+        .runner
+        .answers("defaults", Ok(REX_APP_SETTINGS_THAT_NAME_NO_SESSIONS));
     outside
         .runner
         .answers("/opt/rex/bin/rex", Ok("From the bin dir.\n"));
@@ -1100,7 +1114,9 @@ fn rex_session_start_runs_the_rex_in_rex_bin_dir() {
 #[test]
 fn rex_session_start_gives_no_text_outside_rex() {
     let outside = Outside::new("rex-outside");
-    outside.runner.answers("defaults", Ok("0\n"));
+    outside
+        .runner
+        .answers("defaults", Ok(REX_APP_SETTINGS_THAT_NAME_NO_SESSIONS));
     outside.runner.answers("rex", Ok("Be kind.\n"));
 
     let printed = outside.run(&["rex", "session-start", "--agent", "omp"]);

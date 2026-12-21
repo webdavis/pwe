@@ -7,13 +7,15 @@ use crate::{
 };
 use std::time::SystemTime;
 
-pub struct ExternalEnvironmentInspector<'a> {
-    pub client: &'a dyn EnvironmentClient,
-    pub mapper: &'a dyn EnvironmentFactMapper,
+pub struct ExternalEnvironmentInspector<'a, C: EnvironmentClient, M: EnvironmentFactMapper> {
+    pub client: C,
+    pub mapper: M,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
 
-impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
+impl<C: EnvironmentClient, M: EnvironmentFactMapper> EnvironmentInspector
+    for ExternalEnvironmentInspector<'_, C, M>
+{
     fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         match self.client.fetch() {
             Ok(answer) => self.mapper.map(&answer, (self.current_time)()),

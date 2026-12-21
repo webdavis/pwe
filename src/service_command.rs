@@ -2,6 +2,8 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::installed::installed;
+use std::io;
 use std::path::Path;
 
 const USAGE: &str = "  pwe service run      Record what your agents report, until stopped
@@ -16,7 +18,7 @@ const EXAMPLES: &str =
 
 pub struct ServiceCommand<'a> {
     pub jobs: &'a [&'a (dyn Fn() + Sync)],
-    pub pwe: Option<&'a Path>,
+    pub pwe: Result<&'a Path, &'a io::Error>,
     pub log: Option<&'a Path>,
 }
 
@@ -44,15 +46,14 @@ impl Command for ServiceCommand<'_> {
                 Some(Answer::success(String::new()))
             }
             ["get", "launch-agent"] => Some(
-                self.pwe
-                    .and_then(Path::to_str)
-                    .zip(self.log.and_then(Path::to_str))
-                    .map(|(pwe, log)| Answer::success(launch_agent(pwe, log)))
-                    .unwrap_or_else(|| {
-                        Answer::runtime_failure(
-                            "pwe: cannot tell where it is installed\n".to_string(),
-                        )
-                    }),
+                installed(self.pwe)
+                    .and_then(|pwe| {
+                        self.log
+                            .and_then(Path::to_str)
+                            .map(|log| launch_agent(pwe, log))
+                            .ok_or_else(|| "pwe: cannot tell where it is installed\n".to_string())
+                    })
+                    .map_or_else(Answer::runtime_failure, Answer::success),
             ),
             _ => None,
         }

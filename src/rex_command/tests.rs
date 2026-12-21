@@ -2,6 +2,7 @@ use super::RexCommand;
 use crate::command::{Answer, Command};
 use crate::rex_config::RexConfig;
 use environment::{FailureKind, SourceFailure};
+use std::io;
 use std::path::Path;
 
 struct FakeConfig;
@@ -20,7 +21,7 @@ fn no_session_start(_agent: &str) -> Result<String, SourceFailure> {
     Ok(String::new())
 }
 
-fn rex(pwe: Option<&Path>) -> RexCommand<'_> {
+fn rex<'a>(pwe: Result<&'a Path, &'a io::Error>) -> RexCommand<'a> {
     RexCommand {
         config: &FakeConfig,
         pwe,
@@ -28,8 +29,8 @@ fn rex(pwe: Option<&Path>) -> RexCommand<'_> {
     }
 }
 
-fn installed() -> Option<&'static Path> {
-    Some(Path::new("/bin/pwe"))
+fn installed() -> Result<&'static Path, &'static io::Error> {
+    Ok(Path::new("/bin/pwe"))
 }
 
 #[test]
@@ -41,11 +42,17 @@ fn get_loader_prints_the_loader_for_this_pwe() {
 }
 
 #[test]
-fn get_loader_fails_at_run_time_when_pwe_cannot_tell_where_it_is() {
-    let answer = rex(None).run(&["get", "loader"]).unwrap();
-    assert_eq!(answer.exit_code, 1);
-    assert_eq!(answer.output, "");
-    assert!(answer.error.contains("where it is installed"), "{answer:?}");
+fn get_loader_says_why_it_cannot_tell_where_pwe_is_installed() {
+    let why = io::Error::other("no such file or directory");
+
+    let answer = rex(Err(&why)).run(&["get", "loader"]);
+
+    assert_eq!(
+        answer,
+        Some(Answer::runtime_failure(
+            "pwe: cannot tell where it is installed: no such file or directory\n".to_string()
+        ))
+    );
 }
 
 #[cfg(unix)]
@@ -55,7 +62,7 @@ fn get_loader_fails_at_run_time_when_its_path_is_not_text() {
     use std::os::unix::ffi::OsStrExt;
 
     let path = Path::new(OsStr::from_bytes(b"/bin/\xffpwe"));
-    let answer = rex(Some(path)).run(&["get", "loader"]).unwrap();
+    let answer = rex(Ok(path)).run(&["get", "loader"]).unwrap();
     assert_eq!(answer.exit_code, 1);
 }
 
@@ -69,7 +76,8 @@ fn get_config_prints_the_config_for_where_pwe_is() {
 
 #[test]
 fn get_config_without_knowing_where_pwe_is_fails_and_prints_no_config() {
-    let answer = rex(None).run(&["get", "config"]).unwrap();
+    let why = io::Error::other("no such file or directory");
+    let answer = rex(Err(&why)).run(&["get", "config"]).unwrap();
     assert_eq!(
         (answer.output.as_str(), answer.exit_code),
         ("", 1),
@@ -94,7 +102,7 @@ fn words_rex_does_not_have_are_left_to_the_caller() {
 
 #[test]
 fn answers_to_the_word_rex() {
-    assert_eq!(rex(None).noun(), "rex");
+    assert_eq!(rex(installed()).noun(), "rex");
 }
 
 #[test]
@@ -102,7 +110,7 @@ fn session_start_prints_the_text_for_the_agent_it_names() {
     let session_start = |agent: &str| Ok(format!("text for {agent}"));
     let rex = RexCommand {
         config: &FakeConfig,
-        pwe: None,
+        pwe: installed(),
         session_start: &session_start,
     };
 
@@ -122,7 +130,7 @@ fn session_start_that_fails_prints_one_error_line_and_exits_1() {
     };
     let rex = RexCommand {
         config: &FakeConfig,
-        pwe: None,
+        pwe: installed(),
         session_start: &session_start,
     };
 

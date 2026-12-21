@@ -14,6 +14,7 @@ mod failure_line;
 mod fallback_trigger_starter;
 mod file_change_trigger;
 mod history_flags;
+mod installed;
 mod interval_trigger;
 mod local_file_reader;
 mod omp_usage_fact_gatherer;
@@ -24,6 +25,7 @@ mod process_command_conversation;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod rex_session_naming;
 mod rex_session_start;
 mod service_command;
 mod service_state_fact_gatherer;
@@ -62,11 +64,9 @@ fn main() -> ExitCode {
         log: &StderrFailureLog,
         file_change_trigger: &|folder| Ok(Box::new(FileChangeTrigger::watching(folder)?)),
         interval_trigger: &|interval| Box::new(IntervalTrigger { interval }),
-        pwe: std::env::current_exe().ok(),
+        pwe: std::env::current_exe(),
         home: std::env::home_dir(),
-        folder: std::env::current_dir()
-            .map(|folder| folder.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+        folder: std::env::current_dir(),
         xdg_state_home: std::env::var_os("XDG_STATE_HOME"),
         rex_block: std::env::var_os("REX_BLOCK"),
         rex_bin_dir: std::env::var_os("REX_BIN_DIR"),

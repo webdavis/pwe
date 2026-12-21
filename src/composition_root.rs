@@ -18,14 +18,14 @@ use crate::service_state_fact_gatherer::ServiceStateFactGatherer;
 use crate::service_warning_view::service_warning_view;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
-use crate::state_folder::state_folder;
+use crate::state_folder::{journal_folder, saved_facts, service_log, state_folder};
 use crate::statusbar_command::StatusbarCommand;
 use clipboard::ClipboardReader;
 use environment::{
     CommandConversation, CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper,
     EnvironmentHistory, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
     LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector,
-    SessionJournalEnvironmentClient, Subject,
+    SessionJournalEnvironmentClient,
 };
 use environment_fact_mappers::{
     codex_usage_fact_mapper::CodexUsageEnvironmentFactMapper,
@@ -51,6 +51,7 @@ use service::{EnvironmentMonitor, Trigger};
 use std::error::Error;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 const JOURNAL_READ_EVERY: Duration = Duration::from_secs(1);
@@ -70,9 +71,9 @@ pub struct CompositionRoot<'a> {
     pub log: &'a (dyn FailureLog + Sync),
     pub file_change_trigger: &'a StartFileChangeTrigger<'a>,
     pub interval_trigger: &'a StartIntervalTrigger<'a>,
-    pub pwe: Option<PathBuf>,
+    pub pwe: std::io::Result<PathBuf>,
     pub home: Option<PathBuf>,
-    pub folder: String,
+    pub folder: std::io::Result<PathBuf>,
     pub xdg_state_home: Option<OsString>,
     pub rex_block: Option<OsString>,
     pub rex_bin_dir: Option<OsString>,
@@ -84,12 +85,8 @@ impl CompositionRoot<'_> {
         let runner: &dyn CommandRunner = self.runner;
         let current_time: &dyn Fn() -> SystemTime = self.current_time;
         let home = self.home.as_deref();
-        let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
-            runner,
-            Subject::Folder {
-                path: self.folder.clone(),
-            },
-        );
+        let (branch_client, branch_mapper) =
+            GitBranchEnvironmentFactMapper::with_client(runner, self.folder.as_deref());
         let branch = ExternalEnvironmentInspector {
             client: &branch_client,
             mapper: &branch_mapper,
@@ -122,9 +119,7 @@ impl CompositionRoot<'_> {
             current_time,
         };
         let state = state_folder(self.xdg_state_home.as_deref(), home);
-        let saved = state
-            .as_deref()
-            .map(|state| state.join("environment.sqlite"));
+        let saved = state.as_deref().map(saved_facts);
         let facts = SQLiteFactStore::at(saved.clone());
         let remembered = LocalEnvironmentInspector {
             store: &facts,
@@ -141,7 +136,7 @@ impl CompositionRoot<'_> {
             |file: &Path| journal_gatherer(self.reader, &remembered, current_time, file);
         let journals = FactGathererPerFileComposite::new(
             self.reader,
-            state.as_deref().map(|state| state.join("journal")),
+            state.as_deref().map(journal_folder),
             &session_journal,
         );
         let journals = FactGathererRecordDecorator {
@@ -157,13 +152,7 @@ impl CompositionRoot<'_> {
         };
         let service_saved = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: &|identity| {
-                identity.subject == Subject::Machine
-                    && matches!(
-                        identity.key.as_str(),
-                        "service.process" | "github.refreshed"
-                    )
-            },
+            scope: &background_service_fact_mappers::reports,
         };
         let service_saved = EnvironmentInspectorFactGathererAdapter {
             inspector: &service_saved,
@@ -314,31 +303,14 @@ impl CompositionRoot<'_> {
             current_time,
             words: &service_warning_view,
         };
-        let (github_client, github_mapper) =
-            GitHubPullRequestEnvironmentFactMapper::with_client(runner);
-        let github = ExternalEnvironmentInspector {
-            client: &github_client,
-            mapper: &github_mapper,
-            current_time,
-        };
-        let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
-        let github = FactGathererRefreshedDecorator {
-            gatherer: &github,
-            refreshed: FactIdentity {
-                subject: Subject::Machine,
-                key: "github.refreshed".to_string(),
-            },
-            current_time,
-        };
+        let github = github_gatherer(runner, current_time);
         let github = FactGathererRecordDecorator {
             gatherer: &github,
             record: &remembered,
         };
         let service_process_saved = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: &|identity| {
-                identity.subject == Subject::Machine && identity.key == "service.process"
-            },
+            scope: &|identity| *identity == background_service_fact_mappers::record(),
         };
         let service_process_saved = EnvironmentInspectorFactGathererAdapter {
             inspector: &service_process_saved,
@@ -372,7 +344,7 @@ impl CompositionRoot<'_> {
         };
         let record_harnesses = || {
             let facts = SQLiteFactStore::at(saved.clone());
-            let journal = state.as_deref().map(|state| state.join("journal"));
+            let journal = state.as_deref().map(journal_folder);
             let journal_changed = FallbackTriggerStarter {
                 primary: &|| (self.file_change_trigger)(journal.as_deref()),
                 fallback: &|| (self.interval_trigger)(JOURNAL_READ_EVERY),
@@ -403,24 +375,9 @@ impl CompositionRoot<'_> {
         };
         let record_github = || {
             let facts = SQLiteFactStore::at(saved.clone());
-            let (github_client, github_mapper) =
-                GitHubPullRequestEnvironmentFactMapper::with_client(self.runner);
-            let github = ExternalEnvironmentInspector {
-                client: &github_client,
-                mapper: &github_mapper,
-                current_time: self.current_time,
-            };
+            let github = github_gatherer(self.runner, self.current_time);
             let remembered = LocalEnvironmentInspector {
                 store: &facts,
-                current_time: self.current_time,
-            };
-            let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
-            let github = FactGathererRefreshedDecorator {
-                gatherer: &github,
-                refreshed: FactIdentity {
-                    subject: Subject::Machine,
-                    key: "github.refreshed".to_string(),
-                },
                 current_time: self.current_time,
             };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
@@ -520,7 +477,7 @@ impl CompositionRoot<'_> {
             }
             .run();
         };
-        let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
+        let service_log = home.map(service_log);
         let service = ServiceCommand {
             jobs: &[&record_harnesses, &record_github, &record_usage],
             pwe: self.pwe.as_deref(),
@@ -552,26 +509,40 @@ fn journal_gatherer<'a>(
     saved: &'a dyn EnvironmentMemory,
     current_time: &'a dyn Fn() -> SystemTime,
     file: &Path,
-) -> Box<dyn FactGatherer + 'a> {
-    let name = file.file_name().unwrap_or_default().to_string_lossy();
-    let mapper = HarnessEventEnvironmentFactMapper::of_journal(&name);
-    let status = mapper.as_ref().map(|mapper| FactIdentity {
-        subject: mapper.session(),
-        key: "journal.status".to_string(),
-    });
-    let gatherer = SessionJournalFactGatherer::new(
-        SessionJournalEnvironmentClient::new(reader, file.to_path_buf()),
-        mapper,
+) -> Result<Box<dyn FactGatherer + 'a>, Box<dyn Error>> {
+    let mapper = Rc::new(HarnessEventEnvironmentFactMapper::of_journal(file)?);
+    let client = Rc::new(SessionJournalEnvironmentClient::new(
+        reader,
         file.to_path_buf(),
-        saved,
-        current_time,
-    );
-    match status {
-        Some(status) => Box::new(FactGathererStatusDecorator {
-            gatherer,
-            status,
+    ));
+    let journal = EnvironmentInspectorFactGathererAdapter {
+        inspector: ExternalEnvironmentInspector {
+            client: client.clone(),
+            mapper: mapper.clone(),
             current_time,
-        }),
-        None => Box::new(gatherer),
+        },
+    };
+    Ok(Box::new(FactGathererStatusDecorator {
+        status: mapper.journal_status(),
+        gatherer: SessionJournalFactGatherer::new(journal, client, mapper, saved, current_time),
+        current_time,
+    }))
+}
+
+fn github_gatherer<'a>(
+    runner: &'a dyn CommandRunner,
+    current_time: &'a dyn Fn() -> SystemTime,
+) -> impl FactGatherer + 'a {
+    let (client, mapper) = GitHubPullRequestEnvironmentFactMapper::with_client(runner);
+    FactGathererRefreshedDecorator {
+        gatherer: EnvironmentInspectorFactGathererAdapter {
+            inspector: ExternalEnvironmentInspector {
+                client,
+                mapper,
+                current_time,
+            },
+        },
+        refreshed: background_service_fact_mappers::refresh_record(),
+        current_time,
     }
 }

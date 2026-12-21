@@ -1,16 +1,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::rex_session_naming::session_naming;
 use environment::{CommandRunner, FailureKind, SourceFailure};
 use std::ffi::OsStr;
 use std::path::Path;
 
-const NAMES_SESSIONS: &[&str] = &[
-    "defaults",
-    "read",
-    "com.superlogical.rex",
-    "rex.agents.names-sessions",
-];
+const SETTINGS: &[&str] = &["defaults", "export", "com.superlogical.rex", "-"];
 
 pub struct RexSessionStart<'a> {
     pub runner: &'a dyn CommandRunner,
@@ -32,11 +28,17 @@ impl RexSessionStart<'_> {
             None => "rex",
         };
         let mut words = vec![rex, "__internal", "session-start", "--agent", agent];
-        let setting = self.runner.run(NAMES_SESSIONS);
-        match setting.as_deref().map(str::trim) {
-            Ok("1") => words.push("--feature-session-naming=true"),
-            Ok("0") => words.push("--feature-session-naming=false"),
-            _ => {}
+        let settings = self.runner.run(SETTINGS).map_err(|failure| SourceFailure {
+            message: format!(
+                "the Rex app's session naming setting cannot be read: {}",
+                failure.message
+            ),
+            ..failure
+        })?;
+        match session_naming(&settings)? {
+            Some(true) => words.push("--feature-session-naming=true"),
+            Some(false) => words.push("--feature-session-naming=false"),
+            None => {}
         }
         let text = self.runner.run(&words)?;
         if text.trim().is_empty() {

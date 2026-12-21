@@ -8,7 +8,11 @@ end
 
 local function paste(context)
   local asked, process = pcall(rex.block.call, terminal, "process", { block_id = context.block_id })
-  if not (asked and process.foreground and process.foreground.name == "omp") then
+  if not asked then
+    rex.client.queue("pane.paste")
+    error(process, 0)
+  end
+  if not (process.foreground and process.foreground.name == "omp") then
     rex.client.queue("pane.paste")
     return
   end

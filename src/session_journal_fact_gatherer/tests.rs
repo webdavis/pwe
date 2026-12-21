@@ -1,13 +1,15 @@
 use super::SessionJournalFactGatherer;
 use environment::{
-    EnvironmentFact, EnvironmentMemory, FactIdentity, FactValue, FailureKind, FileReader,
-    InspectionFailure, SessionJournalEnvironmentClient, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FactValue,
+    FailureKind, FileReader, InspectionFailure, SessionJournalEnvironmentClient, SourceFailure,
+    Subject,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
-use fact_gatherers::FactGatherer;
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::SystemTime;
 
 struct ReaderFake {
@@ -73,24 +75,18 @@ fn now() -> SystemTime {
     SystemTime::UNIX_EPOCH
 }
 
-fn journal<'a>(
-    reader: &'a ReaderFake,
-    file: &str,
-    saved: &'a Record,
-) -> SessionJournalFactGatherer<'a> {
+fn journal<'a>(reader: &'a ReaderFake, file: &str, saved: &'a Record) -> impl FactGatherer + 'a {
     let file = PathBuf::from(file);
-    let name = file
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
-    SessionJournalFactGatherer::new(
-        SessionJournalEnvironmentClient::new(reader, file.clone()),
-        HarnessEventEnvironmentFactMapper::of_journal(&name),
-        file,
-        saved,
-        &now,
-    )
+    let client = Rc::new(SessionJournalEnvironmentClient::new(reader, file.clone()));
+    let mapper = Rc::new(HarnessEventEnvironmentFactMapper::of_journal(&file).unwrap());
+    let journal = EnvironmentInspectorFactGathererAdapter {
+        inspector: ExternalEnvironmentInspector {
+            client: client.clone(),
+            mapper: mapper.clone(),
+            current_time: &now,
+        },
+    };
+    SessionJournalFactGatherer::new(journal, client, mapper, saved, &now)
 }
 
 #[test]
@@ -167,26 +163,6 @@ fn gather_saves_a_line_it_cannot_read_on_the_session_its_journal_is_named_for() 
         )
     );
     assert!(failures.is_empty());
-}
-
-#[test]
-fn gather_of_a_file_not_named_for_a_session_fails_naming_it_and_reads_nothing() {
-    let reader = ReaderFake {
-        content: RefCell::new(report(1, "session_start")),
-    };
-    let saved = Record::default();
-    let sut = journal(&reader, "/journal/notes.txt", &saved);
-
-    let (facts, failures) = sut.gather();
-
-    assert_eq!(facts, vec![]);
-    assert_eq!(
-        failures
-            .iter()
-            .map(|failure| failure.to_string())
-            .collect::<Vec<_>>(),
-        vec!["/journal/notes.txt: not named for a session"]
-    );
 }
 
 #[test]
@@ -317,5 +293,44 @@ fn gather_asks_only_for_the_read_position_of_its_own_session() {
             },
             key: "journal.read_position".to_string(),
         }]
+    );
+}
+
+#[test]
+fn gather_reads_from_the_start_and_says_so_when_the_saved_position_cannot_be_understood() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Text("halfway".to_string()),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        vec!["session.state", "agent.state", "journal.read_position"]
+    );
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
     );
 }

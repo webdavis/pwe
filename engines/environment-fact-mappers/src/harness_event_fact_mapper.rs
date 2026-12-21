@@ -5,13 +5,14 @@ mod tests;
 mod usage_events;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
-    from_milliseconds, to_milliseconds,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    InspectionFailure, Subject, from_milliseconds, to_milliseconds,
 };
 use open_waits::OpenWaits;
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 pub struct HarnessEventEnvironmentFactMapper {
@@ -23,9 +24,18 @@ pub struct HarnessEventEnvironmentFactMapper {
 }
 
 impl HarnessEventEnvironmentFactMapper {
-    pub fn of_journal(file_name: &str) -> Option<Self> {
-        let (harness, session) = file_name.strip_suffix(".jsonl")?.split_once('-')?;
-        Some(Self {
+    pub fn of_journal(file: impl AsRef<Path>) -> Result<Self, InspectionFailure> {
+        let file = file.as_ref();
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let (harness, session) = name
+            .strip_suffix(".jsonl")
+            .and_then(|name| name.split_once('-'))
+            .ok_or_else(|| InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: format!("{}: not named for a session", file.display()),
+            })?;
+        Ok(Self {
             numbered: RefCell::default(),
             waits: RefCell::default(),
             harness: harness.to_string(),
@@ -38,6 +48,13 @@ impl HarnessEventEnvironmentFactMapper {
         Subject::Session {
             harness: self.harness.clone(),
             session: self.session.clone(),
+        }
+    }
+
+    pub fn journal_status(&self) -> FactIdentity {
+        FactIdentity {
+            subject: self.session(),
+            key: "journal.status".to_string(),
         }
     }
 

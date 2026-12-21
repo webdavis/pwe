@@ -63,10 +63,10 @@ fn client_answering(answer: &str) -> ClientSpy {
     }
 }
 
-fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_> {
+fn make_sut(client: &ClientSpy) -> ExternalEnvironmentInspector<'_, &ClientSpy, AnswerFactMapper> {
     ExternalEnvironmentInspector {
         client,
-        mapper: &AnswerFactMapper,
+        mapper: AnswerFactMapper,
         current_time: &now,
     }
 }

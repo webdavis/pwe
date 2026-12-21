@@ -2,9 +2,11 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::installed::installed;
 use crate::printable::printable;
 use crate::rex_config::RexConfig;
 use environment::SourceFailure;
+use std::io;
 use std::path::Path;
 
 const USAGE: &str = "  pwe rex get loader   Print the Lua to save beside Rex's init.lua
@@ -21,7 +23,7 @@ const EXAMPLES: &str = "  pwe rex get loader > ~/.config/rex/pwe.lua
 
 pub struct RexCommand<'a> {
     pub config: &'a dyn RexConfig,
-    pub pwe: Option<&'a Path>,
+    pub pwe: Result<&'a Path, &'a io::Error>,
     pub session_start: &'a dyn Fn(&str) -> Result<String, SourceFailure>,
 }
 
@@ -55,11 +57,6 @@ impl Command for RexCommand<'_> {
 
 impl RexCommand<'_> {
     fn for_installed(&self, lua: impl Fn(&str) -> String) -> Answer {
-        self.pwe
-            .and_then(Path::to_str)
-            .map(|pwe| Answer::success(lua(pwe)))
-            .unwrap_or_else(|| {
-                Answer::runtime_failure("pwe: cannot tell where it is installed\n".to_string())
-            })
+        installed(self.pwe).map_or_else(Answer::runtime_failure, |pwe| Answer::success(lua(pwe)))
     }
 }

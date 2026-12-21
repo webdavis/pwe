@@ -56,3 +56,20 @@ fn a_pasteboard_holding_a_png_holds_an_image() {
         }
     );
 }
+
+#[test]
+fn a_pasteboard_holding_utf8_text_holds_plain_text() {
+    let pasteboard = PrivatePasteboard::holding(&["public.utf8-plain-text"]);
+
+    let held = AppKitClipboardReader
+        .held(Some(&pasteboard.name()))
+        .unwrap();
+
+    assert_eq!(
+        held,
+        Held {
+            plain_text: true,
+            ..nothing()
+        }
+    );
+}

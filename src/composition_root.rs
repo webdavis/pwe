@@ -13,9 +13,9 @@ use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, EnvironmentFact, EnvironmentFactMapper, ExternalEnvironmentInspector,
-    FactCachePolicy, FactIdentity, FactStore, FileReader, LocalEnvironmentInspector,
-    SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentFactMapper, EnvironmentMemory,
+    ExternalEnvironmentInspector, FactCachePolicy, FactIdentity, FactStore, FileReader,
+    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -250,26 +250,8 @@ impl CompositionRoot<'_> {
                 policy: FactCachePolicy::ONE_DAY,
                 current_time: self.current_time,
             };
-            let session_journal = |file: &Path| -> Box<dyn FactGatherer + '_> {
-                let gatherer = SessionJournalFactGatherer::new(
-                    self.reader,
-                    file.to_path_buf(),
-                    &remembered,
-                    self.current_time,
-                );
-                let name = file.file_name().unwrap_or_default().to_string_lossy();
-                match HarnessEventEnvironmentFactMapper::of_journal(&name) {
-                    Some(mapper) => Box::new(FactGathererStatusDecorator {
-                        gatherer,
-                        status: FactIdentity {
-                            subject: mapper.session(),
-                            key: "journal.status".to_string(),
-                        },
-                        current_time: self.current_time,
-                    }),
-                    None => Box::new(gatherer),
-                }
-            };
+            let session_journal =
+                |file: &Path| journal_gatherer(self.reader, &remembered, self.current_time, file);
             let harnesses =
                 FactGathererPerFileComposite::new(self.reader, journal, &session_journal);
             let recorded = FactGathererRecordDecorator {
@@ -361,5 +343,26 @@ impl CompositionRoot<'_> {
             nouns: &[&rex, &agents, &env, &service],
         }
         .run(arguments)
+    }
+}
+
+fn journal_gatherer<'a>(
+    reader: &'a dyn FileReader,
+    saved: &'a dyn EnvironmentMemory,
+    current_time: &'a dyn Fn() -> SystemTime,
+    file: &Path,
+) -> Box<dyn FactGatherer + 'a> {
+    let gatherer = SessionJournalFactGatherer::new(reader, file.to_path_buf(), saved, current_time);
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    match HarnessEventEnvironmentFactMapper::of_journal(&name) {
+        Some(mapper) => Box::new(FactGathererStatusDecorator {
+            gatherer,
+            status: FactIdentity {
+                subject: mapper.session(),
+                key: "journal.status".to_string(),
+            },
+            current_time,
+        }),
+        None => Box::new(gatherer),
     }
 }

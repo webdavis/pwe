@@ -120,17 +120,6 @@ fn a_line_it_cannot_read_is_reported_and_the_other_lines_are_still_read() {
     );
 }
 
-#[test]
-fn an_event_it_does_not_know_is_reported_by_name() {
-    let inspection = map(&line(1, 6_000, "01a2", r#""event":"mode_change""#));
-
-    assert_eq!(inspection.facts, vec![]);
-    assert_eq!(
-        inspection.failures,
-        vec![unreadable("journal: unknown event \"mode_change\"")]
-    );
-}
-
 fn unusable(session: &str, kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
     fact(
         session,
@@ -164,7 +153,7 @@ fn a_report_in_a_version_it_does_not_know_is_a_fact_on_its_session_at_the_time_o
 }
 
 #[test]
-fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_error() {
+fn a_report_the_harness_could_not_make_is_a_fact_naming_the_report_and_the_error() {
     let inspection = map(&line(
         1,
         6_000,
@@ -172,13 +161,16 @@ fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_e
         r#""event":"report_failed","failed_event":"tool_execution_start","error":"no tool call id""#,
     ));
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
-        vec![unreadable(
-            r#"journal: omp session 01a2 could not report "tool_execution_start": "no tool call id""#
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "report_failed",
+            r#"omp session 01a2 could not report "tool_execution_start": "no tool call id""#,
+            6_000
         )]
     );
+    assert_eq!(inspection.failures, vec![]);
 }
 
 fn hole(session: &str, first: u64, last: u64, at_ms: u64) -> EnvironmentFact {
@@ -383,5 +375,16 @@ fn a_number_no_higher_than_the_last_means_the_count_began_again_at_1() {
     assert_eq!(
         holes(&began_again_without_its_first),
         vec![hole("01a2", 1, 1, 6_200)]
+    );
+}
+
+#[test]
+fn an_event_it_does_not_know_is_reported_by_name() {
+    let inspection = map(&line(1, 6_000, "01a2", r#""event":"mode_change""#));
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![unreadable("journal: unknown event \"mode_change\"")]
     );
 }

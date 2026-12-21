@@ -35,3 +35,21 @@ fn a_process_with_the_same_id_and_start_is_running() {
         Ok(vec![process_state("01a2", "running", observed)])
     );
 }
+
+#[test]
+fn a_process_with_a_different_start_or_no_such_id_is_gone() {
+    let mapper = SessionProcessEnvironmentFactMapper {
+        reported: vec![
+            (session("01a2"), 4242, "Thu Dec 17 09:00:00 2026".to_string()),
+            (session("01b7"), 5151, "Fri Dec 18 07:30:51 2026".to_string()),
+        ],
+    };
+
+    assert_eq!(
+        mapper.map(LISTING, SystemTime::UNIX_EPOCH),
+        Ok(vec![
+            process_state("01a2", "gone", SystemTime::UNIX_EPOCH),
+            process_state("01b7", "gone", SystemTime::UNIX_EPOCH),
+        ])
+    );
+}

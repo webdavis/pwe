@@ -117,3 +117,12 @@ fn rex_get_config_prints_the_config_rex_loads() {
     );
     assert_eq!(config.exit_code, 0);
 }
+
+#[test]
+fn agent_list_lists_no_agents_when_nothing_has_reported() {
+    let outside = Outside::new("agents-none");
+
+    let listed = outside.run(&["agent", "list"]);
+
+    assert_eq!(listed, Answer::success(String::new()));
+}

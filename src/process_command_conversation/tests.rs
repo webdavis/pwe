@@ -105,3 +105,16 @@ fn a_conversation_stops_its_program_when_its_time_limit_passes() {
     assert!(!process.borrow().is_empty());
     assert!(!running(&process.borrow()), "{}", process.borrow());
 }
+
+#[test]
+fn a_conversation_stops_its_program_once_the_caller_heard_enough() {
+    let heard = ProcessCommandConversation.converse(
+        PRINTS_ITS_PROCESS_AND_SLEEPS,
+        &[],
+        &|heard| !heard.is_empty(),
+        Duration::from_secs(5),
+    );
+
+    let process = heard.unwrap().join("");
+    assert!(!running(&process), "{process}");
+}

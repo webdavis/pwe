@@ -472,3 +472,16 @@ fn it_says_the_number_of_the_last_report_it_read_from_its_journal() {
     assert_eq!(before, None);
     assert_eq!(sut.last_report(), Some(2));
 }
+
+#[test]
+fn told_the_last_report_already_read_it_expects_the_one_after_it() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    sut.continue_after(Some(1));
+
+    let inspection = sut.map(
+        &line(3, 6_100, "01a2", r#""event":"agent_start""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(inspection.facts[0], hole("01a2", 2, 2, 6_100));
+}

@@ -47,6 +47,16 @@ impl HarnessEventEnvironmentFactMapper {
             .copied()
     }
 
+    pub fn continue_after(&self, report: Option<u64>) {
+        let Some(Subject::Session { harness, session }) = &self.journal else {
+            return;
+        };
+        let journal = (harness.clone(), session.clone());
+        if let Some(report) = report {
+            self.numbered.borrow_mut().insert(journal, report);
+        }
+    }
+
     pub fn reports(subject: &Subject) -> bool {
         matches!(subject, Subject::Session { .. } | Subject::Account { .. })
     }

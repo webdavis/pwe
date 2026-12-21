@@ -1,6 +1,7 @@
 use super::HarnessEventEnvironmentFactMapper;
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
+    joined,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -510,4 +511,19 @@ fn a_hole_says_when_it_was_revealed_so_the_same_numbers_missing_twice_are_two_va
         vec![hole("01a2", 1, 1, 6_000), hole("01a2", 1, 1, 7_000)]
     );
     assert_ne!(holes[0].value, holes[1].value);
+}
+
+fn newest(lines: &str, key: &str) -> Option<FactValue> {
+    joined(vec![], &map(lines).unwrap())
+        .into_iter()
+        .find(|fact| fact.identity.key == key)
+        .map(|fact| fact.value)
+}
+
+#[test]
+fn a_session_that_ends_in_the_millisecond_it_starts_is_ended() {
+    let lines = line(1, 6_000, "01a2", r#""event":"session_start""#)
+        + &line(2, 6_000, "01a2", r#""event":"session_shutdown""#);
+
+    assert_eq!(newest(&lines, "session.state"), Some(text("ended")));
 }

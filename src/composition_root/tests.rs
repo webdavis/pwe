@@ -74,11 +74,16 @@ impl InspectionFailureLog for LogSpy {
     }
 }
 
-struct TriggerThatNeverFires;
+struct TriggerThatFires {
+    left: Mutex<usize>,
+}
 
-impl InspectionTrigger for TriggerThatNeverFires {
+impl InspectionTrigger for TriggerThatFires {
     fn wait(&self) -> bool {
-        false
+        let mut left = self.left.lock().unwrap();
+        let fires = *left > 0;
+        *left = left.saturating_sub(1);
+        fires
     }
 }
 
@@ -87,6 +92,7 @@ struct Outside {
     reader: ReaderStub,
     log: LogSpy,
     state: Option<PathBuf>,
+    firings: usize,
 }
 
 impl Outside {
@@ -104,6 +110,7 @@ impl Outside {
                 written: Mutex::new(vec![]),
             },
             state: Some(state),
+            firings: 0,
         }
     }
 
@@ -114,8 +121,16 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
-            file_change_trigger: &|_, _| Box::new(TriggerThatNeverFires),
-            interval_trigger: &|_| Box::new(TriggerThatNeverFires),
+            file_change_trigger: &|_, _| {
+                Box::new(TriggerThatFires {
+                    left: Mutex::new(self.firings),
+                })
+            },
+            interval_trigger: &|_| {
+                Box::new(TriggerThatFires {
+                    left: Mutex::new(self.firings),
+                })
+            },
             pwe: None,
             home: None,
             folder: "/work".to_string(),
@@ -272,6 +287,25 @@ fn service_run_logs_that_what_the_journals_report_could_not_be_saved() {
         written
             .iter()
             .any(|failure| failure.starts_with("not saved: saved facts: ")),
+        "{written:?}"
+    );
+}
+
+#[test]
+fn service_run_logs_a_failure_once_while_it_stays_the_same() {
+    let mut outside = Outside::new("service-logs-once");
+    outside.firings = 2;
+    outside.runner.answers("gh", Err("gh: no token"));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert_eq!(
+        written
+            .iter()
+            .filter(|failure| failure.contains("gh: no token"))
+            .count(),
+        1,
         "{written:?}"
     );
 }

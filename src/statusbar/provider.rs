@@ -28,12 +28,26 @@ pub fn provider_badge(
     provider: &Provider,
     now: SystemTime,
 ) -> Option<Badge> {
+    let reported = |fact: &&EnvironmentFact| {
+        fact.identity.key.starts_with("quota.")
+            && matches!(
+                &fact.identity.subject,
+                Subject::Account { provider: id, .. } if id == provider.id
+            )
+    };
+    let account = &facts
+        .iter()
+        .filter(reported)
+        .max_by_key(|fact| fact.observed)?
+        .identity
+        .subject;
     let mut fields = vec![label(provider.name, provider.colour)];
     for window in WINDOWS {
-        let Some(quota) = facts.iter().find(|fact| {
-            fact.identity.key == format!("quota.{window}")
-                && matches!(&fact.identity.subject, Subject::Account { provider: id, .. } if id == provider.id)
-        }) else {
+        let key = format!("quota.{window}");
+        let Some(quota) = facts
+            .iter()
+            .find(|fact| &fact.identity.subject == account && fact.identity.key == key)
+        else {
             continue;
         };
         let Some(used) = number(quota, "used_percent") else {

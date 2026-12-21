@@ -1,6 +1,24 @@
 use super::session_naming;
 use environment::{FailureKind, SourceFailure};
 
+fn settings(held: &str) -> String {
+    format!(
+        concat!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+            "<plist version=\"1.0\">\n",
+            "{}\n",
+            "</plist>\n"
+        ),
+        held
+    )
+}
+
+fn naming(value: &str) -> String {
+    settings(&format!(
+        "<dict>\n\t<key>rex.agents.names-sessions</key>\n\t{value}\n</dict>"
+    ))
+}
+
 #[test]
 fn an_answer_that_is_not_the_settings_plist_is_a_failure_saying_so() {
     assert_eq!(
@@ -10,4 +28,11 @@ fn an_answer_that_is_not_the_settings_plist_is_a_failure_saying_so() {
             message: "defaults did not answer with the Rex app's settings".to_string(),
         })
     );
+}
+
+#[test]
+fn a_setting_held_as_true_or_1_says_yes() {
+    for value in ["<true/>", "<integer>1</integer>", "<string>1</string>"] {
+        assert_eq!(session_naming(&naming(value)), Ok(Some(true)), "{value}");
+    }
 }

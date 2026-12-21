@@ -295,6 +295,13 @@ fn save_saves_a_fact_whose_value_differs_from_the_saved_one() {
 }
 
 #[test]
+fn save_saves_another_value_observed_at_the_same_moment_as_the_saved_one() {
+    let changes = changes_saved(vec![observed("feat", 10)], vec![held("main", 5, 10)]);
+
+    assert_eq!(changes, vec![FactChange::Began(observed("feat", 10))]);
+}
+
+#[test]
 fn save_saves_nothing_for_a_fact_no_newer_than_the_saved_one() {
     for (value, seconds) in [("main", 10), ("old", 3)] {
         let changes = changes_saved(vec![observed(value, seconds)], vec![held("main", 5, 10)]);

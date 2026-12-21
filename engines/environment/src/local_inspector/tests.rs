@@ -519,3 +519,23 @@ fn recall_of_a_saved_fact_older_than_its_policy_allows_is_nothing() {
 
     assert_eq!(sut.recall(&identity("git.branch")), Ok(None));
 }
+
+#[test]
+fn recall_fails_with_what_kept_its_store_from_being_read() {
+    let store = StoreStub {
+        saved: Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk full".to_string(),
+        }),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.recall(&identity("git.branch")),
+        Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk full".to_string(),
+        })
+    );
+}

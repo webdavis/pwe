@@ -22,7 +22,11 @@ mod session_journal_fact_gatherer;
 mod session_process_fact_gatherer;
 mod state_folder;
 mod statusbar {
+    pub mod badge;
+    pub mod colours;
     pub mod meter;
+    #[cfg(test)]
+    pub mod plain;
 }
 mod stderr_failure_log;
 mod time_argument;

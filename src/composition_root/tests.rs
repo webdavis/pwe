@@ -216,3 +216,30 @@ fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
     );
     assert_eq!(listed.exit_code, 1);
 }
+
+#[test]
+fn service_run_records_what_the_journals_report_for_env_list_to_show() {
+    let outside = Outside::new("service-records");
+    let journal = outside
+        .state
+        .as_deref()
+        .unwrap()
+        .join("pwe/journal/omp-01a2.jsonl");
+    outside.reader.files.lock().unwrap().insert(
+        journal,
+        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+    );
+
+    let ran = outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert_eq!(ran.exit_code, 0);
+    assert!(
+        listed.output.contains(concat!(
+            r#"{"subject":{"type":"session","harness":"omp","session":"01a2"},"#,
+            r#""key":"session.state","#
+        )),
+        "{}",
+        listed.output
+    );
+}

@@ -174,7 +174,7 @@ fn env_list_shows_what_it_remembers_and_the_failure_when_a_source_fails() {
 
     assert!(
         listed.output.contains(concat!(
-            r#""key":"git.branch","value":"main","#,
+            r#""key":"git.branch","value":"main","since_ms":1765670500000,"#,
             r#""observed_ms":1765670500000}"#
         )),
         "{}",

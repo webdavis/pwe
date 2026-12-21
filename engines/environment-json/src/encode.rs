@@ -34,8 +34,12 @@ pub fn encode_history(history: &[SavedFact]) -> String {
 }
 
 fn encode_fact(fact: &EnvironmentFact) -> String {
+    let since = fact
+        .since
+        .map(|since| format!(r#""since_ms":{},"#, to_milliseconds(since)))
+        .unwrap_or_default();
     format!(
-        r#"{{"subject":{},"key":{},"value":{},"observed_ms":{}}}"#,
+        r#"{{"subject":{},"key":{},"value":{},{since}"observed_ms":{}}}"#,
         encode_subject(&fact.identity.subject),
         text(&fact.identity.key),
         encode_value(&fact.value),

@@ -120,3 +120,10 @@ fn a_window_length_between_whole_hours_or_days_is_rounded_as_omp_rounds_it() {
         [vec!["quota.2h".to_string()], vec!["quota.2d".to_string()]]
     );
 }
+
+#[test]
+fn a_window_shorter_than_half_an_hour_is_named_one_hour_as_omp_names_it() {
+    let facts = mapped(&answer(chatgpt(), window(1, 20), Value::Null));
+
+    assert_eq!(keys(facts), vec!["quota.1h".to_string()]);
+}

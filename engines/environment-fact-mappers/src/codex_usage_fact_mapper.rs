@@ -73,7 +73,7 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
     let name = if minutes >= 1_440 {
         format!("{}d", (minutes + 720) / 1_440)
     } else {
-        format!("{}h", (minutes + 30) / 60)
+        format!("{}h", ((minutes + 30) / 60).max(1))
     };
     Some(vec![EnvironmentFact {
         identity: FactIdentity {

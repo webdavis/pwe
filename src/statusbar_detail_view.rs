@@ -4,10 +4,10 @@ mod tests;
 use crate::agent_view::{age, shown_folder, state_detail};
 use crate::printable::printable;
 use crate::statusbar::badge::foreground;
-use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, SECONDARY};
+use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, SECONDARY, UNAVAILABLE};
 use crate::statusbar::pieces::number;
 use crate::statusbar::provider::{CLAUDE, CODEX, Provider, account};
-use crate::statusbar::states::{usage_mark, wait_mark};
+use crate::statusbar::states::{is_stale, usage_mark, wait_mark};
 use crate::statusbar_view::statusbar_view;
 use agent::{Agent, State};
 use environment::{EnvironmentFact, Subject, from_milliseconds};
@@ -100,18 +100,21 @@ fn provider_lines(facts: &[EnvironmentFact], provider: &Provider, now: SystemTim
 }
 
 fn window(quota: &EnvironmentFact, used: f64, now: SystemTime) -> String {
-    let name = quota.identity.key["quota.".len()..].replace('.', " ");
-    let resets = number(quota, "resets_at_ms").map(|resets_at| {
-        format!(
-            "resets in {}",
-            age(from_milliseconds(resets_at as u64), now)
-        )
-    });
+    let name = printable(&quota.identity.key["quota.".len()..].replace('.', " "));
+    let resets_at =
+        number(quota, "resets_at_ms").map(|resets_at| from_milliseconds(resets_at as u64));
+    let percent = format!("{}%", used.round());
+    if is_stale(quota.observed, now) || resets_at.is_some_and(|resets_at| resets_at <= now) {
+        let read = format!("stale, last read {} ago", age(now, quota.observed));
+        return item(&percent, UNAVAILABLE, &name, &read);
+    }
     item(
-        &format!("{}%", used.round()),
+        &percent,
         usage_mark(used).map_or(FIGURE, |mark| mark.colour),
-        &printable(&name),
-        &resets.unwrap_or_default(),
+        &name,
+        &resets_at
+            .map(|resets_at| format!("resets in {}", age(resets_at, now)))
+            .unwrap_or_default(),
     )
 }
 

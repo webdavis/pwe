@@ -1,0 +1,86 @@
+use super::CodexUsageEnvironmentFactMapper;
+use environment::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
+};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+const ASKED_S: u64 = 1_765_670_500;
+const RESETS_S: u64 = 1_765_674_000;
+
+fn asked() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(ASKED_S)
+}
+
+fn chatgpt() -> Value {
+    json!({"type": "chatgpt", "email": "me@example.com", "planType": "pro", "workspaceName": null})
+}
+
+fn window(used_percent: u64, minutes: u64) -> Value {
+    json!({"usedPercent": used_percent, "windowDurationMins": minutes, "resetsAt": RESETS_S})
+}
+
+fn answer(account: Value, primary: Value, secondary: Value) -> String {
+    [
+        json!({"id": 0, "result": {"userAgent": "codex"}}),
+        json!({"id": 1, "result": {"account": account, "requiresOpenaiAuth": true}}),
+        json!({"id": 2, "result": {
+            "rateLimits": {
+                "limitId": "codex",
+                "limitName": null,
+                "primary": primary,
+                "secondary": secondary,
+                "planType": "pro"
+            },
+            "accountId": "acct-0002"
+        }}),
+    ]
+    .map(|line| line.to_string())
+    .join("\n")
+}
+
+fn mapped(answer: &str) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+    CodexUsageEnvironmentFactMapper.map(answer, asked())
+}
+
+fn fact(key: &str, value: FactValue) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Account {
+                provider: "openai-codex".to_string(),
+                account: "me@example.com".to_string(),
+            },
+            key: key.to_string(),
+        },
+        value,
+        observed: asked(),
+        since: None,
+    }
+}
+
+fn numbers(named: &[(&str, f64)]) -> FactValue {
+    FactValue::Pieces(
+        named
+            .iter()
+            .map(|(name, number)| (name.to_string(), FactValue::Number(*number)))
+            .collect::<BTreeMap<_, _>>(),
+    )
+}
+
+#[test]
+fn a_quota_from_codex_holds_how_long_its_window_lasts_and_when_it_resets() {
+    let facts = mapped(&answer(chatgpt(), window(31, 300), Value::Null));
+
+    assert_eq!(
+        facts,
+        Ok(vec![fact(
+            "quota.5h",
+            numbers(&[
+                ("duration_ms", 18_000_000.0),
+                ("resets_at_ms", 1_765_674_000_000.0),
+                ("used_percent", 31.0),
+            ])
+        )])
+    );
+}

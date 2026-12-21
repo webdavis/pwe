@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use environment::{
     CommandConversation, ConversationEnvironmentClient, EnvironmentFact, EnvironmentFactMapper,
     FactIdentity, FactValue, InspectionFailure, Subject,
@@ -66,16 +69,27 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
         account: result(1)?.pointer("/account/email")?.as_str()?.to_string(),
     };
     let primary = result(2)?.pointer("/rateLimits/primary")?;
-    let hours = primary.get("windowDurationMins")?.as_u64()? / 60;
+    let minutes = primary.get("windowDurationMins")?.as_u64()?;
+    let hours = minutes / 60;
     Some(vec![EnvironmentFact {
         identity: FactIdentity {
             subject,
             key: format!("quota.{hours}h"),
         },
-        value: FactValue::Pieces(BTreeMap::from([(
-            "used_percent".to_string(),
-            FactValue::Number(primary.get("usedPercent")?.as_f64()?),
-        )])),
+        value: FactValue::Pieces(BTreeMap::from([
+            (
+                "used_percent".to_string(),
+                FactValue::Number(primary.get("usedPercent")?.as_f64()?),
+            ),
+            (
+                "duration_ms".to_string(),
+                FactValue::Number((minutes * 60_000) as f64),
+            ),
+            (
+                "resets_at_ms".to_string(),
+                FactValue::Number((primary.get("resetsAt")?.as_u64()? * 1_000) as f64),
+            ),
+        ])),
         observed,
         since: None,
     }])

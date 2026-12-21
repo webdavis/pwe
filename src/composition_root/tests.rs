@@ -668,7 +668,8 @@ fn service_run_saves_the_usage_codex_reports_when_omp_fails_and_logs_the_failure
     assert!(
         listed.contains(concat!(
             r#"{"subject":{"type":"account","provider":"openai-codex","account":"me@example.com"},"#,
-            r#""key":"quota.5h","value":{"used_percent":31},"#,
+            r#""key":"quota.5h","#,
+            r#""value":{"duration_ms":18000000,"resets_at_ms":1765674000000,"used_percent":31},"#,
             r#""since_ms":1765670500000,"observed_ms":1765670500000}"#
         )),
         "{listed}"
@@ -723,7 +724,8 @@ fn service_run_logs_both_failures_and_the_saved_usage_still_shows_when_omp_and_c
     assert!(
         listed.contains(concat!(
             r#"{"subject":{"type":"account","provider":"openai-codex","account":"me@example.com"},"#,
-            r#""key":"quota.5h","value":{"used_percent":31},"#,
+            r#""key":"quota.5h","#,
+            r#""value":{"duration_ms":18000000,"resets_at_ms":1765674000000,"used_percent":31},"#,
             r#""since_ms":1765670500000,"observed_ms":1765670500000}"#
         )),
         "{listed}"

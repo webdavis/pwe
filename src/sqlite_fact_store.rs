@@ -88,7 +88,7 @@ impl FactStore for SQLiteFactStore {
     fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
         let connection = self.connection()?;
         let transaction = connection.unchecked_transaction().map_err(complaint)?;
-        for change in &changes(vec![]) {
+        for change in &changes(newest(&transaction)?) {
             match change {
                 FactChange::Began(fact) => {
                     let (subject_type, subject_path) = subject_columns(&fact.identity.subject);

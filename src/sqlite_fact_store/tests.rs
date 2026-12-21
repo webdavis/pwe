@@ -1,7 +1,7 @@
 use super::{SQLiteFactStore, prepared};
 use environment::{EnvironmentFact, FactChange, FactIdentity, FactStore, SavedFact, Subject};
 use rusqlite::Connection;
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::time::{Duration, SystemTime};
 
 fn make_sut() -> SQLiteFactStore {
@@ -152,4 +152,28 @@ fn facts_kept_in_a_folder_that_did_not_exist_are_there_for_the_next_store() {
 
 fn inserting(sut: &SQLiteFactStore, changes: &[FactChange]) -> Result<(), String> {
     sut.insert(&|_| changes.to_vec())
+}
+
+#[test]
+fn insert_decides_its_changes_from_the_newest_saved_facts() {
+    let sut = make_sut();
+    let _ = inserting(
+        &sut,
+        &[
+            began("git.branch", "main", 1_000),
+            began("git.branch", "feat", 2_000),
+        ],
+    );
+    let seen = RefCell::new(vec![]);
+
+    let inserted = sut.insert(&|saved| {
+        seen.replace(saved);
+        vec![]
+    });
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        seen.into_inner(),
+        vec![saved("git.branch", "feat", 2_000, 2_000)]
+    );
 }

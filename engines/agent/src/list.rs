@@ -16,6 +16,6 @@ fn need(state: &State) -> u8 {
         State::Done => 2,
         State::Working => 3,
         State::Idle => 4,
-        State::Unknown { .. } => 5,
+        State::Ended | State::Unknown { .. } => 5,
     }
 }

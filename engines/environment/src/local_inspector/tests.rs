@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
     EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentMemory,
-    EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue,
-    FailureKind, InspectionFailure, SaveFailure, SavedFact, SourceFailure, Subject,
+    EnvironmentRecord, FactChange, FactIdentity, FactStore, FactValue, FailureKind,
+    InspectionFailure, SaveFailure, SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -115,9 +115,6 @@ fn held_since(since: SystemTime, fact: EnvironmentFact) -> EnvironmentFact {
 fn make_sut(store: &dyn FactStore) -> LocalEnvironmentInspector<'_> {
     LocalEnvironmentInspector {
         store,
-        policy: FactCachePolicy {
-            max_age: Duration::from_secs(100),
-        },
         current_time: &|| at(1_000),
     }
 }
@@ -197,7 +194,6 @@ fn inspect_leaves_out_each_saved_fact_older_than_the_policy_allows_for_what_it_i
     };
     let sut = LocalEnvironmentInspector {
         store: &store,
-        policy: FactCachePolicy::ONE_DAY,
         current_time: &|| at(TWO_DAYS),
     };
 
@@ -402,14 +398,9 @@ fn open(number: u64, observed: SystemTime) -> EnvironmentFact {
 #[test]
 fn a_pull_request_github_stopped_listing_is_left_out_while_one_it_lists_again_stays() {
     let store = StoreFake::default();
-    let policy = FactCachePolicy::FIVE_MINUTES;
-    let first = at(1_000) - policy.max_age - Duration::from_secs(1);
-    let second = at(1_000) - policy.max_age + Duration::from_secs(1);
-    let sut = LocalEnvironmentInspector {
-        store: &store,
-        policy,
-        current_time: &|| at(1_000),
-    };
+    let first = at(1_000 - 5 * 60 - 1);
+    let second = at(1_000 - 5 * 60 + 1);
+    let sut = make_sut(&store);
     let _ = sut.save(&[open(25, first), open(20, first)]);
     let _ = sut.save(&[open(25, second)]);
 
@@ -564,7 +555,6 @@ fn recall_leaves_out_a_saved_fact_older_than_the_policy_allows_for_what_it_is_ab
     };
     let sut = LocalEnvironmentInspector {
         store: &store,
-        policy: FactCachePolicy::ONE_DAY,
         current_time: &|| at(TWO_DAYS),
     };
 

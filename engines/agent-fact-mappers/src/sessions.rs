@@ -156,6 +156,6 @@ fn text(fact: &EnvironmentFact) -> Option<&str> {
     }
 }
 
-fn since(fact: &EnvironmentFact) -> SystemTime {
+pub(crate) fn since(fact: &EnvironmentFact) -> SystemTime {
     fact.since.unwrap_or(fact.observed)
 }

@@ -70,13 +70,11 @@ fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
         .borrow_mut()
         .push_str(&report(3, "agent_start"));
 
-    let (_, failures) = sut.gather();
+    let (facts, _) = sut.gather();
 
-    assert_eq!(
-        failures
-            .iter()
-            .map(|failure| failure.to_string())
-            .collect::<Vec<_>>(),
-        vec!["journal: session 01a2 lost events 2 to 2"]
-    );
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(keys, vec!["journal.hole", "agent.state"]);
 }

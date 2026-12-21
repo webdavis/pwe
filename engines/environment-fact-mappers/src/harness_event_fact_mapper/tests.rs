@@ -3,6 +3,7 @@ use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
     InspectionFailure, Subject,
 };
+use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
@@ -34,14 +35,6 @@ fn unreadable(message: &str) -> InspectionFailure {
     InspectionFailure {
         identity: None,
         kind: FailureKind::Unreadable,
-        message: message.to_string(),
-    }
-}
-
-fn lost(message: &str) -> InspectionFailure {
-    InspectionFailure {
-        identity: None,
-        kind: FailureKind::Lost,
         message: message.to_string(),
     }
 }
@@ -163,39 +156,36 @@ fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_e
     );
 }
 
+fn hole(session: &str, first: u64, last: u64, at_ms: u64) -> EnvironmentFact {
+    fact(
+        session,
+        "journal.hole",
+        FactValue::Pieces(BTreeMap::from([
+            ("first".to_string(), FactValue::Number(first as f64)),
+            ("last".to_string(), FactValue::Number(last as f64)),
+        ])),
+        at_ms,
+    )
+}
+
 #[test]
-fn events_missing_from_a_session_are_reported_by_their_numbers() {
+fn reports_missing_from_a_session_are_a_fact_on_it_from_when_the_next_report_revealed_them() {
     let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
-        + &line(7, 6_050, "01b7", r#""event":"agent_start""#)
         + &line(4, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#)
         + &line(5, 6_200, "01a2", r#""event":"agent_start""#);
 
     let inspection = map(&lines);
 
-    assert_eq!(inspection.facts.len(), 4);
     assert_eq!(
-        inspection.failures,
-        vec![lost("journal: session 01a2 lost events 2 to 3")]
+        inspection.facts,
+        vec![
+            fact("01a2", "agent.state", text("working"), 6_000),
+            hole("01a2", 2, 3, 6_100),
+            fact("01a2", "agent.state", text("done"), 6_100),
+            fact("01a2", "agent.state", text("working"), 6_200),
+        ]
     );
-}
-
-#[test]
-fn events_lost_between_two_reads_are_reported_by_their_numbers() {
-    let mapper = HarnessEventEnvironmentFactMapper::default();
-    mapper.map(
-        &line(1, 6_000, "01a2", r#""event":"agent_start""#),
-        SystemTime::UNIX_EPOCH,
-    );
-
-    let inspection = mapper.map(
-        &line(3, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#),
-        SystemTime::UNIX_EPOCH,
-    );
-
-    assert_eq!(
-        inspection.failures,
-        vec![lost("journal: session 01a2 lost events 2 to 2")]
-    );
+    assert_eq!(inspection.failures, vec![]);
 }
 
 #[test]

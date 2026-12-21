@@ -78,3 +78,22 @@ fn get_launch_agent_prints_a_launch_agent_that_keeps_this_pwe_recording() {
     assert_eq!(answer.exit_code, 0);
     assert_eq!(*ran.lock().unwrap(), 0);
 }
+
+#[test]
+fn get_launch_agent_fails_when_pwe_cannot_tell_where_it_is_installed() {
+    let job = || {};
+    let sut = ServiceCommand {
+        jobs: &[&job],
+        pwe: None,
+        log: Some(Path::new("/home/me/Library/Logs/pwe-service.log")),
+    };
+
+    let answer = sut.run(&["get", "launch-agent"]);
+
+    assert_eq!(
+        answer,
+        Some(Answer::runtime_failure(
+            "pwe: cannot tell where it is installed\n".to_string()
+        ))
+    );
+}

@@ -12,10 +12,10 @@ use crate::session_listing::session_listing;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, CompositeEnvironmentInspector, EnvironmentWatch, ExternalEnvironmentInspector,
-    FactCachePolicy, FactStore, FallbackEnvironmentInspector, FileReader, JournalEnvironmentClient,
-    LocalEnvironmentInspector, Pause, SavingEnvironmentInspector, ScopedEnvironmentInspector,
-    Subject, WatchLog,
+    CommandRunner, CompositeEnvironmentInspector, EnvironmentInspector, EnvironmentWatch,
+    ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
+    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
+    ScopedEnvironmentInspector, Subject, WatchLog,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -107,15 +107,12 @@ impl CompositionRoot<'_> {
             )
         };
         let agents = AgentCommand { list: &list, home };
-        let saving = SavingEnvironmentInspector {
-            inner: &environment,
-            store: &facts,
-        };
         let remembered = LocalEnvironmentInspector {
             store: &facts,
             policy: FactCachePolicy::ONE_DAY,
             current_time,
         };
+        let saving = || remembered.save(environment.inspect());
         let falling_back = FallbackEnvironmentInspector {
             primary: &saving,
             fallback: &remembered,
@@ -155,10 +152,12 @@ impl CompositionRoot<'_> {
             let reported = CompositeEnvironmentInspector {
                 inspectors: &[&harnesses],
             };
-            let recording = SavingEnvironmentInspector {
-                inner: &reported,
+            let remembered = LocalEnvironmentInspector {
                 store: &facts,
+                policy: FactCachePolicy::ONE_DAY,
+                current_time: self.current_time,
             };
+            let recording = || remembered.save(reported.inspect());
             let pause = (self.interval_pause)(JOURNALS_READ_EVERY);
             EnvironmentWatch {
                 inspector: &recording,
@@ -176,10 +175,12 @@ impl CompositionRoot<'_> {
                 mapper: &github_mapper,
                 current_time: self.current_time,
             };
-            let recording = SavingEnvironmentInspector {
-                inner: &github,
+            let recent = LocalEnvironmentInspector {
                 store: &facts,
+                policy: FactCachePolicy::FIVE_MINUTES,
+                current_time: self.current_time,
             };
+            let recording = || recent.save(github.inspect());
             let pause = (self.interval_pause)(GITHUB_ASKED_EVERY);
             EnvironmentWatch {
                 inspector: &recording,

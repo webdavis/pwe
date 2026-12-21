@@ -210,7 +210,7 @@ fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
     assert!(
         listed
             .error
-            .contains("pwe: git.branch: not saved: saved facts: no folder to keep them in\n"),
+            .contains("pwe: not saved: saved facts: no folder to keep them in\n"),
         "{}",
         listed.error
     );

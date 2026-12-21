@@ -1,5 +1,5 @@
 use super::GitHubPullRequestClient;
-use environment::{CommandRunner, EnvironmentClient, SourceFailure};
+use environment::{CommandRunner, EnvironmentClient, FailureKind, SourceFailure};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -87,4 +87,19 @@ fn fetch_asks_again_for_only_the_list_that_has_more_from_where_it_stopped() {
         asked[2][4]
     );
     assert!(!asked[1][4].contains("reviewing:"), "{}", asked[1][4]);
+}
+
+#[test]
+fn fetch_fails_when_a_later_page_cannot_be_fetched() {
+    let first = json!({"data": {"mine": list(Some("c1")), "reviewing": list(None)}});
+    let rate_limited = SourceFailure {
+        kind: FailureKind::Refused,
+        message: "gh: rate limited".to_string(),
+    };
+    let runner = answering(vec![Ok(first.to_string()), Err(rate_limited.clone())]);
+    let sut = GitHubPullRequestClient { runner: &runner };
+
+    let fetched = sut.fetch();
+
+    assert_eq!(fetched, Err(rate_limited));
 }

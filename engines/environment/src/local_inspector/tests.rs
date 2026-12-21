@@ -459,3 +459,26 @@ fn inspect_between_returns_each_value_its_store_held_between_however_old_with_wh
     );
     assert_eq!(store.asked.into_inner(), vec![(at(5), at(6))]);
 }
+
+#[test]
+fn inspect_between_fails_with_what_kept_its_store_from_being_read() {
+    let store = BetweenSpy {
+        held: Err(SourceFailure {
+            kind: FailureKind::Unreadable,
+            message: "saved facts: disk gone".to_string(),
+        }),
+        asked: RefCell::new(vec![]),
+    };
+    let sut = make_sut(&store);
+
+    let history = sut.inspect_between(at(5), at(6));
+
+    assert_eq!(
+        history,
+        Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unreadable,
+            message: "saved facts: disk gone".to_string(),
+        })
+    );
+}

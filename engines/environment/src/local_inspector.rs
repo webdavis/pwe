@@ -93,13 +93,14 @@ impl EnvironmentHistory for LocalEnvironmentInspector<'_> {
         since: SystemTime,
         until: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
-        Ok(self
-            .store
+        self.store
             .retrieve_between(since, until)
-            .unwrap_or_default()
-            .into_iter()
-            .map(held)
-            .collect())
+            .map(|saved| saved.into_iter().map(held).collect())
+            .map_err(|failure| InspectionFailure {
+                identity: None,
+                kind: failure.kind,
+                message: failure.message,
+            })
     }
 }
 

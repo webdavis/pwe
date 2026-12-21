@@ -25,6 +25,7 @@ mod rex_session_start;
 mod service_command;
 mod service_state_fact_gatherer;
 mod service_warning_fact_gatherer;
+mod service_warning_view;
 mod session_journal_fact_gatherer;
 mod session_process_fact_gatherer;
 mod shown_folder;

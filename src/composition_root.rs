@@ -14,6 +14,7 @@ use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
 use crate::service_state_fact_gatherer::ServiceStateFactGatherer;
 use crate::service_warning_fact_gatherer::ServiceWarningFactGatherer;
+use crate::service_warning_view::service_warning_view;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
@@ -189,6 +190,7 @@ impl CompositionRoot<'_> {
             gatherer: &listed_agents,
             current_time,
             warns_about_refresh: true,
+            words: &service_warning_view,
         };
         let list = || {
             let (facts, failures) = listed_agents.gather();
@@ -300,6 +302,7 @@ impl CompositionRoot<'_> {
             gatherer: &listed,
             current_time,
             warns_about_refresh: true,
+            words: &service_warning_view,
         };
         let (github_client, github_mapper) =
             GitHubPullRequestEnvironmentFactMapper::with_client(runner);
@@ -345,6 +348,7 @@ impl CompositionRoot<'_> {
             gatherer: &listed_fetching_remote,
             current_time,
             warns_about_refresh: false,
+            words: &service_warning_view,
         };
         let env = EnvCommand {
             list: &listed,

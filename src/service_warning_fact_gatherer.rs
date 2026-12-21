@@ -1,62 +1,39 @@
 #[cfg(test)]
 mod tests;
 
-use crate::age::age;
-use environment::{EnvironmentFact, FactValue, Subject};
+use background_service::{Warning, refresh_warning, service_warning};
+use background_service_fact_mappers::{refreshed, service};
+use environment::{EnvironmentFact, FactCachePolicy};
 use fact_gatherers::FactGatherer;
 use std::error::Error;
-use std::time::{Duration, SystemTime};
-
-const PULL_REQUESTS_REFRESHED_WITHIN: Duration = Duration::from_secs(5 * 60);
+use std::time::SystemTime;
 
 pub struct ServiceWarningFactGatherer<'a> {
     pub gatherer: &'a dyn FactGatherer,
     pub current_time: &'a dyn Fn() -> SystemTime,
     pub warns_about_refresh: bool,
+    pub words: &'a dyn Fn(Warning) -> String,
 }
 
 impl FactGatherer for ServiceWarningFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
         let (facts, mut failures) = self.gatherer.gather();
-        let machine = |key: &str| {
-            facts
-                .iter()
-                .find(|fact| fact.identity.subject == Subject::Machine && fact.identity.key == key)
+        let Some(service) = service(&facts) else {
+            return (facts, failures);
         };
-        let service = machine("service.state").and_then(|fact| match &fact.value {
-            FactValue::Text(state) => Some(state.as_str()),
-            _ => None,
+        let warning = service_warning(service).or_else(|| {
+            self.warns_about_refresh
+                .then(|| {
+                    refresh_warning(
+                        service,
+                        refreshed(&facts),
+                        (self.current_time)(),
+                        FactCachePolicy::PULL_REQUEST_MAX_AGE,
+                    )
+                })
+                .flatten()
         });
-        match service {
-            Some("stopped") => failures.push(
-                "the background service is not running: pull requests and agent processes are not being refreshed"
-                    .into(),
-            ),
-            Some("never_started") => failures.push(
-                "the background service has never run: pull requests and agent processes are not being refreshed"
-                    .into(),
-            ),
-            Some("running") if self.warns_about_refresh => {
-                let now = (self.current_time)();
-                match machine("github.refreshed") {
-                    None => failures.push("pull requests have never been refreshed".into()),
-                    Some(refreshed)
-                        if now.duration_since(refreshed.observed).unwrap_or_default()
-                            > PULL_REQUESTS_REFRESHED_WITHIN =>
-                    {
-                        failures.push(
-                            format!(
-                                "pull requests were last refreshed {} ago",
-                                age(now, refreshed.observed)
-                            )
-                            .into(),
-                        )
-                    }
-                    Some(_) => {}
-                }
-            }
-            _ => {}
-        }
+        failures.extend(warning.map(|warning| (self.words)(warning).into()));
         (facts, failures)
     }
 }

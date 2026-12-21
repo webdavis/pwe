@@ -1,4 +1,5 @@
 use super::ServiceWarningFactGatherer;
+use crate::service_warning_view::service_warning_view;
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use fact_gatherers::FactGatherer;
 use std::error::Error;
@@ -39,6 +40,7 @@ fn gather(facts: Vec<EnvironmentFact>) -> (Vec<EnvironmentFact>, Vec<String>) {
         gatherer: &gatherer,
         current_time: &now,
         warns_about_refresh: true,
+        words: &service_warning_view,
     }
     .gather();
     (

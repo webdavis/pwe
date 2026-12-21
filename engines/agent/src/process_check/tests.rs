@@ -21,3 +21,11 @@ fn session() -> Session {
 fn a_session_that_has_not_ended_and_reported_its_process_needs_a_process_check() {
     assert!(needs_process_check(&session()));
 }
+
+#[test]
+fn a_session_that_did_not_report_its_process_needs_no_process_check() {
+    assert!(!needs_process_check(&Session {
+        process: Process::Unreported,
+        ..session()
+    }));
+}

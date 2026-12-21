@@ -1,8 +1,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::Session;
+use crate::{Process, Session};
 
 pub fn needs_process_check(session: &Session) -> bool {
-    true
+    session.process != Process::Unreported
 }

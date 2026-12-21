@@ -1,0 +1,49 @@
+local actions
+local queued
+local sent
+local foreground
+
+rex = {
+  action = function(action)
+    actions[action.name] = action
+  end,
+  bind = function() end,
+  block = {
+    call = function(creator, method, arguments)
+      if method == "process" then
+        return { foreground = { name = foreground } }
+      end
+      sent[#sent + 1] = { creator = creator, method = method, arguments = arguments }
+      return {}
+    end,
+  },
+  client = {
+    queue = function(name, arguments)
+      queued[#queued + 1] = { name = name, arguments = arguments }
+    end,
+  },
+}
+
+local function load_paste()
+  actions = {}
+  queued = {}
+  sent = {}
+  foreground = nil
+  assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
+end
+
+local function paste()
+  return actions.pwe_paste.run({ session_id = "session:pressed", block_id = "block:pressed" })
+end
+
+local expect = dofile("lua-tests/support/expect.lua")
+
+load_paste()
+foreground = "zsh"
+
+paste()
+
+expect("the paste outside omp asks Rex for its own paste", queued[1] and queued[1].name, "pane.paste")
+expect("the paste outside omp asks Rex for nothing more", #queued + #sent, 1)
+
+print("rex paste: ok")

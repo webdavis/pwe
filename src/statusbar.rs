@@ -1,6 +1,7 @@
 pub mod badge;
 pub mod colours;
 pub mod counts;
+pub mod layout;
 pub mod machine;
 pub mod meter;
 pub mod pieces;

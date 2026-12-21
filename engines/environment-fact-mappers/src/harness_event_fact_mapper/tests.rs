@@ -322,3 +322,16 @@ fn a_wait_left_open_when_the_agent_ended_does_not_keep_its_next_run_blocked() {
         Some(&fact("01a2", "agent.state", text("working"), 6_400))
     );
 }
+
+#[test]
+fn a_session_whose_first_report_is_not_numbered_1_is_missing_the_reports_before_it() {
+    let inspection = map(&line(3, 6_000, "01a2", r#""event":"agent_start""#));
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            hole("01a2", 1, 2, 6_000),
+            fact("01a2", "agent.state", text("working"), 6_000),
+        ]
+    );
+}

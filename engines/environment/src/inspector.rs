@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use crate::{EnvironmentFact, FactIdentity, FailureKind};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -22,3 +25,14 @@ impl<F: Fn() -> Inspection> EnvironmentInspector for F {
         self()
     }
 }
+
+impl std::fmt::Display for InspectionFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.identity {
+            Some(identity) => write!(formatter, "{}: {}", identity.key, self.message),
+            None => write!(formatter, "{}", self.message),
+        }
+    }
+}
+
+impl std::error::Error for InspectionFailure {}

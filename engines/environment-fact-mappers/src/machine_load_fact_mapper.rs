@@ -3,7 +3,7 @@ mod tests;
 
 use crate::machine;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, Inspection,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, InspectionFailure,
 };
 use std::time::SystemTime;
 
@@ -30,7 +30,11 @@ impl EnvironmentFactMapper for MachineLoadEnvironmentFactMapper {
         Some(machine::identity(KEY))
     }
 
-    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<environment::EnvironmentFact>, InspectionFailure> {
         let numbers: Vec<f64> = answer
             .split_whitespace()
             .filter_map(|word| word.parse().ok())
@@ -44,6 +48,6 @@ impl EnvironmentFactMapper for MachineLoadEnvironmentFactMapper {
             ]),
             _ => None,
         };
-        machine::inspection(KEY, pieces, observed, "sysctl vm.loadavg")
+        machine::fact_or_failure(KEY, pieces, observed, "sysctl vm.loadavg")
     }
 }

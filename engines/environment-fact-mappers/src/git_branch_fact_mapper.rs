@@ -3,7 +3,7 @@ mod tests;
 
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
-    FactValue, Inspection, Subject,
+    FactValue, InspectionFailure, Subject,
 };
 use std::time::SystemTime;
 
@@ -36,21 +36,22 @@ impl EnvironmentFactMapper for GitBranchEnvironmentFactMapper {
         })
     }
 
-    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         let branch = answer.trim();
-        Inspection {
-            facts: self
-                .sole_identity()
-                .filter(|_| !branch.is_empty())
-                .map(|identity| EnvironmentFact {
-                    identity,
-                    value: FactValue::Text(branch.to_string()),
-                    observed,
-                    since: None,
-                })
-                .into_iter()
-                .collect(),
-            failures: vec![],
-        }
+        Ok(self
+            .sole_identity()
+            .filter(|_| !branch.is_empty())
+            .map(|identity| EnvironmentFact {
+                identity,
+                value: FactValue::Text(branch.to_string()),
+                observed,
+                since: None,
+            })
+            .into_iter()
+            .collect())
     }
 }

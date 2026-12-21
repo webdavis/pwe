@@ -1,7 +1,7 @@
 use super::ExternalEnvironmentInspector;
 use crate::{
     EnvironmentClient, EnvironmentFact, EnvironmentFactMapper, EnvironmentInspector, FactIdentity,
-    FactValue, FailureKind, Inspection, InspectionFailure, SourceFailure, Subject,
+    FactValue, FailureKind, InspectionFailure, SourceFailure, Subject,
 };
 use std::cell::Cell;
 use std::time::{Duration, SystemTime};
@@ -25,7 +25,11 @@ impl EnvironmentFactMapper for AnswerFactMapper {
         Some(answer())
     }
 
-    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         mapped(answer, observed)
     }
 }
@@ -43,20 +47,13 @@ fn answer() -> FactIdentity {
     }
 }
 
-fn mapped(text: &str, observed: SystemTime) -> Inspection {
-    Inspection {
-        facts: vec![EnvironmentFact {
-            identity: answer(),
-            value: FactValue::Text(text.to_string()),
-            observed,
-            since: None,
-        }],
-        failures: vec![InspectionFailure {
-            identity: None,
-            kind: FailureKind::Unreadable,
-            message: format!("half of {text} was unreadable"),
-        }],
-    }
+fn mapped(text: &str, observed: SystemTime) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+    Ok(vec![EnvironmentFact {
+        identity: answer(),
+        value: FactValue::Text(text.to_string()),
+        observed,
+        since: None,
+    }])
 }
 
 fn client_answering(answer: &str) -> ClientSpy {
@@ -79,7 +76,7 @@ fn inspect_fetches_from_its_client_once() {
     let client = client_answering("");
     let sut = make_sut(&client);
 
-    sut.inspect();
+    let _ = sut.inspect();
 
     assert_eq!(client.fetches.get(), 1);
 }
@@ -107,13 +104,12 @@ fn inspect_reports_a_failure_of_its_client_with_its_kind_and_the_fact_its_mapper
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
-        vec![InspectionFailure {
+        inspection,
+        Err(InspectionFailure {
             identity: Some(answer()),
             kind: FailureKind::Unavailable,
             message: "git: not found".to_string(),
-        }]
+        })
     );
 }

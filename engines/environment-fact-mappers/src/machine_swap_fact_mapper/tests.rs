@@ -1,6 +1,6 @@
 use super::MachineSwapEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
     InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
@@ -22,21 +22,18 @@ fn map_reads_the_swap_sysctl_printed_as_bytes_in_all_and_in_use() {
 
     assert_eq!(
         inspection,
-        Inspection {
-            facts: vec![EnvironmentFact {
-                identity: swap(),
-                value: FactValue::Pieces(BTreeMap::from([
-                    (
-                        "total_bytes".to_string(),
-                        FactValue::Number(7_516_192_768.0)
-                    ),
-                    ("used_bytes".to_string(), FactValue::Number(5_965_810_237.0)),
-                ])),
-                observed: SystemTime::UNIX_EPOCH,
-                since: None,
-            }],
-            failures: vec![],
-        }
+        Ok(vec![EnvironmentFact {
+            identity: swap(),
+            value: FactValue::Pieces(BTreeMap::from([
+                (
+                    "total_bytes".to_string(),
+                    FactValue::Number(7_516_192_768.0)
+                ),
+                ("used_bytes".to_string(), FactValue::Number(5_965_810_237.0)),
+            ])),
+            observed: SystemTime::UNIX_EPOCH,
+            since: None,
+        }])
     );
 }
 
@@ -54,12 +51,12 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_swap_of_this_machine() {
             Some(swap())
         );
         assert_eq!(
-            inspection.failures,
-            vec![InspectionFailure {
+            inspection,
+            Err(InspectionFailure {
                 identity: Some(swap()),
                 kind: FailureKind::Unreadable,
                 message: "sysctl vm.swapusage: unreadable answer".to_string(),
-            }],
+            }),
             "{answer}"
         );
     }

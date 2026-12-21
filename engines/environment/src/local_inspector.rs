@@ -3,7 +3,7 @@ mod tests;
 
 use crate::{
     EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentMemory,
-    EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue, Inspection,
+    EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue,
     InspectionFailure, SaveFailure, SavedFact,
 };
 use std::collections::HashMap;
@@ -16,25 +16,19 @@ pub struct LocalEnvironmentInspector<'a> {
 }
 
 impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
-    fn inspect(&self) -> Inspection {
+    fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         let now = (self.current_time)();
         match self.store.retrieve() {
-            Ok(saved) => Inspection {
-                facts: saved
-                    .into_iter()
-                    .filter(|saved| self.policy.allows(saved.observed, now))
-                    .map(held)
-                    .collect(),
-                failures: vec![],
-            },
-            Err(failure) => Inspection {
-                facts: vec![],
-                failures: vec![InspectionFailure {
-                    identity: None,
-                    kind: failure.kind,
-                    message: failure.message,
-                }],
-            },
+            Ok(saved) => Ok(saved
+                .into_iter()
+                .filter(|saved| self.policy.allows(saved.observed, now))
+                .map(held)
+                .collect()),
+            Err(failure) => Err(InspectionFailure {
+                identity: None,
+                kind: failure.kind,
+                message: failure.message,
+            }),
         }
     }
 }

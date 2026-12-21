@@ -11,12 +11,9 @@ pub struct EnvironmentInspectorFactGathererAdapter<'a> {
 
 impl FactGatherer for EnvironmentInspectorFactGathererAdapter<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        let inspection = self.inspector.inspect();
-        let failures = inspection
-            .failures
-            .into_iter()
-            .map(|failure| Box::new(failure) as Box<dyn Error>)
-            .collect();
-        (inspection.facts, failures)
+        match self.inspector.inspect() {
+            Ok(facts) => (facts, vec![]),
+            Err(failure) => (vec![], vec![Box::new(failure)]),
+        }
     }
 }

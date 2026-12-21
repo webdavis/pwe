@@ -1,6 +1,6 @@
 use super::{encode, encode_history};
 use environment::{
-    EnvironmentFact, FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure, Subject,
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -20,13 +20,12 @@ fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
     }
 }
 
-fn encoded(inspection: Inspection) -> String {
-    let failures: Vec<Box<dyn Error>> = inspection
-        .failures
+fn encoded((facts, failures): (Vec<EnvironmentFact>, Vec<InspectionFailure>)) -> String {
+    let failures: Vec<Box<dyn Error>> = failures
         .into_iter()
         .map(|failure| Box::new(failure) as Box<dyn Error>)
         .collect();
-    encode(&inspection.facts, &failures)
+    encode(&facts, &failures)
 }
 
 fn failure(message: &str) -> InspectionFailure {
@@ -45,17 +44,17 @@ fn failure(message: &str) -> InspectionFailure {
 #[test]
 fn an_empty_inspection_is_a_versioned_object_with_no_facts_and_no_failures() {
     assert_eq!(
-        encoded(Inspection::default()),
+        encoded((vec![], vec![])),
         r#"{"version":1,"facts":[],"failures":[]}"#
     );
 }
 
 #[test]
 fn each_fact_carries_its_subject_its_key_its_value_and_when_it_was_observed() {
-    let inspection = Inspection {
-        facts: vec![fact("git.branch", "main", 1_500), fact("a", "b", 2)],
-        failures: vec![],
-    };
+    let inspection = (
+        vec![fact("git.branch", "main", 1_500), fact("a", "b", 2)],
+        vec![],
+    );
 
     assert_eq!(
         encoded(inspection),
@@ -70,13 +69,13 @@ fn each_fact_carries_its_subject_its_key_its_value_and_when_it_was_observed() {
 
 #[test]
 fn a_fact_that_says_when_its_value_began_carries_it_before_when_it_was_observed() {
-    let inspection = Inspection {
-        facts: vec![EnvironmentFact {
+    let inspection = (
+        vec![EnvironmentFact {
             since: Some(SystemTime::UNIX_EPOCH + Duration::from_millis(1_000)),
             ..fact("git.branch", "main", 1_500)
         }],
-        failures: vec![],
-    };
+        vec![],
+    );
 
     assert_eq!(
         encoded(inspection),
@@ -90,10 +89,10 @@ fn a_fact_that_says_when_its_value_began_carries_it_before_when_it_was_observed(
 
 #[test]
 fn each_failure_carries_its_message() {
-    let inspection = Inspection {
-        facts: vec![],
-        failures: vec![failure("git: not found"), failure("gh: no token")],
-    };
+    let inspection = (
+        vec![],
+        vec![failure("git: not found"), failure("gh: no token")],
+    );
 
     assert_eq!(
         encoded(inspection),
@@ -108,10 +107,10 @@ fn each_failure_carries_its_message() {
 
 #[test]
 fn quotes_backslashes_and_control_characters_are_escaped() {
-    let inspection = Inspection {
-        facts: vec![fact("a\"b", "c\\d\n", 0)],
-        failures: vec![failure("tab\tand\u{1}")],
-    };
+    let inspection = (
+        vec![fact("a\"b", "c\\d\n", 0)],
+        vec![failure("tab\tand\u{1}")],
+    );
 
     assert_eq!(
         encoded(inspection),
@@ -127,8 +126,8 @@ fn quotes_backslashes_and_control_characters_are_escaped() {
 
 #[test]
 fn the_saved_example_is_what_encode_writes() {
-    let inspection = Inspection {
-        facts: vec![
+    let inspection = (
+        vec![
             fact("git.branch", "feat/\"quoted\"", 1_765_670_400_000),
             EnvironmentFact {
                 value: FactValue::Pieces(BTreeMap::from([
@@ -148,7 +147,7 @@ fn the_saved_example_is_what_encode_writes() {
                 ..fact("", "failure", 1_765_670_400_000)
             },
         ],
-        failures: vec![
+        vec![
             failure("git: not a repository\n"),
             InspectionFailure {
                 identity: None,
@@ -174,7 +173,7 @@ fn the_saved_example_is_what_encode_writes() {
                 ..failure("")
             },
         ],
-    };
+    );
 
     assert_eq!(
         format!("{}\n", encoded(inspection)),

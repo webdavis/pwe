@@ -1,16 +1,16 @@
 use super::ScopedEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, InspectionFailure,
+    Subject,
 };
 use std::time::SystemTime;
 
 struct InspectorStub {
-    inspection: Inspection,
+    inspection: Result<Vec<EnvironmentFact>, InspectionFailure>,
 }
 
 impl EnvironmentInspector for InspectorStub {
-    fn inspect(&self) -> Inspection {
+    fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         self.inspection.clone()
     }
 }
@@ -43,7 +43,9 @@ fn fact(identity: FactIdentity) -> EnvironmentFact {
     }
 }
 
-fn inspect(inspection: Inspection) -> Inspection {
+fn inspect(
+    inspection: Result<Vec<EnvironmentFact>, InspectionFailure>,
+) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
     let inner = InspectorStub { inspection };
     let sut = ScopedEnvironmentInspector {
         inner: &inner,
@@ -55,12 +57,9 @@ fn inspect(inspection: Inspection) -> Inspection {
 
 #[test]
 fn inspect_returns_only_the_facts_about_subjects_in_its_scope() {
-    let inspection = inspect(Inspection {
-        facts: vec![fact(folder()), fact(session())],
-        failures: vec![],
-    });
+    let inspection = inspect(Ok(vec![fact(folder()), fact(session())]));
 
-    assert_eq!(inspection.facts, vec![fact(session())]);
+    assert_eq!(inspection, Ok(vec![fact(session())]));
 }
 
 #[test]
@@ -71,19 +70,12 @@ fn inspect_drops_a_failure_that_names_a_fact_outside_its_scope() {
         message: "not found".to_string(),
     };
 
-    let inspection = inspect(Inspection {
-        facts: vec![],
-        failures: vec![
-            failure(Some(folder())),
-            failure(Some(session())),
-            failure(None),
-        ],
-    });
-
+    assert_eq!(inspect(Err(failure(Some(folder())))), Ok(vec![]));
     assert_eq!(
-        inspection.failures,
-        vec![failure(Some(session())), failure(None)]
+        inspect(Err(failure(Some(session())))),
+        Err(failure(Some(session())))
     );
+    assert_eq!(inspect(Err(failure(None))), Err(failure(None)));
 }
 
 #[test]
@@ -94,10 +86,7 @@ fn inspect_returns_only_the_fact_its_scope_names() {
         ..session()
     };
     let inner = InspectorStub {
-        inspection: Inspection {
-            facts: vec![fact(other), fact(session())],
-            failures: vec![],
-        },
+        inspection: Ok(vec![fact(other), fact(session())]),
     };
     let sut = ScopedEnvironmentInspector {
         inner: &inner,
@@ -106,5 +95,5 @@ fn inspect_returns_only_the_fact_its_scope_names() {
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.facts, vec![fact(session())]);
+    assert_eq!(inspection, Ok(vec![fact(session())]));
 }

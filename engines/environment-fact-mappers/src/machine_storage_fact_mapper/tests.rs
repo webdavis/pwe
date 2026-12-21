@@ -1,6 +1,6 @@
 use super::MachineStorageEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
     InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
@@ -19,28 +19,25 @@ fn map_reads_the_volume_df_printed_as_bytes_in_all_free_and_in_use() {
 
     assert_eq!(
         inspection,
-        Inspection {
-            facts: vec![EnvironmentFact {
-                identity: named(),
-                value: FactValue::Pieces(BTreeMap::from([
-                    (
-                        "total_bytes".to_string(),
-                        FactValue::Number(994_610_155_520.0)
-                    ),
-                    (
-                        "available_bytes".to_string(),
-                        FactValue::Number(531_420_307_456.0)
-                    ),
-                    (
-                        "used_bytes".to_string(),
-                        FactValue::Number(463_189_848_064.0)
-                    ),
-                ])),
-                observed: SystemTime::UNIX_EPOCH,
-                since: None,
-            }],
-            failures: vec![],
-        }
+        Ok(vec![EnvironmentFact {
+            identity: named(),
+            value: FactValue::Pieces(BTreeMap::from([
+                (
+                    "total_bytes".to_string(),
+                    FactValue::Number(994_610_155_520.0)
+                ),
+                (
+                    "available_bytes".to_string(),
+                    FactValue::Number(531_420_307_456.0)
+                ),
+                (
+                    "used_bytes".to_string(),
+                    FactValue::Number(463_189_848_064.0)
+                ),
+            ])),
+            observed: SystemTime::UNIX_EPOCH,
+            since: None,
+        }])
     );
 }
 
@@ -58,12 +55,12 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_storage_of_this_machine(
             Some(named())
         );
         assert_eq!(
-            inspection.failures,
-            vec![InspectionFailure {
+            inspection,
+            Err(InspectionFailure {
                 identity: Some(named()),
                 kind: FailureKind::Unreadable,
                 message: "df: unreadable answer".to_string(),
-            }],
+            }),
             "{answer}"
         );
     }

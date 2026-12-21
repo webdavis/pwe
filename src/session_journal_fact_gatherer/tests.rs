@@ -1,7 +1,7 @@
 use super::SessionJournalFactGatherer;
 use environment::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FileReader, Inspection,
-    SourceFailure, Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, FileReader,
+    Inspection, InspectionFailure, SourceFailure, Subject,
 };
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
@@ -268,4 +268,36 @@ fn gather_reads_again_what_was_not_saved() {
 
     assert_eq!(first.len(), 3);
     assert_eq!(second, first);
+}
+
+#[test]
+fn gather_fails_and_reads_nothing_when_the_saved_position_cannot_be_read() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = || Inspection {
+        facts: vec![],
+        failures: vec![InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk full".to_string(),
+        }],
+    };
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![]);
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["saved facts: disk full"]
+    );
 }

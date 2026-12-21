@@ -49,8 +49,18 @@ impl FactGatherer for SessionJournalFactGatherer<'_> {
             let failure = format!("{}: not named for a session", self.file.display());
             return (vec![], vec![failure.into()]);
         };
-        let saved = self.saved.inspect().facts;
+        let saved = self.saved.inspect();
+        if !saved.failures.is_empty() {
+            let failures = saved.failures.into_iter();
+            return (
+                vec![],
+                failures
+                    .map(|failure| Box::new(failure) as Box<dyn Error>)
+                    .collect(),
+            );
+        }
         let position = saved
+            .facts
             .iter()
             .find(|fact| {
                 fact.identity.subject == *session && fact.identity.key == "journal.read_position"

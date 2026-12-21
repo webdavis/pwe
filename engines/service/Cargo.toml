@@ -4,4 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+fact-gatherers = { path = "../fact-gatherers" }
+
+[dev-dependencies]
 environment = { path = "../environment" }

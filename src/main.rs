@@ -181,7 +181,9 @@ fn main() -> ExitCode {
         };
         let recording = || remembered.save(reported.inspect());
         EnvironmentMonitor {
-            inspector: &recording,
+            gatherer: &EnvironmentInspectorFactGathererAdapter {
+                inspector: &recording,
+            },
             trigger: &journal_changed,
             log: &StderrInspectionFailureLog,
         }
@@ -203,7 +205,9 @@ fn main() -> ExitCode {
         };
         let recording = || recent.save(github.inspect());
         EnvironmentMonitor {
-            inspector: &recording,
+            gatherer: &EnvironmentInspectorFactGathererAdapter {
+                inspector: &recording,
+            },
             trigger: &IntervalInspectionTrigger::EVERY_FIFTEEN_SECONDS,
             log: &StderrInspectionFailureLog,
         }

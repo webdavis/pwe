@@ -327,6 +327,7 @@ name = "service"
 version = "0.1.0"
 dependencies = [
  "environment",
+ "fact-gatherers",
 ]
 
 [[package]]

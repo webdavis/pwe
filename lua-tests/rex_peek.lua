@@ -1,0 +1,60 @@
+local actions
+local opened
+local open_answer
+local open_failure
+
+rex = {
+  action = function(action)
+    actions[action.name] = action
+  end,
+  layout = {
+    block = function(block)
+      return { block = block }
+    end,
+  },
+  session = {
+    new_layer = function(arguments)
+      opened[#opened + 1] = arguments
+      return open_answer, open_failure
+    end,
+  },
+}
+
+local function load_with(options)
+  actions = {}
+  opened = {}
+  open_answer = { layer_id = "layer:peek", block_ids = { "block:peek" } }
+  open_failure = nil
+  assert(loadfile("rex/peek.lua"))(options, "/Users/me/.cargo/bin/pwe")
+end
+
+local function peek()
+  return actions.pwe_peek.run({ session_id = "session:pressed", block_id = "block:pressed" })
+end
+
+local expect = dofile("lua-tests/support/expect.lua")
+
+load_with({})
+expect("the peek is an action named for pwe", actions.pwe_peek and actions.pwe_peek.title, "pwe: Peek")
+peek()
+local layer = opened[1]
+expect("the peek opens one layer", #opened, 1)
+expect("the layer opens in the pressed session", layer.session_id, "session:pressed")
+expect(
+  "the layer sits in the middle of the window",
+  table.concat(layer.bounds, " "),
+  table.concat({ 0.15, 0.2, 0.7, 0.6 }, " ")
+)
+expect("the layer takes focus", layer.focus, true)
+local block = layer.layout.block
+expect("the layer holds a terminal", block.flavor, "com.superlogical.terminal.shell")
+expect("the terminal runs no login shell", block.options.shell, "none")
+local command = block.options.command
+expect("the terminal runs pwe", command[#command], "/Users/me/.cargo/bin/pwe")
+expect(
+  "pwe prints its detail at the terminal's width, then waits for a key",
+  command[3],
+  '"$0" statusbar --detail --width "$(tput cols)"; read -rsn1'
+)
+
+print("rex peek: ok")

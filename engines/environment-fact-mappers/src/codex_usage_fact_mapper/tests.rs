@@ -348,3 +348,25 @@ fn the_client_gives_codex_ten_seconds_to_answer() {
 
     assert_eq!(client.within, Duration::from_secs(10));
 }
+
+#[test]
+fn codex_reports_facts_about_codex_accounts_only() {
+    let about = |subject: Subject| FactIdentity {
+        subject,
+        key: "quota.5h".to_string(),
+    };
+    let account = |provider: &str| Subject::Account {
+        provider: provider.to_string(),
+        account: "me@example.com".to_string(),
+    };
+
+    assert_eq!(
+        [
+            about(account("openai-codex")),
+            about(account("anthropic")),
+            about(Subject::Machine),
+        ]
+        .map(|identity| CodexUsageEnvironmentFactMapper::reports(&identity)),
+        [true, false, false]
+    );
+}

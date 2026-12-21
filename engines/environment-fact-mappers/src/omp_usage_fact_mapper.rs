@@ -92,13 +92,16 @@ fn listed<'a>(answer: &'a Value, list: &str) -> impl Iterator<Item = &'a Value> 
 }
 
 fn named(account: &Value) -> Option<String> {
-    Some(format!(
-        "the {} account {}",
-        account.get("provider")?.as_str()?,
-        ["email", "accountId"]
+    let provider = account.get("provider")?.as_str()?;
+    Some(
+        match ["email", "accountId"]
             .iter()
-            .find_map(|name| account.get(name)?.as_str())?
-    ))
+            .find_map(|name| account.get(name)?.as_str())
+        {
+            Some(name) => format!("the {provider} account {name}"),
+            None => format!("an unnamed {provider} account"),
+        },
+    )
 }
 
 fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {

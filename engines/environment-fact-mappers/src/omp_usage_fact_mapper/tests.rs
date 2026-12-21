@@ -328,3 +328,22 @@ fn an_account_omp_lists_without_an_email_is_named_by_its_account_id() {
         )]
     );
 }
+
+#[test]
+fn an_account_omp_lists_without_an_email_or_an_account_id_is_said_to_be_unnamed() {
+    let answer = with(
+        &answer(vec![]),
+        "accountsWithoutUsage",
+        json!([{"provider": "anthropic", "type": "api_key"}]),
+    );
+
+    let (_, failures) = mapped(&answer);
+
+    assert_eq!(
+        failures,
+        vec![failure(
+            FailureKind::Unavailable,
+            "omp usage --json: no usage for an unnamed anthropic account"
+        )]
+    );
+}

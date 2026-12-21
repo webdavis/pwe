@@ -25,3 +25,13 @@ fn a_loads_share_is_its_one_minute_load_per_core() {
 
     assert_eq!(load.share().percent, 26.0);
 }
+
+#[test]
+fn a_share_of_95_percent_or_more_is_critical() {
+    let disk = Amount {
+        used: 960.0,
+        total: 1_000.0,
+    };
+
+    assert_eq!(disk.share().severity, Severity::Critical);
+}

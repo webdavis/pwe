@@ -696,6 +696,32 @@ fn service_run_does_not_ask_codex_when_omp_gave_codex_usage_whatever_failed_for_
 }
 
 #[test]
+fn service_run_saves_the_usage_codex_reports_beside_claude_usage_when_omp_lists_no_codex_account() {
+    let outside = Outside::new("codex-when-omp-lists-none");
+    outside.runner.answers("omp usage --json", Ok(OMP_USAGE));
+    outside.conversation.answers(Ok(CODEX_USAGE));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"anthropic","account":"me@example.com"},"#,
+            r#""key":"quota.5h","value":{"used_percent":42},"#,
+            r#""since_ms":1765670460000,"observed_ms":1765670460000}"#
+        )),
+        "{listed}"
+    );
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"openai-codex","account":"me@example.com"},"#,
+            r#""key":"quota.5h","#
+        )),
+        "{listed}"
+    );
+}
+
+#[test]
 fn service_run_logs_both_failures_and_the_saved_usage_still_shows_when_omp_and_codex_fail() {
     let outside = Outside::new("codex-and-omp-fail");
     outside

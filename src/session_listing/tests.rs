@@ -370,3 +370,29 @@ fn a_usage_report_that_could_not_be_used_leaves_the_state_known() {
     );
     assert_eq!(agents[0].state, State::Working);
 }
+
+#[test]
+fn a_journal_that_cannot_be_read_makes_the_agent_unknown_since_it_could_not_be_read() {
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+            observed_at(
+                with_pieces(
+                    saved("01a2", "journal.status", "", ago(20)),
+                    &[("state", "unreadable"), ("reason", "permission denied")],
+                ),
+                ago(1),
+            ),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (
+            unknown("its journal cannot be read: permission denied"),
+            ago(20)
+        )
+    );
+}

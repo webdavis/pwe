@@ -79,9 +79,20 @@ fn session_of(
             reason: format!("a report could not be used: {detail}"),
         });
     }
-    let cut_off = (!policy.allows(heard, now)).then(|| CutOff {
-        since: heard,
-        reason: "not heard from in too long".to_string(),
+    let unreadable = find(facts, "journal.status")
+        .filter(|_| piece_of(facts, "journal.status", "state").as_deref() == Some("unreadable"))
+        .map(|status| CutOff {
+            since: status.since,
+            reason: format!(
+                "its journal cannot be read: {}",
+                piece_of(facts, "journal.status", "reason").unwrap_or_default()
+            ),
+        });
+    let cut_off = unreadable.or_else(|| {
+        (!policy.allows(heard, now)).then(|| CutOff {
+            since: heard,
+            reason: "not heard from in too long".to_string(),
+        })
     });
     Some(Session {
         harness: harness.to_string(),

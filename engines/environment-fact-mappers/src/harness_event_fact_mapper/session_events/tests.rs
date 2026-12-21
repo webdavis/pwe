@@ -95,6 +95,29 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
 }
 
 #[test]
+fn a_session_that_started_saves_the_process_its_harness_runs_in() {
+    let inspection = map(&line(
+        1,
+        5_000,
+        "01a2",
+        r#""event":"session_start","folder":"/work","process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}"#,
+    ));
+
+    assert_eq!(
+        inspection.unwrap()[3..],
+        [fact(
+            "01a2",
+            "session.process",
+            FactValue::Pieces(BTreeMap::from([
+                ("pid".to_string(), FactValue::Number(4242.0)),
+                ("started".to_string(), text("Fri Dec 18 07:30:51 2026")),
+            ])),
+            5_000,
+        )]
+    );
+}
+
+#[test]
 fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at_shutdown() {
     let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
         + &line(2, 7_000, "01a2", r#""event":"agent_end","outcome":"done""#)

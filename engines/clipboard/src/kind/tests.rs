@@ -32,3 +32,12 @@ fn a_clipboard_that_holds_text_is_text() {
 
     assert_eq!(found, Kind::Text);
 }
+
+#[test]
+fn a_clipboard_that_holds_neither_is_other() {
+    let held = nothing();
+
+    let found = kind(held);
+
+    assert_eq!(found, Kind::Other);
+}

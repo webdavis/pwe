@@ -13,11 +13,15 @@ pub struct Held {
 pub enum Kind {
     Image,
     Text,
+    Other,
 }
 
 pub fn kind(held: Held) -> Kind {
-    match held.image {
-        true => Kind::Image,
-        false => Kind::Text,
+    match held {
+        Held { image: true, .. } => Kind::Image,
+        Held {
+            plain_text: true, ..
+        } => Kind::Text,
+        _ => Kind::Other,
     }
 }

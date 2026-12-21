@@ -1,4 +1,4 @@
-use super::{Missed, Said, Session, decide};
+use super::{CutOff, Missed, Said, Session, decide};
 use crate::State;
 use std::time::{Duration, SystemTime};
 
@@ -88,4 +88,21 @@ fn a_state_said_at_the_same_time_as_or_after_a_missed_report_is_kept() {
         ..session()
     });
     assert_eq!((agent.state, agent.since), (State::Working, at(80)));
+}
+
+#[test]
+fn an_agent_whose_reports_cannot_arrive_is_unknown_since_they_were_cut_off() {
+    let agent = decide(Session {
+        said: said(State::Working, 90, 80),
+        missed: vec![missed(95, "report 3 was not received")],
+        cut_off: Some(CutOff {
+            since: at(60),
+            reason: "its journal cannot be read: denied".to_string(),
+        }),
+        ..session()
+    });
+    assert_eq!(
+        (agent.state, agent.since),
+        (unknown("its journal cannot be read: denied"), at(60))
+    );
 }

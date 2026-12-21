@@ -20,3 +20,15 @@ fn a_clipboard_that_holds_only_an_image_is_an_image() {
 
     assert_eq!(found, Kind::Image);
 }
+
+#[test]
+fn a_clipboard_that_holds_text_is_text() {
+    let held = Held {
+        plain_text: true,
+        ..nothing()
+    };
+
+    let found = kind(held);
+
+    assert_eq!(found, Kind::Text);
+}

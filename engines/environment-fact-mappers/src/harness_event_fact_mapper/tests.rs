@@ -189,6 +189,23 @@ fn reports_missing_from_a_session_are_a_fact_on_it_from_when_the_next_report_rev
 }
 
 #[test]
+fn reports_missing_between_two_reads_are_a_fact_too() {
+    let mapper = HarnessEventEnvironmentFactMapper::default();
+    mapper.map(
+        &line(1, 6_000, "01a2", r#""event":"agent_start""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    let inspection = mapper.map(
+        &line(3, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(inspection.facts[0], hole("01a2", 2, 2, 6_100));
+    assert_eq!(inspection.failures, vec![]);
+}
+
+#[test]
 fn what_harnesses_report_is_about_sessions_and_accounts() {
     let reports = HarnessEventEnvironmentFactMapper::reports;
 

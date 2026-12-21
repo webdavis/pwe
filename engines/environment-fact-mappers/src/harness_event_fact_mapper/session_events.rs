@@ -1,12 +1,12 @@
 #[cfg(test)]
 mod tests;
 
-use super::Event;
+use super::{Event, Unusable};
 use environment::{EnvironmentFact, FactValue};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, String> {
+pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
     Ok(match event.text("event") {
         Some("session_start") => {
             let mut facts = vec![
@@ -49,10 +49,14 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, String> {
             Some("aborted") => vec![state(event, "idle")],
             Some("done") => vec![state(event, "done")],
             other => {
-                return Err(format!(
-                    "unknown outcome \"{}\" of agent_end",
-                    other.unwrap_or_default()
-                ));
+                return Err(Unusable {
+                    kind: "unknown_outcome",
+                    detail: format!(
+                        "unknown outcome \"{}\" of agent_end",
+                        other.unwrap_or_default()
+                    ),
+                    about_usage: false,
+                });
             }
         },
         Some("user_wait_start") => vec![state(event, "blocked"), wait(event)],
@@ -60,7 +64,13 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, String> {
         Some("session_shutdown") => {
             vec![event.fact("session.state", FactValue::Text("ended".to_string()))]
         }
-        other => return Err(format!("unknown event \"{}\"", other.unwrap_or_default())),
+        other => {
+            return Err(Unusable {
+                kind: "unknown_event",
+                detail: format!("unknown event \"{}\"", other.unwrap_or_default()),
+                about_usage: false,
+            });
+        }
     })
 }
 

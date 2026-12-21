@@ -54,7 +54,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
             let read = event
                 .ok_or_else(|| format!("unreadable line: {line}"))
                 .and_then(|event| {
-                    let mut facts = event.facts()?;
+                    let mut facts = event.facts().map_err(|unusable| unusable.detail)?;
                     facts.extend(waits.follow(&event));
                     Ok(facts)
                 });
@@ -69,6 +69,12 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
         }
         inspection
     }
+}
+
+struct Unusable {
+    kind: &'static str,
+    detail: String,
+    about_usage: bool,
 }
 
 struct Event {
@@ -120,20 +126,28 @@ impl Event {
         )
     }
 
-    fn facts(&self) -> Result<Vec<EnvironmentFact>, String> {
+    fn facts(&self) -> Result<Vec<EnvironmentFact>, Unusable> {
         let version = self.json.get("version").unwrap_or(&Value::Null);
         if version.as_u64() != Some(1) {
-            return Err(format!("unknown version {version}"));
+            return Err(Unusable {
+                kind: "unknown_version",
+                detail: format!("unknown version {version}"),
+                about_usage: false,
+            });
         }
         match self.text("event") {
             Some("usage") => usage_events::facts(self),
-            Some("report_failed") => Err(format!(
-                "{} session {} could not report {}: {}",
-                self.harness,
-                self.session,
-                self.json.get("failed_event").unwrap_or(&Value::Null),
-                self.json.get("error").unwrap_or(&Value::Null)
-            )),
+            Some("report_failed") => Err(Unusable {
+                kind: "report_failed",
+                detail: format!(
+                    "{} session {} could not report {}: {}",
+                    self.harness,
+                    self.session,
+                    self.json.get("failed_event").unwrap_or(&Value::Null),
+                    self.json.get("error").unwrap_or(&Value::Null)
+                ),
+                about_usage: self.text("failed_event") == Some("usage"),
+            }),
             _ => session_events::facts(self),
         }
     }

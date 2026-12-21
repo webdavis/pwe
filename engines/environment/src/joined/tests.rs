@@ -28,3 +28,13 @@ fn joined_keeps_a_saved_fact_no_fresh_fact_names() {
 
     assert_eq!(joined[0], saved[0]);
 }
+
+#[test]
+fn joined_keeps_when_a_value_began_and_takes_the_newer_observation_of_the_same_value() {
+    let joined = joined(
+        vec![fact("git.branch", "main", Some(5), 10)],
+        &[fact("git.branch", "main", None, 20)],
+    );
+
+    assert_eq!(joined, vec![fact("git.branch", "main", Some(5), 20)]);
+}

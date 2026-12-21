@@ -10,6 +10,10 @@ impl FactCachePolicy {
         max_age: Duration::from_secs(24 * 60 * 60),
     };
 
+    pub const FIVE_MINUTES: Self = Self {
+        max_age: Duration::from_secs(5 * 60),
+    };
+
     pub fn allows(&self, observed: SystemTime, now: SystemTime) -> bool {
         now.duration_since(observed).unwrap_or_default() <= self.max_age
     }

@@ -31,13 +31,13 @@ use std::time::Duration;
 
 const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
 
-pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause>;
+pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause> + Sync;
 
 pub struct CompositionRoot<'a> {
-    pub runner: &'a dyn CommandRunner,
-    pub reader: &'a dyn FileReader,
-    pub clock: &'a dyn Clock,
-    pub log: &'a dyn WatchLog,
+    pub runner: &'a (dyn CommandRunner + Sync),
+    pub reader: &'a (dyn FileReader + Sync),
+    pub clock: &'a (dyn Clock + Sync),
+    pub log: &'a (dyn WatchLog + Sync),
     pub interval_pause: &'a StartIntervalPause,
     pub pwe: Option<PathBuf>,
     pub home: Option<PathBuf>,
@@ -92,11 +92,10 @@ impl CompositionRoot<'_> {
             inspectors: &[&branch, &memory, &swap, &load, &storage],
         };
         let state = state_folder(self.xdg_state_home.as_deref(), home);
-        let facts = SQLiteFactStore::at(
-            state
-                .as_deref()
-                .map(|state| state.join("environment.sqlite")),
-        );
+        let saved = state
+            .as_deref()
+            .map(|state| state.join("environment.sqlite"));
+        let facts = SQLiteFactStore::at(saved.clone());
         let list = || {
             session_listing(
                 FactStore::retrieve(&facts),
@@ -129,32 +128,36 @@ impl CompositionRoot<'_> {
             inspector: &listed,
             history: &facts,
         };
-        let journals = JournalEnvironmentClient::new(
-            self.reader,
-            state.as_deref().map(|state| state.join("journal")),
-        );
-        let events = HarnessEventEnvironmentFactMapper::default();
-        let harnesses = ExternalEnvironmentInspector {
-            client: &journals,
-            mapper: &events,
-            clock: self.clock,
-        };
-        let reported = CompositeEnvironmentInspector {
-            inspectors: &[&harnesses],
-        };
-        let recording = SavingEnvironmentInspector {
-            inner: &reported,
-            store: &facts,
-        };
-        let pause = (self.interval_pause)(JOURNALS_READ_EVERY);
-        let watch = EnvironmentWatch {
-            inspector: &recording,
-            pause: pause.as_ref(),
-            log: self.log,
+        let record_harnesses = || {
+            let facts = SQLiteFactStore::at(saved.clone());
+            let journals = JournalEnvironmentClient::new(
+                self.reader,
+                state.as_deref().map(|state| state.join("journal")),
+            );
+            let events = HarnessEventEnvironmentFactMapper::default();
+            let harnesses = ExternalEnvironmentInspector {
+                client: &journals,
+                mapper: &events,
+                clock: self.clock,
+            };
+            let reported = CompositeEnvironmentInspector {
+                inspectors: &[&harnesses],
+            };
+            let recording = SavingEnvironmentInspector {
+                inner: &reported,
+                store: &facts,
+            };
+            let pause = (self.interval_pause)(JOURNALS_READ_EVERY);
+            EnvironmentWatch {
+                inspector: &recording,
+                pause: pause.as_ref(),
+                log: self.log,
+            }
+            .run();
         };
         let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
         let service = ServiceCommand {
-            watch: &watch,
+            watches: &[&record_harnesses],
             pwe: self.pwe.as_deref(),
             log: service_log.as_deref(),
         };

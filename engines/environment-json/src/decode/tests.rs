@@ -108,3 +108,15 @@ fn an_account_subject_names_its_provider_and_its_account_and_is_read_back() {
     assert_eq!(encode_subject(&subject), json);
     assert_eq!(decode_subject(json), Ok(subject));
 }
+
+#[test]
+fn a_pull_request_subject_names_its_repository_and_its_number_and_is_read_back() {
+    let subject = Subject::PullRequest {
+        repository: "example-owner/lantern".to_string(),
+        number: 25,
+    };
+    let json = r#"{"type":"pull_request","repository":"example-owner/lantern","number":25}"#;
+
+    assert_eq!(encode_subject(&subject), json);
+    assert_eq!(decode_subject(json), Ok(subject));
+}

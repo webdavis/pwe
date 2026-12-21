@@ -12,6 +12,12 @@ pub struct FactGathererWithFallbackComposite<'a> {
 
 impl FactGatherer for FactGathererWithFallbackComposite<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        self.primary.gather()
+        let (mut facts, mut failures) = self.primary.gather();
+        if !failures.is_empty() {
+            let (remembered, more) = self.fallback.gather();
+            facts.extend(remembered);
+            failures.extend(more);
+        }
+        (facts, failures)
     }
 }

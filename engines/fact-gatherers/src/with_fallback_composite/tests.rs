@@ -62,3 +62,18 @@ fn gather_returns_what_its_primary_gathered_without_asking_its_fallback() {
     assert_eq!(messages(&failures), Vec::<String>::new());
     assert_eq!(fallback.asked.get(), 0);
 }
+
+#[test]
+fn gather_adds_what_its_fallback_gathered_when_its_primary_failed_and_keeps_every_failure() {
+    let primary = gathering(&["partly"], &["no network"]);
+    let fallback = gathering(&["remembered"], &["disk gone"]);
+    let sut = FactGathererWithFallbackComposite {
+        primary: &primary,
+        fallback: &fallback,
+    };
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![fact("partly"), fact("remembered")]);
+    assert_eq!(messages(&failures), vec!["no network", "disk gone"]);
+}

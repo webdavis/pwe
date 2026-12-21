@@ -159,3 +159,15 @@ fn text(fact: &EnvironmentFact) -> Option<&str> {
 pub(crate) fn since(fact: &EnvironmentFact) -> SystemTime {
     fact.since.unwrap_or(fact.observed)
 }
+
+pub(crate) fn pid_and_start(value: &FactValue) -> Option<(u64, String)> {
+    let FactValue::Pieces(pieces) = value else {
+        return None;
+    };
+    match (pieces.get("pid"), pieces.get("started")) {
+        (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) => {
+            Some((*pid as u64, started.clone()))
+        }
+        _ => None,
+    }
+}

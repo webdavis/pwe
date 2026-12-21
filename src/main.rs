@@ -16,6 +16,7 @@ mod rex_command;
 mod rex_config;
 mod rex_session_start;
 mod service_command;
+mod service_state_fact_gatherer;
 mod session_journal_fact_gatherer;
 mod session_process_fact_gatherer;
 mod state_folder;

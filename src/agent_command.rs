@@ -2,7 +2,7 @@
 mod tests;
 
 use crate::agent_json::agent_json;
-use crate::agent_view::agent_view;
+use crate::agent_view::{agent_history_view, agent_view};
 use crate::command::{Answer, Command};
 use crate::printable::printable;
 use agent::Agent;
@@ -12,12 +12,16 @@ use std::time::SystemTime;
 const USAGE: &str = "  pwe agent list       List the coding agents running on this machine
   pwe agent list --output json
                        Print the coding agents as JSON
+  pwe agent history <session>
+                       Tell how one agent's state changed, oldest first
 ";
 
-const EXAMPLES: &str = "  pwe agent list\n  pwe agent list --output json\n";
+const EXAMPLES: &str =
+    "  pwe agent list\n  pwe agent list --output json\n  pwe agent history 01a2\n";
 
 pub struct AgentCommand<'a> {
     pub list: &'a dyn Fn() -> (Vec<Agent>, Vec<String>),
+    pub history: &'a dyn Fn(&str, SystemTime, SystemTime) -> (Vec<Agent>, Vec<String>),
     pub current_time: &'a dyn Fn() -> SystemTime,
     pub home: Option<&'a Path>,
 }
@@ -46,6 +50,11 @@ impl Command for AgentCommand<'_> {
                 let (agents, failures) = (self.list)();
                 let output = format!("{}\n", agent_json(&agents, &failures));
                 Some(answer(output, &failures))
+            }
+            ["history", session] => {
+                let now = (self.current_time)();
+                let (story, failures) = (self.history)(session, SystemTime::UNIX_EPOCH, now);
+                Some(answer(agent_history_view(&story, now), &failures))
             }
             _ => None,
         }

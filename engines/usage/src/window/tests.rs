@@ -56,3 +56,15 @@ fn a_window_not_read_for_more_than_a_quarter_of_an_hour_is_stale_with_its_age() 
         }
     );
 }
+
+#[test]
+fn a_window_whose_reset_time_has_come_is_stale_with_its_age() {
+    let reset = Window {
+        resets_at: Some(now()),
+        ..window(54.0, now() - MINUTE)
+    };
+
+    let reading = reading(&reset, now());
+
+    assert_eq!(reading.freshness, Freshness::Stale { age: MINUTE });
+}

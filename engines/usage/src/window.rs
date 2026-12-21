@@ -30,7 +30,9 @@ pub fn reading(window: &Window, now: SystemTime) -> Reading {
     let age = now.duration_since(window.read).unwrap_or_default();
     Reading {
         severity: severity(window.used_percent),
-        freshness: match age > STALE_AFTER {
+        freshness: match age > STALE_AFTER
+            || window.resets_at.is_some_and(|resets_at| resets_at <= now)
+        {
             true => Freshness::Stale { age },
             false => Freshness::Fresh,
         },

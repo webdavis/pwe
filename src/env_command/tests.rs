@@ -132,6 +132,24 @@ fn list_fetching_remote_prints_what_the_gatherer_that_asks_github_now_gathered()
 }
 
 #[test]
+fn list_with_r_prints_what_the_gatherer_that_asks_github_now_gathered() {
+    let saved = finding(vec![], &[]);
+    let remote = finding(vec![branch()], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = EnvCommand {
+        list: &saved,
+        list_fetching_remote: &remote,
+        history: &history,
+        current_time: &now,
+    };
+
+    let answer = sut.run(&["list", "-r", "--output", "json"]).unwrap();
+
+    assert_eq!(answer.output, BRANCH_JSON);
+    assert_eq!(answer.exit_code, 0);
+}
+
+#[test]
 fn list_prints_each_failure_as_its_message_and_as_an_error_line_and_exits_1() {
     let gatherer = finding(vec![], &["git: not found", "gh: no token"]);
     let history = history_of(Ok(vec![]));

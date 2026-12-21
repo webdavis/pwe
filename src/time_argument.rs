@@ -17,7 +17,11 @@ fn before(text: &str, now: SystemTime) -> Option<SystemTime> {
         'w' => 604_800,
         _ => return None,
     };
-    let count: u64 = text[..end].parse().ok()?;
+    let digits = &text[..end];
+    if !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let count: u64 = digits.parse().ok()?;
     now.checked_sub(Duration::from_secs(count.checked_mul(seconds)?))
 }
 

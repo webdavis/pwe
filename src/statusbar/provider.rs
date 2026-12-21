@@ -57,7 +57,9 @@ pub fn provider_badge(
         if fields.len() > 1 {
             fields.push(BETWEEN_WINDOWS);
         }
-        if is_stale(quota.observed, now) {
+        let resets_at =
+            number(quota, "resets_at_ms").map(|resets_at| from_milliseconds(resets_at as u64));
+        if is_stale(quota.observed, now) || resets_at.is_some_and(|resets_at| resets_at <= now) {
             fields.push(muted(window));
             fields.push(muted(&format!("stale {}", age(now, quota.observed))));
             continue;
@@ -65,8 +67,7 @@ pub fn provider_badge(
         fields.push(label(window, provider.colour));
         fields.push(meter_line(used, provider.colour));
         fields.push(figure(&format!("{}%", used.round()), FIGURE));
-        if let Some(resets_at) = number(quota, "resets_at_ms") {
-            let resets_at = from_milliseconds(resets_at as u64);
+        if let Some(resets_at) = resets_at {
             fields.push(secondary(&format!("{RESET}{}", age(resets_at, now))));
         }
     }

@@ -193,3 +193,22 @@ fn runs_nothing_for_a_process_reported_without_its_pieces() {
     assert_eq!(gather(saved, &runner), []);
     assert!(runner.ran.borrow().is_empty());
 }
+
+#[test]
+fn runs_nothing_for_a_process_reported_without_when_it_started() {
+    let runner = runner();
+    let saved = vec![
+        fact("01a2", "session.state", text("live")),
+        fact(
+            "01a2",
+            "session.process",
+            FactValue::Pieces(BTreeMap::from([(
+                "pid".to_string(),
+                FactValue::Number(4242.0),
+            )])),
+        ),
+    ];
+
+    assert_eq!(gather(saved, &runner), []);
+    assert!(runner.ran.borrow().is_empty());
+}

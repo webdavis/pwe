@@ -11,7 +11,7 @@ use environment::{
 use open_waits::OpenWaits;
 use serde_json::Value;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::SystemTime;
 
 #[derive(Default)]
@@ -43,16 +43,9 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                     event.sequence,
                 );
                 if let Some(last) = last.filter(|last| event.sequence > last + 1) {
-                    inspection.failures.push(InspectionFailure {
-                        identity: None,
-                        kind: FailureKind::Lost,
-                        message: format!(
-                            "journal: session {} lost events {} to {}",
-                            event.session,
-                            last + 1,
-                            event.sequence - 1
-                        ),
-                    });
+                    inspection
+                        .facts
+                        .push(event.hole(last + 1, event.sequence - 1));
                 }
             }
             let read = event
@@ -112,6 +105,16 @@ impl Event {
             observed: self.observed,
             since: None,
         }
+    }
+
+    fn hole(&self, first: u64, last: u64) -> EnvironmentFact {
+        self.fact(
+            "journal.hole",
+            FactValue::Pieces(BTreeMap::from([
+                ("first".to_string(), FactValue::Number(first as f64)),
+                ("last".to_string(), FactValue::Number(last as f64)),
+            ])),
+        )
     }
 
     fn facts(&self) -> Result<Vec<EnvironmentFact>, String> {

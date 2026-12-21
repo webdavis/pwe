@@ -1,0 +1,49 @@
+import type { HarnessEvent } from "./harness-event.ts";
+
+export interface OmpSession {
+  id: string;
+  folder: string;
+  agent?: { kind: "main" | "sub"; id: string };
+  parentSessionFile?: string;
+}
+
+export interface OmpPayload {
+  toolCallId?: string;
+  toolName?: string;
+  args?: unknown;
+  isError?: boolean;
+}
+
+export function toHarnessEvent(name: string, payload: OmpPayload, session: OmpSession): HarnessEvent | undefined {
+  if (name === "agent_start" || name === "agent_end" || name === "session_shutdown")
+    return { session: session.id, event: name };
+  if (name === "session_start") return sessionStart(session);
+  if (name !== "tool_execution_start" && name !== "tool_execution_end") return undefined;
+  const call = payload.toolCallId;
+  const tool = payload.toolName;
+  if (typeof call !== "string" || typeof tool !== "string")
+    return {
+      session: session.id,
+      event: "report_failed",
+      failed_event: name,
+      error: "omp gave no tool call id or tool name",
+    };
+  if (name === "tool_execution_start") return toolStart(call, tool, payload, session);
+  return { session: session.id, event: name, call, tool, failed: payload.isError === true };
+}
+
+function sessionStart(session: OmpSession): HarnessEvent {
+  const event: HarnessEvent = { session: session.id, event: "session_start", folder: session.folder };
+  if (session.agent?.kind !== "sub") return event;
+  event.agent = session.agent.id;
+  const parent = session.parentSessionFile?.match(/_([^_/]+)\.jsonl$/)?.[1];
+  if (parent) event.parent = parent;
+  return event;
+}
+
+function toolStart(call: string, tool: string, payload: OmpPayload, session: OmpSession): HarnessEvent {
+  const event: HarnessEvent = { session: session.id, event: "tool_execution_start", call, tool };
+  const command = (payload.args as { command?: unknown } | undefined)?.command;
+  if (payload.toolName === "bash" && typeof command === "string") event.command = command;
+  return event;
+}

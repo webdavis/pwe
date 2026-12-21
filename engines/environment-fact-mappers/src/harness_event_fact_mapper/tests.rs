@@ -458,3 +458,43 @@ fn a_line_it_cannot_read_with_no_report_around_it_takes_the_time_it_was_read() {
     );
     assert_eq!(inspection.failures, vec![]);
 }
+
+#[test]
+fn it_says_the_number_of_the_last_report_it_read_from_its_journal() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    let before = sut.last_report();
+    sut.map(
+        &(line(1, 6_000, "01a2", r#""event":"agent_start""#)
+            + &line(2, 6_100, "01a2", r#""event":"agent_start""#)),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(before, None);
+    assert_eq!(sut.last_report(), Some(2));
+}
+
+#[test]
+fn told_the_last_report_already_read_it_expects_the_one_after_it() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    sut.continue_after(Some(1));
+
+    let inspection = sut.map(
+        &line(3, 6_100, "01a2", r#""event":"agent_start""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(inspection.facts[0], hole("01a2", 2, 2, 6_100));
+}
+
+#[test]
+fn told_no_report_was_read_it_forgets_the_last_one() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    sut.map(
+        &line(1, 6_000, "01a2", r#""event":"agent_start""#),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    sut.continue_after(None);
+
+    assert_eq!(sut.last_report(), None);
+}

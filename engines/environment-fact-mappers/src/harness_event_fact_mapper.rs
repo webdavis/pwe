@@ -24,17 +24,41 @@ pub struct HarnessEventEnvironmentFactMapper {
 
 impl HarnessEventEnvironmentFactMapper {
     pub fn of_journal(file_name: &str) -> Self {
-        let journal = file_name
+        Self {
+            journal: Self::session_of(file_name),
+            ..Self::default()
+        }
+    }
+
+    pub fn session_of(file_name: &str) -> Option<Subject> {
+        file_name
             .strip_suffix(".jsonl")
             .and_then(|name| name.split_once('-'))
             .map(|(harness, session)| Subject::Session {
                 harness: harness.to_string(),
                 session: session.to_string(),
-            });
-        Self {
-            journal,
-            ..Self::default()
-        }
+            })
+    }
+
+    pub fn last_report(&self) -> Option<u64> {
+        let Some(Subject::Session { harness, session }) = &self.journal else {
+            return None;
+        };
+        self.numbered
+            .borrow()
+            .get(&(harness.clone(), session.clone()))
+            .copied()
+    }
+
+    pub fn continue_after(&self, report: Option<u64>) {
+        let Some(Subject::Session { harness, session }) = &self.journal else {
+            return;
+        };
+        let journal = (harness.clone(), session.clone());
+        match report {
+            Some(report) => self.numbered.borrow_mut().insert(journal, report),
+            None => self.numbered.borrow_mut().remove(&journal),
+        };
     }
 
     pub fn reports(subject: &Subject) -> bool {

@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentRecord, FactCachePolicy,
-    FactChange, FactIdentity, FactStore, FactValue, FailureKind, InspectionFailure, SaveFailure,
-    SavedFact, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentMemory,
+    EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue,
+    FailureKind, InspectionFailure, SaveFailure, SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -29,6 +29,11 @@ impl FactStore for StoreStub {
         _until: SystemTime,
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         Ok(vec![])
+    }
+
+    fn retrieve_newest(&self, identity: &FactIdentity) -> Result<Option<SavedFact>, SourceFailure> {
+        let saved = self.saved.clone()?;
+        Ok(saved.into_iter().rfind(|saved| saved.identity == *identity))
     }
 }
 
@@ -59,6 +64,13 @@ impl FactStore for StoreSpy {
         _until: SystemTime,
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         Ok(vec![])
+    }
+
+    fn retrieve_newest(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Option<SavedFact>, SourceFailure> {
+        Ok(None)
     }
 }
 
@@ -318,6 +330,13 @@ impl FactStore for StoreFake {
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         Ok(vec![])
     }
+
+    fn retrieve_newest(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Option<SavedFact>, SourceFailure> {
+        Ok(None)
+    }
 }
 
 fn open(number: u64, observed: SystemTime) -> EnvironmentFact {
@@ -378,6 +397,13 @@ impl FactStore for BetweenSpy {
     ) -> Result<Vec<SavedFact>, SourceFailure> {
         self.asked.borrow_mut().push((since, until));
         self.held.clone()
+    }
+
+    fn retrieve_newest(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Option<SavedFact>, SourceFailure> {
+        Ok(None)
     }
 }
 
@@ -468,4 +494,48 @@ fn as_a_record_it_fails_with_what_kept_its_store_from_saving() {
             })
         );
     }
+}
+
+#[test]
+fn recall_returns_the_saved_fact_of_the_identity_it_is_asked_for_with_when_it_began() {
+    let store = StoreStub {
+        saved: Ok(vec![saved("git.branch", 950), saved("git.head", 990)]),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.recall(&identity("git.head")),
+        Ok(Some(held_since(at(1), fact("git.head", 990))))
+    );
+    assert_eq!(sut.recall(&identity("git.tag")), Ok(None));
+}
+
+#[test]
+fn recall_of_a_saved_fact_older_than_its_policy_allows_is_nothing() {
+    let store = StoreStub {
+        saved: Ok(vec![saved("git.branch", 800)]),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(sut.recall(&identity("git.branch")), Ok(None));
+}
+
+#[test]
+fn recall_fails_with_what_kept_its_store_from_being_read() {
+    let store = StoreStub {
+        saved: Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk full".to_string(),
+        }),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.recall(&identity("git.branch")),
+        Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk full".to_string(),
+        })
+    );
 }

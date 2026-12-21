@@ -19,6 +19,14 @@ impl<'a> SessionJournalEnvironmentClient<'a> {
             read: Cell::new(0),
         }
     }
+
+    pub fn resume_at(&self, position: u64) {
+        self.read.set(position);
+    }
+
+    pub fn position(&self) -> u64 {
+        self.read.get()
+    }
 }
 
 impl EnvironmentClient for SessionJournalEnvironmentClient<'_> {

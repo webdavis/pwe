@@ -6,6 +6,7 @@ mod failure_log_change_decorator;
 mod log_decorator;
 mod per_file_composite;
 mod record_decorator;
+mod status_decorator;
 mod with_fallback_composite;
 
 pub use composite::FactGathererComposite;
@@ -16,4 +17,5 @@ pub use failure_log_change_decorator::FailureLogChangeDecorator;
 pub use log_decorator::FactGathererLogDecorator;
 pub use per_file_composite::{FactGathererPerFileComposite, StartFactGatherer};
 pub use record_decorator::FactGathererRecordDecorator;
+pub use status_decorator::FactGathererStatusDecorator;
 pub use with_fallback_composite::FactGathererWithFallbackComposite;

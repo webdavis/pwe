@@ -582,7 +582,7 @@ fn env_list_lists_the_pull_requests_the_service_saved() {
     outside.runner.answers(
         "gh",
         Ok(include_str!(
-            "../../engines/environment-queries/src/github_pull_request_fact_mapper/pull_requests.json"
+            "../../engines/environment-fact-mappers/src/github_pull_request_fact_mapper/pull_requests.json"
         )),
     );
 

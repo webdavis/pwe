@@ -27,19 +27,19 @@ name = "environment"
 version = "0.1.0"
 
 [[package]]
-name = "environment-json"
-version = "0.1.0"
-dependencies = [
- "environment",
- "serde_json",
-]
-
-[[package]]
-name = "environment-queries"
+name = "environment-fact-mappers"
 version = "0.1.0"
 dependencies = [
  "environment",
  "environment-json",
+ "serde_json",
+]
+
+[[package]]
+name = "environment-json"
+version = "0.1.0"
+dependencies = [
+ "environment",
  "serde_json",
 ]
 
@@ -130,8 +130,8 @@ version = "0.1.0"
 dependencies = [
  "agent",
  "environment",
+ "environment-fact-mappers",
  "environment-json",
- "environment-queries",
  "rusqlite",
  "serde_json",
 ]

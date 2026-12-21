@@ -150,6 +150,34 @@ fn list_with_r_prints_what_the_gatherer_that_asks_github_now_gathered() {
 }
 
 #[test]
+fn list_fetching_remote_takes_the_flag_before_or_after_the_output_format() {
+    let saved = finding(vec![], &[]);
+    let remote = finding(vec![branch()], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = EnvCommand {
+        list: &saved,
+        list_fetching_remote: &remote,
+        history: &history,
+        current_time: &now,
+    };
+
+    for words in [
+        ["list", "--fetch-remote", "--output", "json"],
+        ["list", "--output", "json", "--fetch-remote"],
+        ["list", "-r", "--output", "json"],
+        ["list", "--output", "json", "-r"],
+    ] {
+        let answer = sut.run(&words);
+
+        assert_eq!(
+            answer.map(|answer| answer.output),
+            Some(BRANCH_JSON.to_string()),
+            "{words:?}"
+        );
+    }
+}
+
+#[test]
 fn list_prints_each_failure_as_its_message_and_as_an_error_line_and_exits_1() {
     let gatherer = finding(vec![], &["git: not found", "gh: no token"]);
     let history = history_of(Ok(vec![]));

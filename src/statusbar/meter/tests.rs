@@ -19,3 +19,8 @@ fn a_reading_halfway_between_two_steps_rounds_up() {
 fn a_reading_just_above_nothing_shows_a_half_step() {
     assert_eq!(meter(1.0), ("╸".to_string(), "━━━━━".to_string()));
 }
+
+#[test]
+fn a_reading_of_nothing_leaves_the_meter_empty() {
+    assert_eq!(meter(0.0), (String::new(), "━━━━━━".to_string()));
+}

@@ -1,30 +1,33 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{EnvironmentInspector, InspectionFailure};
+use fact_gatherers::FactGatherer;
+use std::error::Error;
 
 pub trait InspectionTrigger {
     fn wait(&self) -> bool;
 }
 
 pub trait InspectionFailureLog {
-    fn record(&self, failures: &[InspectionFailure]);
+    fn record(&self, failures: &[Box<dyn Error>]);
 }
 
 pub struct EnvironmentMonitor<'a> {
-    pub inspector: &'a dyn EnvironmentInspector,
+    pub gatherer: &'a dyn FactGatherer,
     pub trigger: &'a dyn InspectionTrigger,
     pub log: &'a dyn InspectionFailureLog,
 }
 
 impl EnvironmentMonitor<'_> {
     pub fn run(&self) {
-        let mut last = vec![];
+        let mut last: Vec<String> = vec![];
         loop {
-            let failures = self.inspector.inspect().failures;
-            if failures != last {
+            let (_, failures) = self.gatherer.gather();
+            let messages: Vec<String> =
+                failures.iter().map(|failure| failure.to_string()).collect();
+            if messages != last {
                 self.log.record(&failures);
-                last = failures;
+                last = messages;
             }
             if !self.trigger.wait() {
                 return;

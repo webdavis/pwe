@@ -1,8 +1,9 @@
 use super::CompositionRoot;
 use crate::command::Answer;
-use environment::{CommandRunner, FailureKind, FileReader, InspectionFailure, SourceFailure};
+use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
 use service::{InspectionFailureLog, InspectionTrigger};
 use std::collections::HashMap;
+use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
@@ -65,11 +66,11 @@ struct LogSpy {
 }
 
 impl InspectionFailureLog for LogSpy {
-    fn record(&self, failures: &[InspectionFailure]) {
+    fn record(&self, failures: &[Box<dyn Error>]) {
         self.written
             .lock()
             .unwrap()
-            .extend(failures.iter().map(|failure| failure.message.clone()));
+            .extend(failures.iter().map(|failure| failure.to_string()));
     }
 }
 

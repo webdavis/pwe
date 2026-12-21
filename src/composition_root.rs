@@ -173,7 +173,9 @@ impl CompositionRoot<'_> {
             };
             let recording = || remembered.save(reported.inspect());
             EnvironmentMonitor {
-                inspector: &recording,
+                gatherer: &EnvironmentInspectorFactGathererAdapter {
+                    inspector: &recording,
+                },
                 trigger: journal_changed.as_ref(),
                 log: self.log,
             }
@@ -196,7 +198,9 @@ impl CompositionRoot<'_> {
             let recording = || recent.save(github.inspect());
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
             EnvironmentMonitor {
-                inspector: &recording,
+                gatherer: &EnvironmentInspectorFactGathererAdapter {
+                    inspector: &recording,
+                },
                 trigger: asked_again.as_ref(),
                 log: self.log,
             }

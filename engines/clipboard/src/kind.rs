@@ -12,8 +12,12 @@ pub struct Held {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Image,
+    Text,
 }
 
-pub fn kind(_held: Held) -> Kind {
-    Kind::Image
+pub fn kind(held: Held) -> Kind {
+    match held.image {
+        true => Kind::Image,
+        false => Kind::Text,
+    }
 }

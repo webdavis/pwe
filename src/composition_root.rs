@@ -9,6 +9,8 @@ use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
+use crate::service_state_fact_gatherer::ServiceStateFactGatherer;
+use crate::service_warning_fact_gatherer::ServiceWarningFactGatherer;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
@@ -249,6 +251,18 @@ impl CompositionRoot<'_> {
         };
         let listed = FactGathererComposite {
             gatherers: &[&recorded, &session_facts, &pull_requests, &service_saved],
+        };
+        let service_state = ServiceStateFactGatherer {
+            saved: &remembered,
+            runner,
+            current_time,
+        };
+        let listed = FactGathererComposite {
+            gatherers: &[&listed, &service_state],
+        };
+        let listed = ServiceWarningFactGatherer {
+            gatherer: &listed,
+            current_time,
         };
         let env = EnvCommand {
             gatherer: &listed,

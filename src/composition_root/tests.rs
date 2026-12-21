@@ -262,6 +262,25 @@ fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
 }
 
 #[test]
+fn env_list_says_when_the_background_service_has_never_run() {
+    let outside = Outside::new("env-service-never-ran");
+    outside.runner.answers("git", Ok("main\n"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(listed.output.contains(BRANCH_MAIN), "{}", listed.output);
+    assert!(
+        listed.error.contains(concat!(
+            "pwe: the background service has never run: ",
+            "pull requests and agent processes are not being refreshed\n"
+        )),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}
+
+#[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");
     let journal = outside

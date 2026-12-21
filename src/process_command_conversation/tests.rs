@@ -57,3 +57,21 @@ fn a_conversation_with_a_program_that_ends_without_hearing_what_was_said_fails_s
         })
     );
 }
+
+#[test]
+fn a_program_that_cannot_be_started_is_unavailable_with_its_name() {
+    let heard = ProcessCommandConversation.converse(
+        &["pwe-no-such-program"],
+        &[],
+        &|_| true,
+        Duration::from_secs(5),
+    );
+
+    let failure = heard.unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Unavailable);
+    assert!(
+        failure.message.starts_with("pwe-no-such-program: "),
+        "{}",
+        failure.message
+    );
+}

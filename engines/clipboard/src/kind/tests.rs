@@ -54,3 +54,16 @@ fn an_image_with_plain_text_beside_it_is_an_image() {
 
     assert_eq!(found, Kind::Image);
 }
+
+#[test]
+fn an_image_beside_rich_text_is_text() {
+    let held = Held {
+        image: true,
+        rich_text: true,
+        ..nothing()
+    };
+
+    let found = kind(held);
+
+    assert_eq!(found, Kind::Text);
+}

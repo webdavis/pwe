@@ -18,9 +18,16 @@ pub enum Kind {
 
 pub fn kind(held: Held) -> Kind {
     match held {
-        Held { image: true, .. } => Kind::Image,
+        Held {
+            image: true,
+            rich_text: false,
+            ..
+        } => Kind::Image,
         Held {
             plain_text: true, ..
+        }
+        | Held {
+            rich_text: true, ..
         } => Kind::Text,
         _ => Kind::Other,
     }

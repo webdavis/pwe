@@ -19,8 +19,8 @@ pub fn story(facts: &[EnvironmentFact], harness_session: &str) -> Vec<Agent> {
     facts.sort_by_key(|fact| since(fact));
     let mut standing = HashMap::new();
     let mut story = vec![];
-    for moment in facts.chunk_by(|one, other| since(one) == since(other)) {
-        standing.extend(moment.iter().map(|fact| (&fact.identity, *fact)));
+    for report in reports(&facts) {
+        standing.extend(report.iter().map(|fact| (&fact.identity, *fact)));
         let facts: Vec<&EnvironmentFact> = standing.values().copied().collect();
         if let Some(session) = session(&facts) {
             let mut agent = decide(session);
@@ -28,10 +28,29 @@ pub fn story(facts: &[EnvironmentFact], harness_session: &str) -> Vec<Agent> {
                 .last()
                 .is_none_or(|told: &Agent| told.state != agent.state)
             {
-                agent.since = since(moment[0]);
+                agent.since = since(report[0]);
                 story.push(agent);
             }
         }
     }
     story
+}
+
+fn reports<'a, 'b>(facts: &'a [&'b EnvironmentFact]) -> Vec<&'a [&'b EnvironmentFact]> {
+    let mut reports = vec![];
+    let mut rest = facts;
+    while let Some(first) = rest.first() {
+        let end = (1..rest.len())
+            .find(|&end| {
+                since(rest[end]) != since(first)
+                    || rest[..end]
+                        .iter()
+                        .any(|told| told.identity == rest[end].identity)
+            })
+            .unwrap_or(rest.len());
+        let (report, after) = rest.split_at(end);
+        reports.push(report);
+        rest = after;
+    }
+    reports
 }

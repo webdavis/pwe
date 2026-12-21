@@ -1,6 +1,8 @@
 mod client;
 mod command_client;
+mod command_conversation;
 mod command_runner;
+mod conversation_client;
 mod external_inspector;
 mod fact;
 mod fact_cache_policy;
@@ -24,7 +26,9 @@ mod subject;
 
 pub use client::EnvironmentClient;
 pub use command_client::CommandEnvironmentClient;
+pub use command_conversation::CommandConversation;
 pub use command_runner::CommandRunner;
+pub use conversation_client::ConversationEnvironmentClient;
 pub use external_inspector::ExternalEnvironmentInspector;
 pub use fact::{EnvironmentFact, FactIdentity};
 pub use fact_cache_policy::FactCachePolicy;

@@ -20,6 +20,7 @@ mod omp_usage_fact_gatherer;
 mod printable;
 #[cfg(test)]
 mod private_pasteboard;
+mod process_command_conversation;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
@@ -44,6 +45,7 @@ use composition_root::CompositionRoot;
 use file_change_trigger::FileChangeTrigger;
 use interval_trigger::IntervalTrigger;
 use local_file_reader::LocalFileReader;
+use process_command_conversation::ProcessCommandConversation;
 use process_command_runner::ProcessCommandRunner;
 use std::process::ExitCode;
 use std::time::SystemTime;
@@ -53,6 +55,7 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let answer = CompositionRoot {
         runner: &ProcessCommandRunner,
+        conversation: &ProcessCommandConversation,
         reader: &LocalFileReader,
         clipboard: &AppKitClipboardReader,
         current_time: &SystemTime::now,

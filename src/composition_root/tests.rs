@@ -3,7 +3,7 @@ use crate::app_kit_clipboard_reader::AppKitClipboardReader;
 use crate::command::Answer;
 use crate::private_pasteboard::PrivatePasteboard;
 use crate::statusbar::plain::plain;
-use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
+use environment::{CommandConversation, CommandRunner, FailureKind, FileReader, SourceFailure};
 use fact_gatherers::FailureLog;
 use service::Trigger;
 use std::collections::HashMap;
@@ -73,6 +73,35 @@ impl FileReader for ReaderStub {
     }
 }
 
+struct ConversationStub {
+    answer: Mutex<Result<Vec<String>, SourceFailure>>,
+    asked: Mutex<usize>,
+}
+
+impl ConversationStub {
+    fn answers(&self, answer: Result<&[&str], &str>) {
+        *self.answer.lock().unwrap() = answer
+            .map(|lines| lines.iter().map(|line| line.to_string()).collect())
+            .map_err(|message| SourceFailure {
+                kind: FailureKind::Unavailable,
+                message: message.to_string(),
+            });
+    }
+}
+
+impl CommandConversation for ConversationStub {
+    fn converse(
+        &self,
+        _words: &[&str],
+        _said: &[&str],
+        _heard_enough: &dyn Fn(&[String]) -> bool,
+        _within: Duration,
+    ) -> Result<Vec<String>, SourceFailure> {
+        *self.asked.lock().unwrap() += 1;
+        self.answer.lock().unwrap().clone()
+    }
+}
+
 struct LogSpy {
     written: Mutex<Vec<String>>,
 }
@@ -106,6 +135,7 @@ impl Trigger for TriggerThatFires {
 
 struct Outside {
     runner: RunnerStub,
+    conversation: ConversationStub,
     reader: ReaderStub,
     log: LogSpy,
     state: Option<PathBuf>,
@@ -122,6 +152,13 @@ impl Outside {
         Self {
             runner: RunnerStub {
                 answers: Mutex::new(HashMap::new()),
+            },
+            conversation: ConversationStub {
+                answer: Mutex::new(Err(SourceFailure {
+                    kind: FailureKind::Unavailable,
+                    message: "codex: not installed".to_string(),
+                })),
+                asked: Mutex::new(0),
             },
             reader: ReaderStub {
                 files: Mutex::new(HashMap::new()),
@@ -142,6 +179,7 @@ impl Outside {
         let arguments: Vec<String> = words.iter().map(|word| word.to_string()).collect();
         CompositionRoot {
             runner: &self.runner,
+            conversation: &self.conversation,
             reader: &self.reader,
             clipboard: &AppKitClipboardReader,
             current_time: &|| *self.clock.lock().unwrap(),
@@ -603,6 +641,149 @@ fn service_run_logs_that_omp_could_not_say_the_usage() {
     );
 }
 
+const CODEX_USAGE: &[&str] = &[
+    r#"{"id":0,"result":{"userAgent":"codex"}}"#,
+    concat!(
+        r#"{"id":1,"result":{"account":{"type":"chatgpt","email":"me@example.com","#,
+        r#""planType":"pro","workspaceName":null},"requiresOpenaiAuth":true}}"#
+    ),
+    concat!(
+        r#"{"id":2,"result":{"rateLimits":{"limitId":"codex","limitName":null,"#,
+        r#""primary":{"usedPercent":31,"windowDurationMins":300,"resetsAt":1765674000},"#,
+        r#""secondary":null,"planType":"pro"},"accountId":"acct-0002"}}"#
+    ),
+];
+
+#[test]
+fn service_run_saves_the_usage_codex_reports_when_omp_fails_and_logs_the_failure_of_omp() {
+    let outside = Outside::new("codex-usage-when-omp-fails");
+    outside
+        .runner
+        .answers("omp usage --json", Err("omp: auth broker request failed"));
+    outside.conversation.answers(Ok(CODEX_USAGE));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"openai-codex","account":"me@example.com"},"#,
+            r#""key":"quota.5h","#,
+            r#""value":{"duration_ms":18000000,"resets_at_ms":1765674000000,"used_percent":31},"#,
+            r#""since_ms":1765670500000,"observed_ms":1765670500000}"#
+        )),
+        "{listed}"
+    );
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(&"omp: auth broker request failed".to_string()),
+        "{written:?}"
+    );
+}
+
+#[test]
+fn service_run_does_not_ask_codex_when_omp_gave_codex_usage_whatever_failed_for_another_provider() {
+    let outside = Outside::new("codex-not-asked");
+    outside.runner.answers(
+        "omp usage --json",
+        Ok(include_str!("../../contract/omp-usage-answer.json")),
+    );
+    outside.conversation.answers(Ok(CODEX_USAGE));
+
+    outside.run(&["service", "run"]);
+
+    assert_eq!(*outside.conversation.asked.lock().unwrap(), 0);
+}
+
+#[test]
+fn service_run_saves_the_usage_codex_reports_beside_claude_usage_when_omp_lists_no_codex_account() {
+    let outside = Outside::new("codex-when-omp-lists-none");
+    outside.runner.answers("omp usage --json", Ok(OMP_USAGE));
+    outside.conversation.answers(Ok(CODEX_USAGE));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"anthropic","account":"me@example.com"},"#,
+            r#""key":"quota.5h","value":{"used_percent":42},"#,
+            r#""since_ms":1765670460000,"observed_ms":1765670460000}"#
+        )),
+        "{listed}"
+    );
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"openai-codex","account":"me@example.com"},"#,
+            r#""key":"quota.5h","#
+        )),
+        "{listed}"
+    );
+}
+
+#[test]
+fn service_run_logs_both_failures_and_the_saved_usage_still_shows_when_omp_and_codex_fail() {
+    let outside = Outside::new("codex-and-omp-fail");
+    outside
+        .runner
+        .answers("omp usage --json", Err("omp: auth broker request failed"));
+    outside.conversation.answers(Ok(CODEX_USAGE));
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(3_600);
+    outside
+        .conversation
+        .answers(Err("codex: no answer within 10s"));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+    let row = plain(&outside.run(&["statusbar"]).output);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(&"omp: auth broker request failed".to_string()),
+        "{written:?}"
+    );
+    assert!(
+        written.contains(&"codex: no answer within 10s".to_string()),
+        "{written:?}"
+    );
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"openai-codex","account":"me@example.com"},"#,
+            r#""key":"quota.5h","#,
+            r#""value":{"duration_ms":18000000,"resets_at_ms":1765674000000,"used_percent":31},"#,
+            r#""since_ms":1765670500000,"observed_ms":1765670500000}"#
+        )),
+        "{listed}"
+    );
+    assert!(row.contains("Codex 5h stale 1h"), "{row}");
+}
+
+#[test]
+fn env_list_and_statusbar_still_show_the_saved_usage_with_its_age_when_omp_fails() {
+    let outside = Outside::new("saved-usage-when-omp-fails");
+    outside.runner.answers("omp usage --json", Ok(OMP_USAGE));
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(3_600);
+    outside
+        .runner
+        .answers("omp usage --json", Err("omp: auth broker request failed"));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+    let row = plain(&outside.run(&["statusbar"]).output);
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"anthropic","account":"me@example.com"},"#,
+            r#""key":"quota.5h","value":{"used_percent":42},"#,
+            r#""since_ms":1765670460000,"observed_ms":1765670460000}"#
+        )),
+        "{listed}"
+    );
+    assert!(row.contains("Claude 5h stale 1h"), "{row}");
+}
+
 #[test]
 fn service_run_logs_an_account_omp_has_no_usage_for() {
     let outside = Outside::new("service-usage-missing");
@@ -738,6 +919,7 @@ impl Outside {
             rex_bin_dir: None,
             process_id: 777,
             clipboard: &AppKitClipboardReader,
+            conversation: &self.conversation,
         }
     }
 }

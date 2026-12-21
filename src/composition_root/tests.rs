@@ -40,7 +40,7 @@ impl CommandRunner for RunnerStub {
 }
 
 struct ReaderStub {
-    files: Mutex<HashMap<PathBuf, Vec<u8>>>,
+    files: Mutex<HashMap<PathBuf, Result<Vec<u8>, SourceFailure>>>,
 }
 
 impl FileReader for ReaderStub {
@@ -58,7 +58,8 @@ impl FileReader for ReaderStub {
     }
 
     fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
-        Ok(self.files.lock().unwrap()[file][offset as usize..].to_vec())
+        let content = self.files.lock().unwrap()[file].clone()?;
+        Ok(content[offset as usize..].to_vec())
     }
 }
 
@@ -248,7 +249,7 @@ fn service_run_records_what_the_journals_report_for_env_list_to_show() {
         .join("pwe/journal/omp-01a2.jsonl");
     outside.reader.files.lock().unwrap().insert(
         journal,
-        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+        Ok(include_bytes!("../../contract/omp-events.jsonl").to_vec()),
     );
 
     let ran = outside.run(&["service", "run"]);
@@ -320,7 +321,7 @@ fn service_run_saves_what_the_journals_report() {
         .join("pwe/journal/omp-01a2.jsonl");
     outside.reader.files.lock().unwrap().insert(
         journal,
-        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+        Ok(include_bytes!("../../contract/omp-events.jsonl").to_vec()),
     );
 
     outside.run(&["service", "run"]);
@@ -557,7 +558,7 @@ fn agent_list_lists_a_working_agent_the_service_recorded() {
         .join("pwe/journal/omp-01a2.jsonl");
     outside.reader.files.lock().unwrap().insert(
         journal,
-        concat!(
+        Ok(concat!(
             r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","#,
             r#""event":"session_start","folder":"/work"}"#,
             "\n",
@@ -566,7 +567,7 @@ fn agent_list_lists_a_working_agent_the_service_recorded() {
             "\n"
         )
         .as_bytes()
-        .to_vec(),
+        .to_vec()),
     );
 
     outside.run(&["service", "run"]);
@@ -585,7 +586,7 @@ fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
         .join("pwe/journal/omp-01a2.jsonl");
     outside.reader.files.lock().unwrap().insert(
         journal,
-        concat!(
+        Ok(concat!(
             r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","#,
             r#""event":"session_start","folder":"/work"}"#,
             "\n",
@@ -594,7 +595,7 @@ fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
             "\n"
         )
         .as_bytes()
-        .to_vec(),
+        .to_vec()),
     );
     outside.run(&["service", "run"]);
     let two_days_later = CompositionRoot {
@@ -676,7 +677,7 @@ fn service_run_logs_that_what_the_journals_report_could_not_be_saved() {
     std::fs::create_dir_all(state.join("environment.sqlite")).unwrap();
     outside.reader.files.lock().unwrap().insert(
         state.join("journal/omp-01a2.jsonl"),
-        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+        Ok(include_bytes!("../../contract/omp-events.jsonl").to_vec()),
     );
 
     outside.run(&["service", "run"]);
@@ -720,7 +721,7 @@ fn service_run_says_it_cannot_watch_the_journals_and_still_records_what_they_rep
         .join("pwe/journal/omp-01a2.jsonl");
     outside.reader.files.lock().unwrap().insert(
         journal,
-        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+        Ok(include_bytes!("../../contract/omp-events.jsonl").to_vec()),
     );
 
     outside.run(&["service", "run"]);
@@ -733,6 +734,42 @@ fn service_run_says_it_cannot_watch_the_journals_and_still_records_what_they_rep
     );
     assert!(
         listed.output.contains(r#""session":"01a2"}"#),
+        "{}",
+        listed.output
+    );
+}
+
+#[test]
+fn service_run_records_the_other_journals_when_one_cannot_be_read() {
+    let outside = Outside::new("service-one-unreadable");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let denied = SourceFailure {
+        kind: FailureKind::Unavailable,
+        message: "permission denied".to_string(),
+    };
+    let started = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01b7","event":"session_start","folder":"/work"}"#,
+        "\n"
+    );
+    {
+        let mut files = outside.reader.files.lock().unwrap();
+        files.insert(journal.join("omp-01a2.jsonl"), Err(denied));
+        files.insert(journal.join("omp-01b7.jsonl"), Ok(started.into()));
+    }
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written
+            .iter()
+            .any(|failure| failure.ends_with("omp-01a2.jsonl: permission denied")),
+        "{written:?}"
+    );
+    assert!(
+        listed.output.contains(r#""session":"01b7"}"#),
         "{}",
         listed.output
     );

@@ -599,3 +599,31 @@ fn the_later_of_two_unusable_reports_in_one_millisecond_is_the_unusable_report()
         )
     );
 }
+
+#[test]
+fn the_later_of_two_unusable_usage_reports_in_one_millisecond_is_the_unusable_usage_report() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"usage","error":"timed out""#,
+    ) + &line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"usage","error":"signed out""#,
+    );
+
+    assert_eq!(
+        newest(&lines, "journal.unusable_usage_report"),
+        Some(
+            unusable(
+                "01a2",
+                "report_failed",
+                r#"omp session 01a2 could not report "usage": "signed out""#,
+                6_000
+            )
+            .value
+        )
+    );
+}

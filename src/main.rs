@@ -3,28 +3,41 @@ mod agent_view;
 mod command;
 mod composition_root;
 mod env_command;
+mod failure_line;
+mod interval_pause;
+mod local_file_reader;
 mod printable;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod service_command;
 mod sqlite_fact_store;
+mod state_folder;
+mod stderr_watch_log;
 mod system_clock;
 
 use composition_root::CompositionRoot;
+use interval_pause::IntervalPause;
+use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
 use std::process::ExitCode;
+use stderr_watch_log::StderrWatchLog;
 use system_clock::SystemClock;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let answer = CompositionRoot {
         runner: &ProcessCommandRunner,
+        reader: &LocalFileReader,
         clock: &SystemClock,
+        log: &StderrWatchLog,
+        interval_pause: &|interval| Box::new(IntervalPause { interval }),
         pwe: std::env::current_exe().ok(),
         home: std::env::home_dir(),
         folder: std::env::current_dir()
             .map(|folder| folder.to_string_lossy().into_owned())
             .unwrap_or_default(),
+        xdg_state_home: std::env::var_os("XDG_STATE_HOME"),
     }
     .run(&arguments);
     print!("{}", answer.output);

@@ -6,22 +6,35 @@ use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
 use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
+use crate::service_command::ServiceCommand;
 use crate::sqlite_fact_store::SQLiteFactStore;
+use crate::state_folder::state_folder;
 use environment::{
     Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
-    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
-    LocalEnvironmentInspector, SavingEnvironmentInspector, Subject, git_branch_fact_mapper,
-    git_branch_fact_mapper::GitBranchFactMapper,
+    EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
+    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
+    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
+    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
+    omp_event_fact_mapper::OmpEventFactMapper,
 };
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
+const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
+
+pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause>;
+
 pub struct CompositionRoot<'a> {
     pub runner: &'a dyn CommandRunner,
+    pub reader: &'a dyn FileReader,
     pub clock: &'a dyn Clock,
+    pub log: &'a dyn WatchLog,
+    pub interval_pause: &'a StartIntervalPause,
     pub pwe: Option<PathBuf>,
     pub home: Option<PathBuf>,
     pub folder: String,
+    pub xdg_state_home: Option<OsString>,
 }
 
 impl CompositionRoot<'_> {
@@ -51,29 +64,67 @@ impl CompositionRoot<'_> {
         let environment = CompositeEnvironmentInspector {
             inspectors: &[&branch],
         };
-        let facts =
-            SQLiteFactStore::at(home.map(|home| home.join(".local/state/pwe/environment.sqlite")));
+        let state = state_folder(self.xdg_state_home.as_deref(), home);
+        let facts = SQLiteFactStore::at(
+            state
+                .as_deref()
+                .map(|state| state.join("environment.sqlite")),
+        );
         let saving = SavingEnvironmentInspector {
             inner: &environment,
             store: &facts,
         };
         let remembered = LocalEnvironmentInspector {
             store: &facts,
-            policy: FactCachePolicy {
-                max_age: Duration::from_secs(24 * 60 * 60),
-            },
+            policy: FactCachePolicy::ONE_DAY,
             clock: self.clock,
         };
         let falling_back = FallbackEnvironmentInspector {
             primary: &saving,
             fallback: &remembered,
         };
+        let sessions = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: Subject::is_session,
+        };
+        let listed = CompositeEnvironmentInspector {
+            inspectors: &[&falling_back, &sessions],
+        };
         let env = EnvCommand {
-            inspector: &falling_back,
+            inspector: &listed,
             history: &facts,
         };
+        let journals = JournalEnvironmentClient::new(
+            self.reader,
+            state.as_deref().map(|state| state.join("journal")),
+        );
+        let events = OmpEventFactMapper::default();
+        let omp = ExternalEnvironmentInspector {
+            client: &journals,
+            mapper: &events,
+            clock: self.clock,
+        };
+        let reported = CompositeEnvironmentInspector {
+            inspectors: &[&omp],
+        };
+        let recording = SavingEnvironmentInspector {
+            inner: &reported,
+            store: &facts,
+        };
+        let pause = (self.interval_pause)(JOURNALS_READ_EVERY);
+        let watch = EnvironmentWatch {
+            inspector: &recording,
+            pause: pause.as_ref(),
+            log: self.log,
+        };
+        let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
+        let service = ServiceCommand {
+            watch: &watch,
+            pwe: self.pwe.as_deref(),
+            log: service_log.as_deref(),
+        };
         Commands {
-            nouns: &[&rex, &agents, &env],
+            nouns: &[&rex, &agents, &env, &service],
         }
         .run(arguments)
     }

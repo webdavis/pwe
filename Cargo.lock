@@ -117,6 +117,7 @@ dependencies = [
  "agent",
  "environment",
  "rusqlite",
+ "serde_json",
 ]
 
 [[package]]

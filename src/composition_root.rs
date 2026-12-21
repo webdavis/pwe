@@ -5,6 +5,8 @@ use crate::agent_command::AgentCommand;
 use crate::clipboard_command::ClipboardCommand;
 use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
+use crate::fact_gatherer_refresh_warning_decorator::FactGathererRefreshWarningDecorator;
+use crate::fact_gatherer_service_warning_decorator::FactGathererServiceWarningDecorator;
 use crate::fact_gatherer_without_ended_sessions_decorator::FactGathererWithoutEndedSessionsDecorator;
 use crate::fallback_trigger_starter::FallbackTriggerStarter;
 use crate::omp_usage_fact_gatherer::OmpUsageFactGatherer;
@@ -13,7 +15,6 @@ use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
 use crate::service_state_fact_gatherer::ServiceStateFactGatherer;
-use crate::service_warning_fact_gatherer::ServiceWarningFactGatherer;
 use crate::service_warning_view::service_warning_view;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
@@ -186,10 +187,13 @@ impl CompositionRoot<'_> {
         let listed_agents = FactGathererComposite {
             gatherers: &[&session_facts, &service],
         };
-        let listed_agents = ServiceWarningFactGatherer {
+        let listed_agents = FactGathererServiceWarningDecorator {
+            gatherer: &listed_agents,
+            words: &service_warning_view,
+        };
+        let listed_agents = FactGathererRefreshWarningDecorator {
             gatherer: &listed_agents,
             current_time,
-            warns_about_refresh: true,
             words: &service_warning_view,
         };
         let list = || {
@@ -298,10 +302,13 @@ impl CompositionRoot<'_> {
         let listed = FactGathererComposite {
             gatherers: &[&recorded, &session_facts, &pull_requests, &service],
         };
-        let listed = ServiceWarningFactGatherer {
+        let listed = FactGathererServiceWarningDecorator {
+            gatherer: &listed,
+            words: &service_warning_view,
+        };
+        let listed = FactGathererRefreshWarningDecorator {
             gatherer: &listed,
             current_time,
-            warns_about_refresh: true,
             words: &service_warning_view,
         };
         let (github_client, github_mapper) =
@@ -344,10 +351,8 @@ impl CompositionRoot<'_> {
                 &service_without_refreshed,
             ],
         };
-        let listed_fetching_remote = ServiceWarningFactGatherer {
+        let listed_fetching_remote = FactGathererServiceWarningDecorator {
             gatherer: &listed_fetching_remote,
-            current_time,
-            warns_about_refresh: false,
             words: &service_warning_view,
         };
         let env = EnvCommand {

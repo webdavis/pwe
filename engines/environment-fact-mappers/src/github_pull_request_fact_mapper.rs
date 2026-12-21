@@ -147,6 +147,7 @@ fn pull_request(
                     },
                     value: FactValue::Text(value?),
                     observed,
+                    since: None,
                 })
             })
             .collect(),

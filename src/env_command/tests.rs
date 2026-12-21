@@ -67,6 +67,7 @@ fn branch() -> EnvironmentFact {
         },
         value: FactValue::Text("main".to_string()),
         observed: SystemTime::UNIX_EPOCH,
+        since: None,
     }
 }
 

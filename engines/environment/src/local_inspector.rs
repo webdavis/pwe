@@ -26,6 +26,7 @@ impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
                         identity: saved.identity,
                         value: saved.value,
                         observed: saved.observed,
+                        since: Some(saved.since),
                     })
                     .collect(),
                 failures: vec![],

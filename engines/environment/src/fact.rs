@@ -12,4 +12,5 @@ pub struct EnvironmentFact {
     pub identity: FactIdentity,
     pub value: FactValue,
     pub observed: SystemTime,
+    pub since: Option<SystemTime>,
 }

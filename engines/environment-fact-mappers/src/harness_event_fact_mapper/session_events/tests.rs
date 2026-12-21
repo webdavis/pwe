@@ -27,6 +27,7 @@ fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFa
         },
         value,
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
+        since: None,
     }
 }
 

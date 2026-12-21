@@ -46,6 +46,7 @@ impl EnvironmentFactMapper for GitBranchEnvironmentFactMapper {
                     identity,
                     value: FactValue::Text(branch.to_string()),
                     observed,
+                    since: None,
                 })
                 .into_iter()
                 .collect(),

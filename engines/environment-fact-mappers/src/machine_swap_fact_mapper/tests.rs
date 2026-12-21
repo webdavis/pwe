@@ -33,6 +33,7 @@ fn map_reads_the_swap_sysctl_printed_as_bytes_in_all_and_in_use() {
                     ("used_bytes".to_string(), FactValue::Number(5_965_810_237.0)),
                 ])),
                 observed: SystemTime::UNIX_EPOCH,
+                since: None,
             }],
             failures: vec![],
         }

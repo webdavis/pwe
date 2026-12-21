@@ -26,6 +26,7 @@ fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFa
         },
         value,
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
+        since: None,
     }
 }
 
@@ -75,6 +76,7 @@ fn a_fact_is_about_the_session_of_the_harness_the_line_names() {
             },
             value: text("working"),
             observed: SystemTime::UNIX_EPOCH + Duration::from_millis(6_000),
+            since: None,
         }]
     );
 }

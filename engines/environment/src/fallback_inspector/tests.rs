@@ -32,6 +32,7 @@ fn fact(key: &str) -> EnvironmentFact {
         identity: identity(key),
         value: FactValue::Text("value".to_string()),
         observed: SystemTime::UNIX_EPOCH,
+        since: None,
     }
 }
 

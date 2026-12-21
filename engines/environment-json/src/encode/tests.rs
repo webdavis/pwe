@@ -16,6 +16,7 @@ fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
         },
         value: FactValue::Text(value.to_string()),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
+        since: None,
     }
 }
 
@@ -53,6 +54,26 @@ fn each_fact_carries_its_subject_its_key_its_value_and_when_it_was_observed() {
             r#"{"version":1,"facts":["#,
             r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"main","observed_ms":1500},"#,
             r#"{"subject":{"type":"folder","path":"/work"},"key":"a","value":"b","observed_ms":2}"#,
+            r#"],"failures":[]}"#
+        )
+    );
+}
+
+#[test]
+fn a_fact_that_says_when_its_value_began_carries_it_before_when_it_was_observed() {
+    let inspection = Inspection {
+        facts: vec![EnvironmentFact {
+            since: Some(SystemTime::UNIX_EPOCH + Duration::from_millis(1_000)),
+            ..fact("git.branch", "main", 1_500)
+        }],
+        failures: vec![],
+    };
+
+    assert_eq!(
+        encode(&inspection),
+        concat!(
+            r#"{"version":1,"facts":["#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"main","since_ms":1000,"observed_ms":1500}"#,
             r#"],"failures":[]}"#
         )
     );

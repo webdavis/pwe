@@ -30,6 +30,7 @@ fn map_reads_the_load_averages_and_the_cores_sysctl_printed() {
                     ("cores".to_string(), FactValue::Number(10.0)),
                 ])),
                 observed: SystemTime::UNIX_EPOCH,
+                since: None,
             }],
             failures: vec![],
         }

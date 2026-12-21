@@ -954,3 +954,51 @@ fn statusbar_prints_one_row_from_the_saved_facts() {
         assert!(row.contains(reading), "{reading} in {row}");
     }
 }
+
+#[test]
+fn statusbar_detail_prints_the_row_and_the_detail_from_the_saved_facts() {
+    let outside = Outside::new("statusbar-detail");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    outside.reader.files.lock().unwrap().insert(
+        journal.join("omp-01a2.jsonl"),
+        Ok(include_bytes!("../../contract/omp-usage-events.jsonl").to_vec()),
+    );
+    outside.runner.answers(
+        "memory_pressure",
+        Ok(include_str!(
+            "../../engines/environment-fact-mappers/src/machine_memory_fact_mapper/memory_pressure.txt"
+        )),
+    );
+    outside.runner.answers(
+        "sysctl -n vm.swapusage",
+        Ok("total = 7168.00M  used = 5689.44M  free = 1478.56M  (encrypted)\n"),
+    );
+    outside
+        .runner
+        .answers("sysctl -n vm.loadavg", Ok("{ 6.66 10.09 24.89 }\n10\n"));
+    outside.runner.answers(
+        "df",
+        Ok(concat!(
+            "Filesystem     1K-blocks      Used Available Use% Mounted on\n",
+            "/dev/disk3s5   971298980 452333836 518965144  47% /System/Volumes/Data\n"
+        )),
+    );
+
+    outside.run(&["service", "run"]);
+    let told = outside.run(&["statusbar", "--detail", "--width", "150"]);
+    let shown = plain(&told.output);
+    let lines: Vec<&str> = shown.lines().collect();
+
+    assert_eq!((told.exit_code, told.error.as_str()), (0, ""));
+    assert_eq!(lines[0].chars().count(), 150, "{shown}");
+    for line in [
+        "  42%  5h  resets in 1h",
+        "  77%  7d  resets in 4d",
+        "  31%  5h  resets in 58m",
+        "Machine",
+        "  47%  disk  431G of 926G used",
+        "  67%  load  6.66 on 10 cores",
+    ] {
+        assert!(lines.contains(&line), "{line} in {shown}");
+    }
+}

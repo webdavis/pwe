@@ -19,6 +19,7 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, String> {
         },
         value,
         observed: event.observed,
+        since: None,
     };
     let mut facts = vec![];
     if event.json.get("in_use").and_then(Value::as_bool) == Some(true) {

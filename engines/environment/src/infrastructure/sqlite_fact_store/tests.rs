@@ -32,6 +32,7 @@ fn began(key: &str, value: &str, milliseconds: u64) -> FactChange {
         identity: identity(key),
         value: FactValue::Text(value.to_string()),
         observed: at(milliseconds),
+        since: None,
     })
 }
 
@@ -99,6 +100,7 @@ fn only_the_newest_saved_fact_of_each_identity_is_retrieved() {
         },
         value: FactValue::Text("trunk".to_string()),
         observed: at(2_000),
+        since: None,
     };
 
     let inserted = inserting(

@@ -110,6 +110,7 @@ impl Event {
             },
             value,
             observed: self.observed,
+            since: None,
         }
     }
 

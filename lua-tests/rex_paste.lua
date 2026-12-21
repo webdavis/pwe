@@ -3,6 +3,7 @@ local queued
 local sent
 local foreground
 local kind
+local process_failure
 
 rex = {
   action = function(action)
@@ -12,6 +13,9 @@ rex = {
   block = {
     call = function(creator, method, arguments)
       if method == "process" then
+        if process_failure then
+          error(process_failure, 0)
+        end
         return { foreground = { name = foreground } }
       end
       sent[#sent + 1] = { creator = creator, method = method, arguments = arguments }
@@ -38,6 +42,7 @@ local function load_paste()
   sent = {}
   foreground = nil
   kind = nil
+  process_failure = nil
   assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
 end
 
@@ -66,5 +71,18 @@ expect("the paste in omp of text presses ctrl+shift+v", key, "ctrl+shift+v")
 expect("the key goes to the terminal the paste was pressed in", sent[1].arguments.block_id, "block:pressed")
 expect("the key goes to a terminal", sent[1].creator .. " " .. sent[1].method, "com.superlogical.terminal input")
 expect("the paste in omp asks Rex for nothing more", #queued + #sent, 1)
+
+load_paste()
+foreground = "omp"
+process_failure = "block_not_found: no such block"
+
+paste()
+
+expect(
+  "the paste that cannot learn what runs in the pane asks Rex for its own paste",
+  queued[1] and queued[1].name,
+  "pane.paste"
+)
+expect("the paste that cannot learn what runs in the pane asks Rex for nothing more", #queued + #sent, 1)
 
 print("rex paste: ok")

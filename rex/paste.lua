@@ -6,8 +6,8 @@ local function press(context, key)
 end
 
 local function paste(context)
-  local process = rex.block.call(terminal, "process", { block_id = context.block_id })
-  if process.foreground.name ~= "omp" then
+  local asked, process = pcall(rex.block.call, terminal, "process", { block_id = context.block_id })
+  if not asked or process.foreground.name ~= "omp" then
     rex.client.queue("pane.paste")
     return
   end

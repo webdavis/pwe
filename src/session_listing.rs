@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{Agent, CutOff, Said, Session, State, list};
+use agent::{Agent, CutOff, Missed, Said, Session, State, list};
 use environment::{FactCachePolicy, FactValue, SavedFact, SourceFailure, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -13,52 +13,12 @@ pub fn session_listing(
     now: SystemTime,
 ) -> (Vec<Agent>, Vec<String>) {
     match saved {
-        Ok(saved) => (
-            list(
-                agents(&saved, policy, now)
-                    .into_iter()
-                    .map(session_of)
-                    .collect(),
-            ),
-            vec![],
-        ),
+        Ok(saved) => (list(sessions(&saved, policy, now)), vec![]),
         Err(failure) => (vec![], vec![failure.message]),
     }
 }
 
-fn session_of(agent: Agent) -> Session {
-    let (said, cut_off) = match agent.state {
-        State::Unknown { reason } => (
-            None,
-            Some(CutOff {
-                since: agent.since,
-                reason,
-            }),
-        ),
-        state => (
-            Some(Said {
-                state,
-                at: agent.since,
-                since: agent.since,
-            }),
-            None,
-        ),
-    };
-    Session {
-        harness: agent.harness,
-        session: agent.session,
-        folder: agent.folder,
-        name: agent.name,
-        parent: agent.parent,
-        ended: false,
-        said,
-        missed: vec![],
-        cut_off,
-        heard: agent.since,
-    }
-}
-
-fn agents(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<Agent> {
+fn sessions(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<Session> {
     let mut sessions: BTreeMap<(&str, &str), Vec<&SavedFact>> = BTreeMap::new();
     for fact in saved {
         if let Subject::Session { harness, session } = &fact.identity.subject {
@@ -67,46 +27,53 @@ fn agents(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<
     }
     sessions
         .into_iter()
-        .filter_map(|((harness, session), facts)| agent(harness, session, &facts, policy, now))
+        .filter_map(|((harness, session), facts)| session_of(harness, session, &facts, policy, now))
         .collect()
 }
 
-fn agent(
+fn session_of(
     harness: &str,
     session: &str,
     facts: &[&SavedFact],
     policy: FactCachePolicy,
     now: SystemTime,
-) -> Option<Agent> {
-    if text_of(facts, "session.state") != Some("live") {
-        return None;
-    }
+) -> Option<Session> {
+    let ended = text_of(facts, "session.state")? == "ended";
     let heard = facts.iter().map(|fact| fact.observed).max()?;
-    let (state, since) = match find(facts, "agent.state") {
-        _ if !policy.allows(heard, now) => (unknown("not heard from in too long"), heard),
-        None => (unknown("no report has said its state"), heard),
-        Some(fact) => match known_state(fact, facts) {
-            Some(state) => (state, fact.since),
-            None => (
-                unknown(&format!(
+    let mut missed = vec![];
+    let said = find(facts, "agent.state").and_then(|fact| match known_state(fact, facts) {
+        Some(state) => Some(Said {
+            state,
+            at: fact.observed,
+            since: fact.since,
+        }),
+        None => {
+            missed.push(Missed {
+                at: heard,
+                reason: format!(
                     "reported a state pwe does not know: {}",
                     text(fact).unwrap_or_default()
-                )),
-                heard,
-            ),
-        },
-    };
-    let mut agent = Agent::new(harness.to_string(), session.to_string(), state, since);
-    agent.folder = text_of(facts, "agent.folder").map(PathBuf::from);
-    agent.name = text_of(facts, "agent.name").map(str::to_string);
-    agent.parent = text_of(facts, "agent.parent").map(str::to_string);
-    Some(agent)
-}
-
-fn unknown(reason: &str) -> State {
-    State::Unknown {
-        reason: reason.to_string(),
-    }
+                ),
+            });
+            None
+        }
+    });
+    let cut_off = (!policy.allows(heard, now)).then(|| CutOff {
+        since: heard,
+        reason: "not heard from in too long".to_string(),
+    });
+    Some(Session {
+        harness: harness.to_string(),
+        session: session.to_string(),
+        folder: text_of(facts, "agent.folder").map(PathBuf::from),
+        name: text_of(facts, "agent.name").map(str::to_string),
+        parent: text_of(facts, "agent.parent").map(str::to_string),
+        ended,
+        said,
+        missed,
+        cut_off,
+        heard,
+    })
 }
 
 fn known_state(state: &SavedFact, facts: &[&SavedFact]) -> Option<State> {

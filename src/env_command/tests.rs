@@ -325,3 +325,43 @@ fn history_since_a_length_of_time_asks_for_what_held_from_that_long_before_now()
         assert_eq!(answer.map(|answer| answer.exit_code), Some(0), "{length}");
     }
 }
+
+#[test]
+fn history_until_a_time_asks_for_what_held_up_to_then_wherever_the_time_is_written() {
+    let day = Duration::from_secs(86_400);
+    let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+    for (words, since, until) in [
+        (
+            vec!["history", "--until", "1d", "--output", "json"],
+            SystemTime::UNIX_EPOCH,
+            later() - day,
+        ),
+        (
+            vec![
+                "history", "--since", "2d", "--until", "1d", "--output", "json",
+            ],
+            later() - 2 * day,
+            later() - day,
+        ),
+        (
+            vec![
+                "history", "--output", "json", "--until", "1d", "--since", "2d",
+            ],
+            later() - 2 * day,
+            later() - day,
+        ),
+    ] {
+        let inspector = finding(vec![], &[]);
+        let history = history_of(Ok(vec![]));
+        let sut = EnvCommand {
+            inspector: &inspector,
+            history: &history,
+            current_time: &later,
+        };
+
+        let answer = sut.run(&words);
+
+        assert_eq!(history.asked.get(), Some((since, until)), "{words:?}");
+        assert_eq!(answer.map(|answer| answer.exit_code), Some(0), "{words:?}");
+    }
+}

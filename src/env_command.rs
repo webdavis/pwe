@@ -38,17 +38,8 @@ impl Command for EnvCommand<'_> {
     fn run(&self, words: &[&str]) -> Option<Answer> {
         match words {
             ["list", "--output", "json"] => {}
-            ["history", "--output", "json"] => {
-                return self.history(|_| Some(SystemTime::UNIX_EPOCH));
-            }
-            ["history", "--since", time, "--output", "json"] => {
-                return self.history(|now| time_argument(time, now));
-            }
-            [verb @ ("list" | "history")] => {
-                return Some(Answer::usage_failure(format!(
-                    "pwe: env {verb} has no plain listing yet\nRun: pwe env {verb} --output json\n"
-                )));
-            }
+            ["history", range @ ..] => return self.history(range),
+            ["list"] => return Some(no_plain_listing("list")),
             _ => return None,
         }
         let inspection = self.inspector.inspect();
@@ -62,11 +53,29 @@ impl Command for EnvCommand<'_> {
 }
 
 impl EnvCommand<'_> {
-    fn history(&self, since: impl Fn(SystemTime) -> Option<SystemTime>) -> Option<Answer> {
+    fn history(&self, range: &[&str]) -> Option<Answer> {
         let now = (self.current_time)();
-        Some(match self.history.inspect_between(since(now)?, now) {
+        let (mut since, mut until, mut json) = (SystemTime::UNIX_EPOCH, now, false);
+        for flag in range.chunks(2) {
+            match flag {
+                ["--since", time] => since = time_argument(time, now)?,
+                ["--until", time] => until = time_argument(time, now)?,
+                ["--output", "json"] => json = true,
+                _ => return None,
+            }
+        }
+        if !json {
+            return Some(no_plain_listing("history"));
+        }
+        Some(match self.history.inspect_between(since, until) {
             Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
             Err(failure) => Answer::runtime_failure(failure_line(&failure)),
         })
     }
+}
+
+fn no_plain_listing(verb: &str) -> Answer {
+    Answer::usage_failure(format!(
+        "pwe: env {verb} has no plain listing yet\nRun: pwe env {verb} --output json\n"
+    ))
 }

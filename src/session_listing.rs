@@ -111,7 +111,8 @@ fn session_of(
         heard,
         process: match find(facts, "session.process_state") {
             Some(state) if text(state) == Some("gone") => Process::Gone { since: state.since },
-            _ => Process::Running,
+            _ if find(facts, "session.process").is_some() => Process::Running,
+            _ => Process::Unreported,
         },
     })
 }

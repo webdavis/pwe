@@ -51,6 +51,13 @@ fn with_pieces(fact: SavedFact, pieces: &[(&str, &str)]) -> SavedFact {
     }
 }
 
+fn reported_process(session: &str, at: SystemTime) -> SavedFact {
+    with_numbers(
+        saved(session, "session.process", "", at),
+        &[("pid", 4242.0)],
+    )
+}
+
 fn unknown(reason: &str) -> State {
     State::Unknown {
         reason: reason.to_string(),
@@ -62,6 +69,7 @@ fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.folder", "/work", ago(60)),
             saved("01a2", "agent.state", "working", ago(30)),
         ]),
@@ -87,6 +95,7 @@ fn state_of(word: &str) -> State {
     session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.state", word, ago(30)),
         ]),
         policy(),
@@ -173,6 +182,7 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_report_that_said_it() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             observed_at(saved("01a2", "agent.state", "retrying", ago(30)), ago(20)),
             saved("01a2", "agent.tool_call", "running", ago(5)),
         ]),
@@ -191,7 +201,10 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_report_that_said_it() {
 #[test]
 fn a_live_session_with_no_agent_state_is_listed_as_unknown() {
     let (agents, _) = session_listing(
-        Ok(vec![saved("01a2", "session.state", "live", ago(60))]),
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
+        ]),
         policy(),
         now(),
     );
@@ -241,6 +254,7 @@ fn a_blocked_agent_is_listed_with_what_it_waits_for() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.state", "blocked", ago(10)),
             with_pieces(
                 saved("01a2", "agent.wait", "", ago(10)),
@@ -268,6 +282,7 @@ fn an_agent_in_error_is_listed_with_the_error_its_harness_reported() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.state", "error", ago(10)),
             saved("01a2", "agent.error", "529 overloaded", ago(10)),
         ]),
@@ -287,6 +302,7 @@ fn the_error_of_an_earlier_run_is_not_the_error_of_this_one() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.error", "529 overloaded", ago(50)),
             saved("01a2", "agent.state", "error", ago(10)),
         ]),
@@ -313,6 +329,7 @@ fn reports_missed_after_the_last_said_state_make_the_agent_unknown_with_the_reas
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.state", "working", ago(30)),
             with_numbers(
                 saved("01a2", "journal.hole", "", ago(10)),
@@ -333,6 +350,7 @@ fn a_report_that_could_not_be_used_makes_the_agent_unknown_with_the_reason() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.state", "working", ago(30)),
             with_pieces(
                 saved("01a2", "journal.unusable_report", "", ago(10)),
@@ -359,6 +377,7 @@ fn a_usage_report_that_could_not_be_used_leaves_the_state_known() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.state", "working", ago(30)),
             with_pieces(
                 saved("01a2", "journal.unusable_usage_report", "", ago(10)),
@@ -423,6 +442,7 @@ fn one_missed_report_is_named_alone() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
+            reported_process("01a2", ago(60)),
             saved("01a2", "agent.state", "working", ago(30)),
             with_numbers(
                 saved("01a2", "journal.hole", "", ago(10)),
@@ -451,4 +471,23 @@ fn a_session_whose_harness_process_is_gone_is_not_listed() {
         now(),
     );
     assert_eq!(agents, []);
+}
+
+#[test]
+fn a_session_whose_harness_did_not_say_its_process_is_unknown_with_the_reason() {
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (
+            unknown("its harness did not say which process runs it"),
+            ago(30)
+        )
+    );
 }

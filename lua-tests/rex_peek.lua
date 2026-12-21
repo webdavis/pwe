@@ -124,5 +124,8 @@ for key in pairs(bindings) do
   end
 end
 expect("without a prefix no prefixed key is bound", prefixed, 0)
+expect("ctrl+shift+i runs the peek without a prefix", bindings["ctrl+shift+i"], "pwe_peek")
+load_with({ send_after = "ctrl+d" })
+expect("ctrl+shift+i runs the peek beside the prefixed key", bindings["ctrl+shift+i"], "pwe_peek")
 
 print("rex peek: ok")

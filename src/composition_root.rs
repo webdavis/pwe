@@ -295,8 +295,25 @@ impl CompositionRoot<'_> {
             gatherer: &github,
             record: &remembered,
         };
+        let service_process_saved = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &|identity| {
+                identity.subject == Subject::Machine && identity.key == "service.process"
+            },
+        };
+        let service_process_saved = EnvironmentInspectorFactGathererAdapter {
+            inspector: &service_process_saved,
+        };
+        let service_without_refreshed = FactGathererComposite {
+            gatherers: &[&service_process_saved, &service_state],
+        };
         let listed_fetching_remote = FactGathererComposite {
-            gatherers: &[&recorded, &session_facts, &github, &service],
+            gatherers: &[
+                &recorded,
+                &session_facts,
+                &github,
+                &service_without_refreshed,
+            ],
         };
         let listed_fetching_remote = ServiceWarningFactGatherer {
             gatherer: &listed_fetching_remote,

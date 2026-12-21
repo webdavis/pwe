@@ -396,6 +396,28 @@ fn env_list_fetch_remote_does_not_say_pull_requests_were_not_refreshed() {
 }
 
 #[test]
+fn env_list_fetch_remote_shows_each_fact_once() {
+    let outside = Outside::new("env-fetch-remote-once");
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+
+    let json: serde_json::Value = serde_json::from_str(&fetched.output).unwrap();
+    let mut identities: Vec<String> = json["facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|fact| format!("{} {}", fact["subject"], fact["key"]))
+        .collect();
+    identities.sort();
+    let shown_twice: Vec<&[String]> = identities
+        .windows(2)
+        .filter(|pair| pair[0] == pair[1])
+        .collect();
+    assert_eq!(shown_twice, Vec::<&[String]>::new());
+}
+
+#[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");
     let journal = outside

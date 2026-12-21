@@ -1,5 +1,5 @@
 use super::{SQLiteFactStore, prepared};
-use environment::{
+use crate::{
     EnvironmentFact, FactChange, FactIdentity, FactStore, FactValue, FailureKind, SavedFact,
     SourceFailure, Subject,
 };
@@ -217,7 +217,7 @@ fn the_history_since_a_time_is_every_saved_fact_last_observed_from_then_on_oldes
         ],
     );
 
-    let history = environment::FactHistory::retrieve(&sut, at(5_000));
+    let history = crate::FactHistory::retrieve(&sut, at(5_000));
 
     assert_eq!(inserted, Ok(()));
     assert_eq!(

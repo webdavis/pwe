@@ -1,12 +1,13 @@
+mod saved_fact_text;
 #[cfg(test)]
 mod tests;
 
-use environment::{
+use crate::{
     FactChange, FactHistory, FactStore, FailureKind, SavedFact, SourceFailure, from_milliseconds,
     to_milliseconds,
 };
-use environment_json::{decode_subject, decode_value, encode_subject, encode_value};
 use rusqlite::{Connection, Params, Row, params};
+use saved_fact_text::{decode_subject, decode_value, encode_subject, encode_value};
 use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -183,7 +184,7 @@ fn saved_fact(columns: Columns) -> Result<SavedFact, SourceFailure> {
         message: format!("saved facts: {error}"),
     };
     Ok(SavedFact {
-        identity: environment::FactIdentity {
+        identity: crate::FactIdentity {
             subject: decode_subject(&subject).map_err(unreadable)?,
             key,
         },

@@ -14,7 +14,6 @@ mod rex_config;
 mod rex_session_start;
 mod service_command;
 mod session_listing;
-mod sqlite_fact_store;
 mod state_folder;
 mod stderr_inspection_failure_log;
 
@@ -24,7 +23,7 @@ use env_command::EnvCommand;
 use environment::{
     CompositeEnvironmentInspector, EnvironmentInspector, ExternalEnvironmentInspector,
     FactCachePolicy, FactStore, FallbackEnvironmentInspector, JournalEnvironmentClient,
-    LocalEnvironmentInspector, ScopedEnvironmentInspector, Subject,
+    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -45,7 +44,6 @@ use rex_session_start::RexSessionStart;
 use service::EnvironmentMonitor;
 use service_command::ServiceCommand;
 use session_listing::session_listing;
-use sqlite_fact_store::SQLiteFactStore;
 use state_folder::state_folder;
 use std::process::ExitCode;
 use std::time::SystemTime;

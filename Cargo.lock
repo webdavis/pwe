@@ -25,6 +25,10 @@ dependencies = [
 [[package]]
 name = "environment"
 version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+]
 
 [[package]]
 name = "environment-fact-mappers"
@@ -40,7 +44,6 @@ name = "environment-json"
 version = "0.1.0"
 dependencies = [
  "environment",
- "serde_json",
 ]
 
 [[package]]
@@ -224,7 +227,6 @@ dependencies = [
  "environment-fact-mappers",
  "environment-json",
  "notify",
- "rusqlite",
  "serde_json",
  "service",
 ]

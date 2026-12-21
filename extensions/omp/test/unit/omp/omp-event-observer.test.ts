@@ -107,6 +107,19 @@ describe("OmpEventObserver", () => {
     expect(reporter.reported.map((event) => event.event)).toEqual(["session_start", "agent_start"]);
   });
 
+  test("reads the start time of its process once for every session start", async () => {
+    const { omp, reporter, runner } = makeSUT();
+
+    await omp.emit("session_start");
+    await omp.emit("session_switch", { reason: "new" });
+
+    expect(runner.ran.length).toBe(1);
+    expect(reporter.reported.map((event) => event.event === "session_start" && event.process)).toEqual([
+      { pid: 4242, started: "Fri Dec 18 07:30:51 2026" },
+      { pid: 4242, started: "Fri Dec 18 07:30:51 2026" },
+    ]);
+  });
+
   test("reports a session switch as the start of the new session", async () => {
     const { omp, reporter } = makeSUT();
     omp.sessionId = "01c3";

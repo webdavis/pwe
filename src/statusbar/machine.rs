@@ -53,14 +53,14 @@ pub fn cpu(facts: &[EnvironmentFact]) -> Option<Badge> {
     ]))
 }
 
-fn amount(bytes: f64) -> String {
+pub fn amount(bytes: f64) -> String {
     match bytes {
         GIGABYTE.. => format!("{}G", (bytes / GIGABYTE).round()),
         _ => format!("{}M", (bytes / MEGABYTE).round()),
     }
 }
 
-fn machine<'a>(facts: &'a [EnvironmentFact], key: &str) -> Option<&'a EnvironmentFact> {
+pub fn machine<'a>(facts: &'a [EnvironmentFact], key: &str) -> Option<&'a EnvironmentFact> {
     facts
         .iter()
         .find(|fact| fact.identity.subject == Subject::Machine && fact.identity.key == key)

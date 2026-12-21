@@ -167,3 +167,51 @@ fn a_stale_window_in_the_detail_says_stale_and_how_old() {
         ]
     );
 }
+
+fn machine(key: &str, pieces: &[(&str, f64)]) -> EnvironmentFact {
+    let mut fact = quota(key, pieces, 1);
+    fact.identity.subject = Subject::Machine;
+    fact
+}
+
+#[test]
+fn the_detail_shows_the_machines_memory_swap_disk_and_load() {
+    let gigabyte = 1_073_741_824.0;
+    let facts = [
+        machine(
+            "machine.memory",
+            &[
+                ("total_bytes", 32.0 * gigabyte),
+                ("used_bytes", 20.0 * gigabyte),
+            ],
+        ),
+        machine(
+            "machine.swap",
+            &[
+                ("total_bytes", 2.0 * gigabyte),
+                ("used_bytes", 300.0 * 1_048_576.0),
+            ],
+        ),
+        machine(
+            "machine.storage",
+            &[
+                ("total_bytes", 1000.0 * gigabyte),
+                ("used_bytes", 476.0 * gigabyte),
+            ],
+        ),
+        machine("machine.load", &[("one_minute", 2.6), ("cores", 10.0)]),
+    ];
+
+    let shown = statusbar_detail_view(&facts, &[], now(), 200, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        [
+            "Machine",
+            "  63%  memory  20G of 32G used",
+            "  15%  swap  300M of 2G used",
+            "  48%  disk  476G of 1000G used",
+            "  26%  load  2.6 on 10 cores",
+        ]
+    );
+}

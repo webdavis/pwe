@@ -3,6 +3,7 @@ mod tests;
 
 use crate::command::{Answer, Command};
 use crate::failure_line::failure_line;
+use crate::time_argument::time_argument;
 use environment::{EnvironmentHistory, EnvironmentInspector};
 use environment_json::{encode, encode_history};
 use std::time::SystemTime;
@@ -37,7 +38,12 @@ impl Command for EnvCommand<'_> {
     fn run(&self, words: &[&str]) -> Option<Answer> {
         match words {
             ["list", "--output", "json"] => {}
-            ["history", "--output", "json"] => return Some(self.history()),
+            ["history", "--output", "json"] => {
+                return Some(self.history(SystemTime::UNIX_EPOCH));
+            }
+            ["history", "--since", time, "--output", "json"] => {
+                return Some(self.history(time_argument(time)?));
+            }
             [verb @ ("list" | "history")] => {
                 return Some(Answer::usage_failure(format!(
                     "pwe: env {verb} has no plain listing yet\nRun: pwe env {verb} --output json\n"
@@ -56,10 +62,8 @@ impl Command for EnvCommand<'_> {
 }
 
 impl EnvCommand<'_> {
-    fn history(&self) -> Answer {
-        let held = self
-            .history
-            .inspect_between(SystemTime::UNIX_EPOCH, (self.current_time)());
+    fn history(&self, since: SystemTime) -> Answer {
+        let held = self.history.inspect_between(since, (self.current_time)());
         match held {
             Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
             Err(failure) => Answer::runtime_failure(failure_line(&failure)),

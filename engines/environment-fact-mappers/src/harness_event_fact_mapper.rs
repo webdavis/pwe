@@ -37,6 +37,16 @@ impl HarnessEventEnvironmentFactMapper {
         }
     }
 
+    pub fn last_report(&self) -> Option<u64> {
+        let Some(Subject::Session { harness, session }) = &self.journal else {
+            return None;
+        };
+        self.numbered
+            .borrow()
+            .get(&(harness.clone(), session.clone()))
+            .copied()
+    }
+
     pub fn reports(subject: &Subject) -> bool {
         matches!(subject, Subject::Session { .. } | Subject::Account { .. })
     }

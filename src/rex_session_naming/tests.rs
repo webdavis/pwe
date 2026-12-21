@@ -51,3 +51,8 @@ fn settings_without_the_session_naming_setting_say_it_is_not_set() {
 
     assert_eq!(session_naming(&without), Ok(None));
 }
+
+#[test]
+fn a_rex_app_that_never_saved_its_settings_has_no_session_naming_setting() {
+    assert_eq!(session_naming(&settings("<dict/>")), Ok(None));
+}

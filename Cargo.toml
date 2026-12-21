@@ -10,3 +10,4 @@ default-members = [".", "engines/*"]
 [dependencies]
 agent = { path = "engines/agent" }
 environment = { path = "engines/environment" }
+rusqlite = { version = "0.44.0", features = ["bundled"] }

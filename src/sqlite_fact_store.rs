@@ -1,0 +1,156 @@
+#[cfg(test)]
+mod tests;
+
+use environment::{FactChange, FactStore, SavedFact, Subject};
+use rusqlite::{Connection, Row, params};
+use std::cell::OnceCell;
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+const SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS saved_facts (
+        id INTEGER PRIMARY KEY,
+        subject_type TEXT NOT NULL,
+        subject_path TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        since_ms INTEGER NOT NULL,
+        observed_ms INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS saved_facts_identity
+        ON saved_facts (subject_type, subject_path, key, id);
+";
+
+const NEWEST: &str = "
+    SELECT subject_type, subject_path, key, value, since_ms, observed_ms
+    FROM saved_facts
+    WHERE id IN (SELECT MAX(id) FROM saved_facts GROUP BY subject_type, subject_path, key)
+    ORDER BY id
+";
+
+const BEGIN: &str = "
+    INSERT INTO saved_facts (subject_type, subject_path, key, value, since_ms, observed_ms)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+";
+
+pub struct SQLiteFactStore {
+    path: PathBuf,
+    connection: OnceCell<Result<Connection, String>>,
+}
+
+impl SQLiteFactStore {
+    pub fn at(path: PathBuf) -> Self {
+        Self {
+            path,
+            connection: OnceCell::new(),
+        }
+    }
+
+    fn connection(&self) -> Result<&Connection, String> {
+        self.connection
+            .get_or_init(|| prepared(Connection::open(&self.path)))
+            .as_ref()
+            .map_err(String::clone)
+    }
+}
+
+fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, String> {
+    opened
+        .and_then(|connection| {
+            connection.execute_batch(SCHEMA)?;
+            Ok(connection)
+        })
+        .map_err(complaint)
+}
+
+impl FactStore for SQLiteFactStore {
+    fn retrieve(&self) -> Result<Vec<SavedFact>, String> {
+        let connection = self.connection()?;
+        let mut statement = connection.prepare(NEWEST).map_err(complaint)?;
+        let rows = statement.query_map([], columns).map_err(complaint)?;
+        let mut saved = vec![];
+        for row in rows {
+            saved.push(saved_fact(row.map_err(complaint)?)?);
+        }
+        Ok(saved)
+    }
+
+    fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
+        let connection = self.connection()?;
+        let transaction = connection.unchecked_transaction().map_err(complaint)?;
+        for change in &changes(vec![]) {
+            match change {
+                FactChange::Began(fact) => {
+                    let (subject_type, subject_path) = subject_columns(&fact.identity.subject);
+                    transaction
+                        .execute(
+                            BEGIN,
+                            params![
+                                subject_type,
+                                subject_path,
+                                fact.identity.key,
+                                fact.value,
+                                milliseconds(fact.observed)
+                            ],
+                        )
+                        .map_err(complaint)?;
+                }
+                FactChange::Continued { .. } => {}
+            }
+        }
+        transaction.commit().map_err(complaint)
+    }
+}
+
+type Columns = (String, String, String, String, i64, i64);
+
+fn columns(row: &Row) -> rusqlite::Result<Columns> {
+    Ok((
+        row.get(0)?,
+        row.get(1)?,
+        row.get(2)?,
+        row.get(3)?,
+        row.get(4)?,
+        row.get(5)?,
+    ))
+}
+
+fn saved_fact(columns: Columns) -> Result<SavedFact, String> {
+    let (subject_type, subject_path, key, value, since_ms, observed_ms) = columns;
+    Ok(SavedFact {
+        identity: environment::FactIdentity {
+            subject: subject(&subject_type, subject_path)?,
+            key,
+        },
+        value,
+        since: time(since_ms),
+        observed: time(observed_ms),
+    })
+}
+
+fn subject_columns(subject: &Subject) -> (&'static str, &str) {
+    match subject {
+        Subject::Folder { path } => ("folder", path),
+    }
+}
+
+fn subject(subject_type: &str, path: String) -> Result<Subject, String> {
+    match subject_type {
+        "folder" => Ok(Subject::Folder { path }),
+        other => Err(format!("saved facts: unknown subject type \"{other}\"")),
+    }
+}
+
+fn milliseconds(time: SystemTime) -> i64 {
+    time.duration_since(SystemTime::UNIX_EPOCH)
+        .map(|since| since.as_millis() as i64)
+        .unwrap_or_default()
+}
+
+fn time(milliseconds: i64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_millis(milliseconds.max(0) as u64)
+}
+
+fn complaint(error: rusqlite::Error) -> String {
+    format!("saved facts: {error}")
+}

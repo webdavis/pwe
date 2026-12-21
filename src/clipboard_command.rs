@@ -5,7 +5,7 @@ use crate::command::{Answer, Command};
 use crate::printable::printable;
 use clipboard::{ClipboardReader, Kind, kind};
 
-const USAGE: &str = "  pwe clipboard get kind
+const USAGE: &str = "  pwe clipboard get kind [--pasteboard <name>]
                        Print image, text or other: what the clipboard holds to paste
 ";
 
@@ -30,15 +30,17 @@ impl Command for ClipboardCommand<'_> {
     }
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
-        match words {
-            ["get", "kind"] => Some(match self.reader.held() {
-                Ok(held) => Answer::success(format!("{}\n", word(kind(held)))),
-                Err(failure) => {
-                    Answer::runtime_failure(format!("pwe: {}\n", printable(&failure.message)))
-                }
-            }),
-            _ => None,
-        }
+        let pasteboard = match words {
+            ["get", "kind"] => None,
+            ["get", "kind", "--pasteboard", name] => Some(*name),
+            _ => return None,
+        };
+        Some(match self.reader.held(pasteboard) {
+            Ok(held) => Answer::success(format!("{}\n", word(kind(held)))),
+            Err(failure) => {
+                Answer::runtime_failure(format!("pwe: {}\n", printable(&failure.message)))
+            }
+        })
     }
 }
 

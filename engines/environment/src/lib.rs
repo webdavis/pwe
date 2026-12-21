@@ -18,6 +18,7 @@ mod inspector;
 mod journal_client;
 mod local_inspector;
 mod machine;
+pub mod machine_load_fact_mapper;
 pub mod machine_memory_fact_mapper;
 pub mod machine_swap_fact_mapper;
 pub mod omp_event_fact_mapper;

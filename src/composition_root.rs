@@ -14,10 +14,10 @@ use environment::{
     EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
     SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
-    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper,
-    machine_memory_fact_mapper, machine_memory_fact_mapper::MachineMemoryFactMapper,
-    machine_swap_fact_mapper, machine_swap_fact_mapper::MachineSwapFactMapper,
-    omp_event_fact_mapper::OmpEventFactMapper,
+    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper, machine_load_fact_mapper,
+    machine_load_fact_mapper::MachineLoadFactMapper, machine_memory_fact_mapper,
+    machine_memory_fact_mapper::MachineMemoryFactMapper, machine_swap_fact_mapper,
+    machine_swap_fact_mapper::MachineSwapFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
 };
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -81,8 +81,17 @@ impl CompositionRoot<'_> {
             mapper: &MachineSwapFactMapper,
             clock: self.clock,
         };
+        let load_client = CommandEnvironmentClient {
+            runner,
+            command: machine_load_fact_mapper::COMMAND,
+        };
+        let load = ExternalEnvironmentInspector {
+            client: &load_client,
+            mapper: &MachineLoadFactMapper,
+            clock: self.clock,
+        };
         let environment = CompositeEnvironmentInspector {
-            inspectors: &[&branch, &memory, &swap],
+            inspectors: &[&branch, &memory, &swap, &load],
         };
         let state = state_folder(self.xdg_state_home.as_deref(), home);
         let facts = SQLiteFactStore::at(

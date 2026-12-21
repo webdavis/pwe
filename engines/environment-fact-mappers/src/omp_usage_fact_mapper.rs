@@ -43,7 +43,20 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
         account: report.pointer("/metadata/email")?.as_str()?.to_string(),
     };
     let observed = from_milliseconds(report.get("fetchedAt")?.as_u64()?);
-    report
+    let about = |key: String, value: FactValue| EnvironmentFact {
+        identity: FactIdentity {
+            subject: subject.clone(),
+            key,
+        },
+        value,
+        observed,
+        since: None,
+    };
+    let plan = report
+        .pointer("/metadata/subscriptionPlan")
+        .and_then(Value::as_str)
+        .map(|plan| about("quota.plan".to_string(), FactValue::Text(plan.to_string())));
+    let quotas: Vec<EnvironmentFact> = report
         .get("limits")?
         .as_array()?
         .iter()
@@ -63,15 +76,8 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
                     pieces.insert(name.to_string(), FactValue::Number(number));
                 }
             }
-            Some(EnvironmentFact {
-                identity: FactIdentity {
-                    subject: subject.clone(),
-                    key,
-                },
-                value: FactValue::Pieces(pieces),
-                observed,
-                since: None,
-            })
+            Some(about(key, FactValue::Pieces(pieces)))
         })
-        .collect()
+        .collect::<Option<_>>()?;
+    Some(plan.into_iter().chain(quotas).collect())
 }

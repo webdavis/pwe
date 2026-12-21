@@ -99,3 +99,17 @@ fn a_quota_holds_how_long_its_window_lasts_and_when_it_resets_as_omp_says() {
         )]
     );
 }
+
+#[test]
+fn the_plan_of_an_account_is_the_subscription_plan_omp_names() {
+    let mut planned = report(vec![]);
+    planned["metadata"]["subscriptionPlan"] = json!("Max 20x");
+    planned["metadata"]["planType"] = json!("max");
+
+    let (facts, _) = mapped(&answer(vec![planned]));
+
+    assert_eq!(
+        facts,
+        vec![fact("quota.plan", FactValue::Text("Max 20x".to_string()))]
+    );
+}

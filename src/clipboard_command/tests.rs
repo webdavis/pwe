@@ -3,12 +3,30 @@ use crate::command::{Answer, Command};
 use clipboard::{ClipboardFailure, ClipboardReader, Held};
 
 struct ReaderStub {
-    held: Result<Held, ClipboardFailure>,
+    general: Result<Held, ClipboardFailure>,
+    named: Vec<(&'static str, Held)>,
 }
 
 impl ClipboardReader for ReaderStub {
-    fn held(&self) -> Result<Held, ClipboardFailure> {
-        self.held.clone()
+    fn held(&self, pasteboard: Option<&str>) -> Result<Held, ClipboardFailure> {
+        match pasteboard {
+            None => self.general.clone(),
+            Some(name) => self
+                .named
+                .iter()
+                .find(|(named, _)| *named == name)
+                .map(|(_, held)| *held)
+                .ok_or(ClipboardFailure {
+                    message: format!("no pasteboard named {name}"),
+                }),
+        }
+    }
+}
+
+fn reader(general: Result<Held, ClipboardFailure>) -> ReaderStub {
+    ReaderStub {
+        general,
+        named: vec![],
     }
 }
 
@@ -21,11 +39,18 @@ fn an_image() -> Held {
     }
 }
 
+fn some_text() -> Held {
+    Held {
+        image: false,
+        plain_text: true,
+        rich_text: false,
+        file: false,
+    }
+}
+
 #[test]
 fn get_kind_prints_the_kind_of_what_the_clipboard_holds() {
-    let reader = ReaderStub {
-        held: Ok(an_image()),
-    };
+    let reader = reader(Ok(an_image()));
     let command = ClipboardCommand { reader: &reader };
 
     let answer = command.run(&["get", "kind"]);
@@ -35,11 +60,9 @@ fn get_kind_prints_the_kind_of_what_the_clipboard_holds() {
 
 #[test]
 fn get_kind_prints_the_failure_and_exits_1_when_the_clipboard_cannot_be_read() {
-    let reader = ReaderStub {
-        held: Err(ClipboardFailure {
-            message: "clipboard: no pasteboard named \"gone\"".to_string(),
-        }),
-    };
+    let reader = reader(Err(ClipboardFailure {
+        message: "clipboard: no pasteboard named \"gone\"".to_string(),
+    }));
     let command = ClipboardCommand { reader: &reader };
 
     let answer = command.run(&["get", "kind"]);
@@ -50,4 +73,17 @@ fn get_kind_prints_the_failure_and_exits_1_when_the_clipboard_cannot_be_read() {
             "pwe: clipboard: no pasteboard named \"gone\"\n".to_string()
         ))
     );
+}
+
+#[test]
+fn get_kind_with_a_pasteboard_reads_the_pasteboard_it_names() {
+    let reader = ReaderStub {
+        general: Ok(some_text()),
+        named: vec![("pwe-test", an_image())],
+    };
+    let command = ClipboardCommand { reader: &reader };
+
+    let answer = command.run(&["get", "kind", "--pasteboard", "pwe-test"]);
+
+    assert_eq!(answer, Some(Answer::success("image\n".to_string())));
 }

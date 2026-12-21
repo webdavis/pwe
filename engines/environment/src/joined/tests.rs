@@ -38,3 +38,13 @@ fn joined_keeps_when_a_value_began_and_takes_the_newer_observation_of_the_same_v
 
     assert_eq!(joined, vec![fact("git.branch", "main", Some(5), 20)]);
 }
+
+#[test]
+fn joined_takes_a_newer_other_value_as_begun_when_it_was_observed() {
+    let joined = joined(
+        vec![fact("git.branch", "main", Some(5), 10)],
+        &[fact("git.branch", "feat", None, 20)],
+    );
+
+    assert_eq!(joined, vec![fact("git.branch", "feat", Some(20), 20)]);
+}

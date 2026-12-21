@@ -65,3 +65,17 @@ fn fetch_has_its_conversation_with_its_command_and_returns_the_lines_it_heard() 
         )]
     );
 }
+
+#[test]
+fn fetch_returns_the_failure_of_its_conversation() {
+    let conversation = conversation_answering(Err("talk: no answer within 3s"));
+    let sut = make_sut(&conversation);
+
+    assert_eq!(
+        sut.fetch(),
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "talk: no answer within 3s".to_string()
+        })
+    );
+}

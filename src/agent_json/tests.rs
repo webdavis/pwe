@@ -1,5 +1,5 @@
 use super::{agent_history_json, agent_json};
-use agent::{Agent, State};
+use agent::{Agent, State, UnknownReason};
 use environment::from_milliseconds;
 use std::path::PathBuf;
 
@@ -36,7 +36,7 @@ fn a_listing_is_the_json_of_the_saved_example() {
     let unknown = agent(
         "01c3",
         State::Unknown {
-            reason: "no report has said its state".to_string(),
+            reason: UnknownReason::NothingSaid,
         },
         1_765_670_300_000,
     );
@@ -74,7 +74,10 @@ fn a_story_is_the_json_of_the_saved_example() {
         agent(
             "01a2",
             State::Unknown {
-                reason: "report 16 was not received".to_string(),
+                reason: UnknownReason::ReportsMissing {
+                    first: 16,
+                    last: 16,
+                },
             },
             1_765_670_404_600,
         ),

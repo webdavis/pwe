@@ -1,8 +1,9 @@
+use crate::unknown_reason::unknown_reason;
 use agent::State;
 
 pub fn state_detail(state: &State) -> Option<String> {
     match state {
-        State::Unknown { reason } => Some(reason.clone()),
+        State::Unknown { reason } => Some(unknown_reason(reason)),
         State::Blocked {
             reason: Some(reason),
             tool: Some(tool),

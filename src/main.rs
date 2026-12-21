@@ -41,6 +41,7 @@ mod statusbar_detail_view;
 mod statusbar_view;
 mod stderr_failure_log;
 mod time_argument;
+mod unknown_reason;
 
 use app_kit_clipboard_reader::AppKitClipboardReader;
 use composition_root::CompositionRoot;

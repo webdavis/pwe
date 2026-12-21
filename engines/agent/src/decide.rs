@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Agent, State};
+use crate::{Agent, State, UnknownReason};
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -38,13 +38,13 @@ pub struct Said {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Missed {
     pub at: SystemTime,
-    pub reason: String,
+    pub reason: UnknownReason,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CutOff {
     pub since: SystemTime,
-    pub reason: String,
+    pub reason: UnknownReason,
 }
 
 pub fn decide(session: Session) -> Agent {
@@ -67,16 +67,10 @@ fn state(session: &Session) -> (State, SystemTime) {
         return (unknown(&cut_off.reason), cut_off.since);
     }
     if session.process == Process::Unreported {
-        return (
-            unknown("its harness did not say which process runs it"),
-            session.heard,
-        );
+        return (unknown(&UnknownReason::ProcessUnreported), session.heard);
     }
     if session.process == Process::Unreadable {
-        return (
-            unknown("pwe cannot understand which process its harness said runs it"),
-            session.heard,
-        );
+        return (unknown(&UnknownReason::ProcessUnreadable), session.heard);
     }
     let said_at = session.said.as_ref().map(|said| said.at);
     let missed = session
@@ -87,12 +81,12 @@ fn state(session: &Session) -> (State, SystemTime) {
     match (missed, &session.said) {
         (Some(missed), _) => (unknown(&missed.reason), missed.at),
         (None, Some(said)) => (said.state.clone(), said.since),
-        (None, None) => (unknown("no report has said its state"), session.heard),
+        (None, None) => (unknown(&UnknownReason::NothingSaid), session.heard),
     }
 }
 
-fn unknown(reason: &str) -> State {
+fn unknown(reason: &UnknownReason) -> State {
     State::Unknown {
-        reason: reason.to_string(),
+        reason: reason.clone(),
     }
 }

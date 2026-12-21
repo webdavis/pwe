@@ -1,5 +1,5 @@
 use super::sessions;
-use agent::{Agent, State, list};
+use agent::{Agent, State, UnknownReason, list};
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -63,10 +63,8 @@ fn reported_process(session: &str, at: SystemTime) -> EnvironmentFact {
     }
 }
 
-fn unknown(reason: &str) -> State {
-    State::Unknown {
-        reason: reason.to_string(),
-    }
+fn unknown(reason: UnknownReason) -> State {
+    State::Unknown { reason }
 }
 
 #[test]
@@ -159,7 +157,9 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_report_that_said_it() {
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
         (
-            unknown("reported a state pwe does not know: retrying"),
+            unknown(UnknownReason::StateNotKnown {
+                word: "retrying".to_string()
+            }),
             ago(20)
         )
     );
@@ -173,7 +173,7 @@ fn a_live_session_with_no_agent_state_is_listed_as_unknown() {
     ]);
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown("no report has said its state"), ago(60))
+        (unknown(UnknownReason::NothingSaid), ago(60))
     );
 }
 
@@ -267,7 +267,10 @@ fn reports_missed_after_the_last_said_state_make_the_agent_unknown_with_the_reas
     ]);
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown("reports 3 to 4 were not received"), ago(10))
+        (
+            unknown(UnknownReason::ReportsMissing { first: 3, last: 4 }),
+            ago(10)
+        )
     );
 }
 
@@ -288,7 +291,9 @@ fn a_report_that_could_not_be_used_makes_the_agent_unknown_with_the_reason() {
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
         (
-            unknown("a report could not be used: an event named retry"),
+            unknown(UnknownReason::ReportUnusable {
+                detail: "an event named retry".to_string()
+            }),
             ago(10)
         )
     );
@@ -324,7 +329,9 @@ fn a_journal_that_cannot_be_read_makes_the_agent_unknown_since_it_could_not_be_r
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
         (
-            unknown("its journal cannot be read: permission denied"),
+            unknown(UnknownReason::JournalUnreadable {
+                detail: "permission denied".to_string()
+            }),
             ago(20)
         )
     );
@@ -339,7 +346,7 @@ fn journal_bookkeeping_read_again_by_the_clock_is_not_hearing_from_the_session()
     ]);
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown("no report has said its state"), ago(60))
+        (unknown(UnknownReason::NothingSaid), ago(60))
     );
 }
 
@@ -354,7 +361,10 @@ fn one_missed_report_is_named_alone() {
             &[("first", 3.0), ("last", 3.0), ("revealed_ms", 5.0)],
         ),
     ]);
-    assert_eq!(agents[0].state, unknown("report 3 was not received"));
+    assert_eq!(
+        agents[0].state,
+        unknown(UnknownReason::ReportsMissing { first: 3, last: 3 })
+    );
 }
 
 #[test]
@@ -379,10 +389,7 @@ fn a_session_whose_harness_did_not_say_its_process_is_unknown_with_the_reason() 
     ]);
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (
-            unknown("its harness did not say which process runs it"),
-            ago(30)
-        )
+        (unknown(UnknownReason::ProcessUnreported), ago(30))
     );
 }
 
@@ -395,10 +402,7 @@ fn a_session_whose_reported_process_cannot_be_understood_is_unknown_with_the_rea
     ]);
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (
-            unknown("pwe cannot understand which process its harness said runs it"),
-            ago(30)
-        )
+        (unknown(UnknownReason::ProcessUnreadable), ago(30))
     );
 }
 
@@ -428,7 +432,7 @@ fn a_check_of_the_harness_process_is_not_hearing_from_the_session() {
     ]);
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown("no report has said its state"), ago(60))
+        (unknown(UnknownReason::NothingSaid), ago(60))
     );
 }
 
@@ -506,6 +510,8 @@ fn a_state_reported_as_pieces_is_a_state_pwe_does_not_know() {
     ]);
     assert_eq!(
         agents[0].state,
-        unknown("reported a state pwe does not know: ")
+        unknown(UnknownReason::StateNotKnown {
+            word: String::new()
+        })
     );
 }

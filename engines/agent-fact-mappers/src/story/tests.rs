@@ -1,5 +1,5 @@
 use super::story;
-use agent::{Agent, State};
+use agent::{Agent, State, UnknownReason};
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::time::{Duration, SystemTime};
 
@@ -125,7 +125,7 @@ fn a_hole_after_the_state_is_an_unknown_entry_until_a_state_is_said_again() {
             entry(State::Working, at(10)),
             entry(
                 State::Unknown {
-                    reason: "reports 3 to 4 were not received".to_string()
+                    reason: UnknownReason::ReportsMissing { first: 3, last: 4 }
                 },
                 at(20)
             ),

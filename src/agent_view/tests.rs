@@ -1,5 +1,5 @@
 use super::{agent_history_view, agent_view};
-use agent::{Agent, State};
+use agent::{Agent, State, UnknownReason};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -151,13 +151,63 @@ fn an_agent_whose_state_pwe_cannot_tell_shows_why() {
         "omp",
         "/a",
         State::Unknown {
-            reason: "reports 3 to 4 were not received".to_string(),
+            reason: UnknownReason::ReportsMissing { first: 3, last: 4 },
         },
         ago(3 * 60 * 60),
     );
     assert_eq!(
         row_of(unknown, None),
         "unknown  3h  omp  /a  01a2  reports 3 to 4 were not received\n"
+    );
+}
+
+fn unknown_row(reason: UnknownReason) -> String {
+    row_of(agent("omp", "/a", State::Unknown { reason }, ago(60)), None)
+}
+
+#[test]
+fn an_agent_whose_harness_did_not_say_its_process_shows_so() {
+    assert_eq!(
+        unknown_row(UnknownReason::ProcessUnreported),
+        "unknown  1m  omp  /a  01a2  its harness did not say which process runs it\n"
+    );
+}
+
+#[test]
+fn an_agent_whose_reported_process_pwe_cannot_understand_shows_so() {
+    assert_eq!(
+        unknown_row(UnknownReason::ProcessUnreadable),
+        "unknown  1m  omp  /a  01a2  pwe cannot understand which process its harness said runs it\n"
+    );
+}
+
+#[test]
+fn an_agent_that_reported_a_state_pwe_does_not_know_shows_the_state() {
+    assert_eq!(
+        unknown_row(UnknownReason::StateNotKnown {
+            word: "retrying".to_string()
+        }),
+        "unknown  1m  omp  /a  01a2  reported a state pwe does not know: retrying\n"
+    );
+}
+
+#[test]
+fn an_agent_with_a_report_that_could_not_be_used_shows_why() {
+    assert_eq!(
+        unknown_row(UnknownReason::ReportUnusable {
+            detail: "an event named retry".to_string()
+        }),
+        "unknown  1m  omp  /a  01a2  a report could not be used: an event named retry\n"
+    );
+}
+
+#[test]
+fn an_agent_whose_journal_cannot_be_read_shows_why() {
+    assert_eq!(
+        unknown_row(UnknownReason::JournalUnreadable {
+            detail: "permission denied".to_string()
+        }),
+        "unknown  1m  omp  /a  01a2  its journal cannot be read: permission denied\n"
     );
 }
 

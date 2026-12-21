@@ -811,6 +811,39 @@ fn agent_list_shows_what_a_journal_reported_without_the_service_having_run() {
 }
 
 #[test]
+fn agent_list_shows_the_later_of_two_reports_made_in_the_same_millisecond() {
+    let outside = Outside::new("agent-same-millisecond");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let reports = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
+        "\n",
+        r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"agent_start"}"#,
+        "\n",
+        r#"{"version":1,"sequence":3,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"user_wait_start","reason":"approval","#,
+        r#""call":"toolu_1","tool":"bash"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01a2.jsonl"), Ok(reports.into()));
+
+    let read = outside.run(&["agent", "list", "--output", "json"]).output;
+    let read_again_from_the_saved_facts =
+        outside.run(&["agent", "list", "--output", "json"]).output;
+
+    for listed in [read, read_again_from_the_saved_facts] {
+        assert!(listed.contains(r#""state":"blocked""#), "{listed}");
+    }
+}
+
+#[test]
 fn env_list_shows_a_session_a_journal_reported_without_the_service_having_run() {
     let outside = Outside::new("env-without-service");
     let journal = outside.state.clone().unwrap().join("pwe/journal");

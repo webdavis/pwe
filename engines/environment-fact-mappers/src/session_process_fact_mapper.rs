@@ -2,13 +2,38 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
-    InspectionFailure, Subject,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
+    FactValue, FailureKind, InspectionFailure, Subject,
 };
 use std::time::SystemTime;
 
+const COMMAND: &[&str] = &[
+    "/usr/bin/env",
+    "LC_ALL=C",
+    "TZ=UTC",
+    "/bin/ps",
+    "-A",
+    "-o",
+    "pid=,lstart=",
+];
+
 pub struct SessionProcessEnvironmentFactMapper {
     pub reported: Vec<(Subject, u64, String)>,
+}
+
+impl SessionProcessEnvironmentFactMapper {
+    pub fn with_client(
+        runner: &dyn CommandRunner,
+        reported: Vec<(Subject, u64, String)>,
+    ) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self { reported },
+        )
+    }
 }
 
 impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {

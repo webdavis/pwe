@@ -43,7 +43,9 @@ impl Command for EnvCommand<'_> {
             ["list", "--fetch-remote" | "-r", "--output", "json"]
             | ["list", "--output", "json", "--fetch-remote" | "-r"] => self.list_fetching_remote,
             ["history", range @ ..] => return self.history(range),
-            ["list"] => return Some(no_plain_listing("list")),
+            ["list"] | ["list", "--fetch-remote" | "-r"] => {
+                return Some(no_plain_listing("list"));
+            }
             _ => return None,
         };
         let (facts, failures) = list.gather();

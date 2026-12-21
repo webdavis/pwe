@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentRecord, FactCachePolicy,
-    FactChange, FactIdentity, FactStore, FactValue, FailureKind, InspectionFailure, SaveFailure,
-    SavedFact, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentMemory,
+    EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue,
+    FailureKind, InspectionFailure, SaveFailure, SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -31,11 +31,9 @@ impl FactStore for StoreStub {
         Ok(vec![])
     }
 
-    fn retrieve_newest(
-        &self,
-        _identity: &FactIdentity,
-    ) -> Result<Option<SavedFact>, SourceFailure> {
-        Ok(None)
+    fn retrieve_newest(&self, identity: &FactIdentity) -> Result<Option<SavedFact>, SourceFailure> {
+        let saved = self.saved.clone()?;
+        Ok(saved.into_iter().rfind(|saved| saved.identity == *identity))
     }
 }
 
@@ -496,4 +494,18 @@ fn as_a_record_it_fails_with_what_kept_its_store_from_saving() {
             })
         );
     }
+}
+
+#[test]
+fn recall_returns_the_saved_fact_of_the_identity_it_is_asked_for_with_when_it_began() {
+    let store = StoreStub {
+        saved: Ok(vec![saved("git.branch", 950), saved("git.head", 990)]),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.recall(&identity("git.head")),
+        Ok(Some(held_since(at(1), fact("git.head", 990))))
+    );
+    assert_eq!(sut.recall(&identity("git.tag")), Ok(None));
 }

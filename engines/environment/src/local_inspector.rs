@@ -2,9 +2,9 @@
 mod tests;
 
 use crate::{
-    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentRecord, FactCachePolicy,
-    FactChange, FactIdentity, FactStore, FactValue, Inspection, InspectionFailure, SaveFailure,
-    SavedFact,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentMemory,
+    EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue, Inspection,
+    InspectionFailure, SaveFailure, SavedFact,
 };
 use std::collections::HashMap;
 use std::time::SystemTime;
@@ -83,6 +83,19 @@ impl EnvironmentHistory for LocalEnvironmentInspector<'_> {
                 kind: failure.kind,
                 message: failure.message,
             })
+    }
+}
+
+impl EnvironmentMemory for LocalEnvironmentInspector<'_> {
+    fn recall(
+        &self,
+        identity: &FactIdentity,
+    ) -> Result<Option<EnvironmentFact>, InspectionFailure> {
+        Ok(self
+            .store
+            .retrieve_newest(identity)
+            .unwrap_or_default()
+            .map(held))
     }
 }
 

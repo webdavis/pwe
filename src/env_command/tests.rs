@@ -266,3 +266,33 @@ fn history_without_an_output_format_is_a_usage_failure_that_names_the_one_there_
     );
     assert_eq!(answer.exit_code, 2);
 }
+
+#[test]
+fn history_since_an_exact_time_asks_for_what_held_from_then_until_now() {
+    let inspector = finding(vec![], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history,
+        current_time: &now,
+    };
+
+    let answer = sut
+        .run(&[
+            "history",
+            "--since",
+            "2026-12-19T14:00:00Z",
+            "--output",
+            "json",
+        ])
+        .unwrap();
+
+    assert_eq!(
+        history.asked.get(),
+        Some((
+            SystemTime::UNIX_EPOCH + Duration::from_secs(1_797_688_800),
+            now()
+        ))
+    );
+    assert_eq!(answer.exit_code, 0);
+}

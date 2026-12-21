@@ -16,6 +16,7 @@ mod service_command;
 mod session_listing;
 mod state_folder;
 mod stderr_inspection_failure_log;
+mod time_argument;
 
 use agent_command::AgentCommand;
 use command::Commands;

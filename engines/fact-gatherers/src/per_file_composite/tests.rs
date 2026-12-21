@@ -77,3 +77,42 @@ fn gather_returns_what_a_gatherer_started_for_each_file_gathered_in_name_order()
         vec!["/journal/a.jsonl failed", "/journal/b.jsonl failed"]
     );
 }
+
+struct Started {
+    files: RefCell<Vec<PathBuf>>,
+}
+
+impl Started {
+    fn starting(&self, file: &Path) -> Box<dyn FactGatherer> {
+        self.files.borrow_mut().push(file.to_path_buf());
+        Box::new(GathererStub {
+            file: file.to_path_buf(),
+        })
+    }
+}
+
+#[test]
+fn gather_keeps_the_gatherer_it_started_for_a_file_and_starts_one_for_a_file_that_appears() {
+    let reader = holding(&["a.jsonl"]);
+    let started = Started {
+        files: RefCell::new(vec![]),
+    };
+    let start = |file: &Path| started.starting(file);
+    let sut = FactGathererPerFileComposite::new(&reader, Some(PathBuf::from("/journal")), &start);
+    sut.gather();
+    *reader.names.borrow_mut() = Ok(vec!["a.jsonl", "b.jsonl"]);
+
+    let (facts, _) = sut.gather();
+
+    assert_eq!(
+        facts,
+        vec![fact("/journal/a.jsonl"), fact("/journal/b.jsonl")]
+    );
+    assert_eq!(
+        started.files.borrow().clone(),
+        vec![
+            PathBuf::from("/journal/a.jsonl"),
+            PathBuf::from("/journal/b.jsonl")
+        ]
+    );
+}

@@ -3,6 +3,8 @@ mod tests;
 
 use crate::FactGatherer;
 use environment::{EnvironmentFact, FileReader};
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +14,7 @@ pub struct FactGathererPerFileComposite<'a> {
     reader: &'a dyn FileReader,
     folder: Option<PathBuf>,
     start: &'a StartFactGatherer<'a>,
+    started: RefCell<BTreeMap<String, Box<dyn FactGatherer + 'a>>>,
 }
 
 impl<'a> FactGathererPerFileComposite<'a> {
@@ -24,6 +27,7 @@ impl<'a> FactGathererPerFileComposite<'a> {
             reader,
             folder,
             start,
+            started: RefCell::new(BTreeMap::new()),
         }
     }
 }
@@ -34,8 +38,12 @@ impl FactGatherer for FactGathererPerFileComposite<'_> {
         let Some(folder) = &self.folder else {
             return (all_facts, all_failures);
         };
+        let mut started = self.started.borrow_mut();
         for name in self.reader.entries(folder).unwrap_or_default() {
-            let (facts, failures) = (self.start)(&folder.join(name)).gather();
+            let gatherer = started
+                .entry(name)
+                .or_insert_with_key(|name| (self.start)(&folder.join(name)));
+            let (facts, failures) = gatherer.gather();
             all_facts.extend(facts);
             all_failures.extend(failures);
         }

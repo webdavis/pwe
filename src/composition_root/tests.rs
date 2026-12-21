@@ -94,6 +94,7 @@ struct Outside {
     log: LogSpy,
     state: Option<PathBuf>,
     firings: usize,
+    cannot_watch: bool,
 }
 
 impl Outside {
@@ -112,6 +113,7 @@ impl Outside {
             },
             state: Some(state),
             firings: 0,
+            cannot_watch: false,
         }
     }
 
@@ -122,10 +124,13 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
-            file_change_trigger: &|_, _| {
-                Box::new(TriggerThatFires {
+            file_change_trigger: &|_| {
+                if self.cannot_watch {
+                    return Err("cannot watch the journals".into());
+                }
+                Ok(Box::new(TriggerThatFires {
                     left: Mutex::new(self.firings),
-                })
+                }))
             },
             interval_trigger: &|_| {
                 Box::new(TriggerThatFires {
@@ -338,10 +343,10 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
-            file_change_trigger: &|_, _| {
-                Box::new(TriggerThatFires {
+            file_change_trigger: &|_| {
+                Ok(Box::new(TriggerThatFires {
                     left: Mutex::new(0),
-                })
+                }))
             },
             interval_trigger: &|_| {
                 Box::new(TriggerThatFires {
@@ -646,17 +651,14 @@ fn service_run_asks_github_again_every_15_seconds() {
 
 #[test]
 fn service_run_reads_the_journals_as_soon_as_their_folder_changes() {
-    static WATCHED: Mutex<Vec<(Option<PathBuf>, Duration)>> = Mutex::new(vec![]);
+    static WATCHED: Mutex<Vec<Option<PathBuf>>> = Mutex::new(vec![]);
     let outside = Outside::new("journal-changes");
     let root = CompositionRoot {
-        file_change_trigger: &|folder, at_most| {
-            WATCHED
-                .lock()
-                .unwrap()
-                .push((folder.map(Path::to_path_buf), at_most));
-            Box::new(TriggerThatFires {
+        file_change_trigger: &|folder| {
+            WATCHED.lock().unwrap().push(folder.map(Path::to_path_buf));
+            Ok(Box::new(TriggerThatFires {
                 left: Mutex::new(0),
-            })
+            }))
         },
         ..outside.root()
     };
@@ -664,10 +666,7 @@ fn service_run_reads_the_journals_as_soon_as_their_folder_changes() {
     root.run(&["service".to_string(), "run".to_string()]);
 
     let journal = outside.state.as_deref().unwrap().join("pwe/journal");
-    assert_eq!(
-        *WATCHED.lock().unwrap(),
-        vec![(Some(journal), Duration::from_secs(1))]
-    );
+    assert_eq!(*WATCHED.lock().unwrap(), vec![Some(journal)]);
 }
 
 #[test]
@@ -707,5 +706,34 @@ fn service_run_logs_a_failure_once_while_it_stays_the_same() {
             .count(),
         1,
         "{written:?}"
+    );
+}
+
+#[test]
+fn service_run_says_it_cannot_watch_the_journals_and_still_records_what_they_report() {
+    let mut outside = Outside::new("service-cannot-watch");
+    outside.cannot_watch = true;
+    let journal = outside
+        .state
+        .as_deref()
+        .unwrap()
+        .join("pwe/journal/omp-01a2.jsonl");
+    outside.reader.files.lock().unwrap().insert(
+        journal,
+        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(&"cannot watch the journals".to_string()),
+        "{written:?}"
+    );
+    assert!(
+        listed.output.contains(r#""session":"01a2"}"#),
+        "{}",
+        listed.output
     );
 }

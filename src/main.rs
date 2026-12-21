@@ -26,7 +26,7 @@ use interval_trigger::IntervalTrigger;
 use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
 use std::process::ExitCode;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 use stderr_failure_log::StderrFailureLog;
 
 fn main() -> ExitCode {
@@ -36,8 +36,11 @@ fn main() -> ExitCode {
         reader: &LocalFileReader,
         current_time: &SystemTime::now,
         log: &StderrFailureLog,
-        file_change_trigger: &|folder, at_most| {
-            Box::new(FileChangeTrigger::watching(folder, at_most))
+        file_change_trigger: &|folder| {
+            Ok(Box::new(FileChangeTrigger::watching(
+                folder,
+                Duration::from_secs(1),
+            )))
         },
         interval_trigger: &|interval| Box::new(IntervalTrigger { interval }),
         pwe: std::env::current_exe().ok(),

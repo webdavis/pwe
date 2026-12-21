@@ -4,6 +4,7 @@ mod tests;
 use crate::agent_command::AgentCommand;
 use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
+use crate::fallback_trigger_starter::FallbackTriggerStarter;
 use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
@@ -30,15 +31,16 @@ use fact_gatherers::{
     FailureLogChangeDecorator,
 };
 use service::{EnvironmentMonitor, Trigger};
+use std::error::Error;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-const JOURNAL_READ_AT_MOST: Duration = Duration::from_secs(1);
+const JOURNAL_READ_EVERY: Duration = Duration::from_secs(1);
 const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(15);
 
 pub type StartFileChangeTrigger<'a> =
-    dyn Fn(Option<&Path>, Duration) -> Box<dyn Trigger> + Sync + 'a;
+    dyn Fn(Option<&Path>) -> Result<Box<dyn Trigger>, Box<dyn Error>> + Sync + 'a;
 pub type StartIntervalTrigger<'a> = dyn Fn(Duration) -> Box<dyn Trigger> + Sync + 'a;
 
 pub struct CompositionRoot<'a> {
@@ -223,8 +225,12 @@ impl CompositionRoot<'_> {
         let record_harnesses = || {
             let facts = SQLiteFactStore::at(saved.clone());
             let journal = state.as_deref().map(|state| state.join("journal"));
-            let journal_changed =
-                (self.file_change_trigger)(journal.as_deref(), JOURNAL_READ_AT_MOST);
+            let journal_changed = FallbackTriggerStarter {
+                primary: &|| (self.file_change_trigger)(journal.as_deref()),
+                fallback: &|| (self.interval_trigger)(JOURNAL_READ_EVERY),
+                log: self.log,
+            }
+            .start();
             let journals = JournalEnvironmentClient::new(self.reader, journal);
             let events = HarnessEventEnvironmentFactMapper::default();
             let harnesses = ExternalEnvironmentInspector {

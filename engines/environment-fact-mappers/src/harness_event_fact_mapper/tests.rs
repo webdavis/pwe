@@ -131,19 +131,36 @@ fn an_event_it_does_not_know_is_reported_by_name() {
     );
 }
 
+fn unusable(session: &str, kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
+    fact(
+        session,
+        "journal.unusable_report",
+        FactValue::Pieces(BTreeMap::from([
+            ("kind".to_string(), text(kind)),
+            ("detail".to_string(), text(detail)),
+        ])),
+        at_ms,
+    )
+}
+
 #[test]
-fn a_version_it_does_not_know_is_reported_by_number() {
+fn a_report_in_a_version_it_does_not_know_is_a_fact_on_its_session_at_the_time_of_the_report() {
     let lines = r#"{"version":2,"sequence":1,"at_ms":6100,"harness":"omp","session":"01a2","event":"agent_end"}"#
         .to_string()
         + "\n";
 
     let inspection = map(&lines);
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
-        vec![unreadable("journal: unknown version 2")]
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "unknown_version",
+            "unknown version 2",
+            6_100
+        )]
     );
+    assert_eq!(inspection.failures, vec![]);
 }
 
 #[test]

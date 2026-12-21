@@ -36,34 +36,38 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
         let mut numbered = self.numbered.borrow_mut();
         let mut waits = self.waits.borrow_mut();
         for line in answer.lines().filter(|line| !line.trim().is_empty()) {
-            let event = Event::read(line);
-            if let Some(event) = &event {
-                let last = numbered.insert(
-                    (event.harness.clone(), event.session.clone()),
-                    event.sequence,
-                );
-                let expected = last
-                    .filter(|last| event.sequence > *last)
-                    .map_or(1, |last| last + 1);
-                if event.sequence > expected {
-                    inspection
-                        .facts
-                        .push(event.hole(expected, event.sequence - 1));
-                }
-            }
-            let read = event
-                .ok_or_else(|| format!("unreadable line: {line}"))
-                .and_then(|event| {
-                    let mut facts = event.facts().map_err(|unusable| unusable.detail)?;
-                    facts.extend(waits.follow(&event));
-                    Ok(facts)
-                });
-            match read {
-                Ok(facts) => inspection.facts.extend(facts),
-                Err(trouble) => inspection.failures.push(InspectionFailure {
+            let Some(event) = Event::read(line) else {
+                inspection.failures.push(InspectionFailure {
                     identity: None,
                     kind: FailureKind::Unreadable,
-                    message: format!("journal: {trouble}"),
+                    message: format!("journal: unreadable line: {line}"),
+                });
+                continue;
+            };
+            let last = numbered.insert(
+                (event.harness.clone(), event.session.clone()),
+                event.sequence,
+            );
+            let expected = last
+                .filter(|last| event.sequence > *last)
+                .map_or(1, |last| last + 1);
+            if event.sequence > expected {
+                inspection
+                    .facts
+                    .push(event.hole(expected, event.sequence - 1));
+            }
+            match event.facts() {
+                Ok(facts) => {
+                    inspection.facts.extend(facts);
+                    inspection.facts.extend(waits.follow(&event));
+                }
+                Err(unusable) if ["unknown_version"].contains(&unusable.kind) => {
+                    inspection.facts.push(event.unusable(unusable))
+                }
+                Err(unusable) => inspection.failures.push(InspectionFailure {
+                    identity: None,
+                    kind: FailureKind::Unreadable,
+                    message: format!("journal: {}", unusable.detail),
                 }),
             }
         }
@@ -122,6 +126,19 @@ impl Event {
             FactValue::Pieces(BTreeMap::from([
                 ("first".to_string(), FactValue::Number(first as f64)),
                 ("last".to_string(), FactValue::Number(last as f64)),
+            ])),
+        )
+    }
+
+    fn unusable(&self, unusable: Unusable) -> EnvironmentFact {
+        self.fact(
+            "journal.unusable_report",
+            FactValue::Pieces(BTreeMap::from([
+                (
+                    "kind".to_string(),
+                    FactValue::Text(unusable.kind.to_string()),
+                ),
+                ("detail".to_string(), FactValue::Text(unusable.detail)),
             ])),
         )
     }

@@ -14,12 +14,16 @@ fn session(id: &str) -> Subject {
     }
 }
 
+fn process_state_of(id: &str) -> FactIdentity {
+    FactIdentity {
+        subject: session(id),
+        key: "session.process_state".to_string(),
+    }
+}
+
 fn process_state(id: &str, state: &str, observed: SystemTime) -> EnvironmentFact {
     EnvironmentFact {
-        identity: FactIdentity {
-            subject: session(id),
-            key: "session.process_state".to_string(),
-        },
+        identity: process_state_of(id),
         value: FactValue::Text(state.to_string()),
         observed,
         since: None,
@@ -31,7 +35,7 @@ fn a_process_with_the_same_id_and_start_is_running() {
     let observed = SystemTime::UNIX_EPOCH + Duration::from_secs(60);
     let mapper = SessionProcessEnvironmentFactMapper {
         reported: vec![(
-            session("01a2"),
+            process_state_of("01a2"),
             4242,
             "Fri Dec 18 07:30:51 2026".to_string(),
         )],
@@ -48,12 +52,12 @@ fn a_process_with_a_different_start_or_no_such_id_is_gone() {
     let mapper = SessionProcessEnvironmentFactMapper {
         reported: vec![
             (
-                session("01a2"),
+                process_state_of("01a2"),
                 4242,
                 "Thu Dec 17 09:00:00 2026".to_string(),
             ),
             (
-                session("01b7"),
+                process_state_of("01b7"),
                 5151,
                 "Fri Dec 18 07:30:51 2026".to_string(),
             ),
@@ -73,7 +77,7 @@ fn a_process_with_a_different_start_or_no_such_id_is_gone() {
 fn an_answer_with_no_readable_line_is_one_failure_and_no_facts() {
     let mapper = SessionProcessEnvironmentFactMapper {
         reported: vec![(
-            session("01a2"),
+            process_state_of("01a2"),
             4242,
             "Fri Dec 18 07:30:51 2026".to_string(),
         )],

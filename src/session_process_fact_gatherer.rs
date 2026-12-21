@@ -2,7 +2,8 @@
 mod tests;
 
 use environment::{
-    CommandRunner, EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector, FactValue,
+    CommandRunner, EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector,
+    FactIdentity, FactValue,
 };
 use environment_fact_mappers::session_process_fact_mapper::SessionProcessEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
@@ -48,7 +49,11 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
                 else {
                     return None;
                 };
-                Some((fact.identity.subject.clone(), *pid as u64, started.clone()))
+                let identity = FactIdentity {
+                    subject: fact.identity.subject.clone(),
+                    key: "session.process_state".to_string(),
+                };
+                Some((identity, *pid as u64, started.clone()))
             })
             .collect();
         if reported.is_empty() {

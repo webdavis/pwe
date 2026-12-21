@@ -568,3 +568,15 @@ fn the_later_of_two_errors_in_one_millisecond_is_the_error() {
 
     assert_eq!(newest(&lines, "agent.error"), Some(text("overloaded")));
 }
+
+#[test]
+fn the_later_of_two_holes_revealed_in_one_millisecond_is_the_hole() {
+    let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(3, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(5, 6_000, "01a2", r#""event":"agent_start""#);
+
+    assert_eq!(
+        newest(&lines, "journal.hole"),
+        Some(hole("01a2", 4, 4, 6_000).value)
+    );
+}

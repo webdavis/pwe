@@ -56,3 +56,27 @@ fn gather_returns_the_facts_its_journal_reported_since_the_last_gather() {
     assert!(failures.is_empty());
     assert_eq!(second, vec![]);
 }
+
+#[test]
+fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let sut =
+        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/omp-01a2.jsonl"), &now);
+    sut.gather();
+    reader
+        .content
+        .borrow_mut()
+        .push_str(&report(3, "agent_start"));
+
+    let (_, failures) = sut.gather();
+
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["journal: session 01a2 lost events 2 to 2"]
+    );
+}

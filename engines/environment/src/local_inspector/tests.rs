@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, FactCachePolicy, FactChange,
-    FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
-    SourceFailure, Subject,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentRecord, FactCachePolicy,
+    FactChange, FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure,
+    SaveFailure, SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -481,4 +481,50 @@ fn inspect_between_fails_with_what_kept_its_store_from_being_read() {
             message: "saved facts: disk gone".to_string(),
         })
     );
+}
+
+#[test]
+fn as_a_record_it_saves_the_facts_it_is_handed() {
+    let store = StoreSpy {
+        saved: Ok(vec![]),
+        inserted: RefCell::new(vec![]),
+        insertion: Ok(()),
+    };
+    let sut = make_sut(&store);
+
+    let saved = EnvironmentRecord::save(&sut, &[observed("main", 10)]);
+
+    assert_eq!(saved, Ok(()));
+    assert_eq!(
+        store.inserted.into_inner(),
+        vec![vec![FactChange::Began(observed("main", 10))]]
+    );
+}
+
+#[test]
+fn as_a_record_it_fails_with_what_kept_its_store_from_saving() {
+    let disk_full = SourceFailure {
+        kind: FailureKind::Unavailable,
+        message: "disk full".to_string(),
+    };
+    for (saved, insertion) in [
+        (Err(disk_full.clone()), Ok(())),
+        (Ok(vec![]), Err(disk_full.clone())),
+    ] {
+        let store = StoreSpy {
+            saved,
+            inserted: RefCell::new(vec![]),
+            insertion,
+        };
+        let sut = make_sut(&store);
+
+        let saved = EnvironmentRecord::save(&sut, &[observed("main", 10)]);
+
+        assert_eq!(
+            saved,
+            Err(SaveFailure {
+                message: "disk full".to_string()
+            })
+        );
+    }
 }

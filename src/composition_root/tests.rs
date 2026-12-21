@@ -641,3 +641,24 @@ fn service_run_reads_the_journals_as_soon_as_their_folder_changes() {
         vec![(Some(journal), Duration::from_secs(1))]
     );
 }
+
+#[test]
+fn service_run_logs_that_what_the_journals_report_could_not_be_saved() {
+    let outside = Outside::new("service-cannot-save");
+    let state = outside.state.clone().unwrap().join("pwe");
+    std::fs::create_dir_all(state.join("environment.sqlite")).unwrap();
+    outside.reader.files.lock().unwrap().insert(
+        state.join("journal/omp-01a2.jsonl"),
+        include_bytes!("../../contract/omp-events.jsonl").to_vec(),
+    );
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written
+            .iter()
+            .any(|failure| failure.starts_with("not saved: saved facts: ")),
+        "{written:?}"
+    );
+}

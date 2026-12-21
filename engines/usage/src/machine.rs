@@ -21,6 +21,14 @@ pub struct Load {
     pub cores: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Machine {
+    pub memory: Option<Amount>,
+    pub swap: Option<Amount>,
+    pub storage: Option<Amount>,
+    pub load: Option<Load>,
+}
+
 impl Amount {
     pub fn share(&self) -> Share {
         share(self.used, self.total)

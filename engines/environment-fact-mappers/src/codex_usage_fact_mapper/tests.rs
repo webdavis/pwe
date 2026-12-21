@@ -1,6 +1,7 @@
 use super::CodexUsageEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    InspectionFailure, Subject,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -200,4 +201,20 @@ fn the_plan_of_the_account_is_the_plan_codex_names() {
     let facts = mapped(&answer(chatgpt(), Value::Null, Value::Null));
 
     assert_eq!(facts, Ok(vec![plan()]));
+}
+
+fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        kind,
+        message: format!("codex app-server: {message}"),
+    }
+}
+
+#[test]
+fn an_answer_pwe_cannot_understand_is_unreadable() {
+    assert_eq!(
+        mapped("not json"),
+        Err(failure(FailureKind::Unreadable, "unreadable answer"))
+    );
 }

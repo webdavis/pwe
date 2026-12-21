@@ -3,7 +3,7 @@ mod tests;
 
 use environment::{
     CommandConversation, ConversationEnvironmentClient, EnvironmentFact, EnvironmentFactMapper,
-    FactIdentity, FactValue, InspectionFailure, Subject,
+    FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
 };
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -49,7 +49,15 @@ impl EnvironmentFactMapper for CodexUsageEnvironmentFactMapper {
         answer: &str,
         observed: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
-        Ok(read(answer, observed).unwrap_or_default())
+        read(answer, observed).ok_or_else(|| failure(FailureKind::Unreadable, "unreadable answer"))
+    }
+}
+
+fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        kind,
+        message: format!("codex app-server: {message}"),
     }
 }
 

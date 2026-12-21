@@ -15,3 +15,8 @@ fn a_stopped_service_is_warned_of_as_not_running() {
         Some(Warning::ServiceNotRunning)
     );
 }
+
+#[test]
+fn a_running_service_is_not_warned_of() {
+    assert_eq!(service_warning(Service::Running), None);
+}

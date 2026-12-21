@@ -9,7 +9,9 @@ use environment_json::{decode_subject, decode_value, encode_subject, encode_valu
 use rusqlite::{Connection, Params, Row, params};
 use std::cell::OnceCell;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
+
+const PATIENCE: Duration = Duration::from_secs(5);
 
 const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS saved_facts (
@@ -86,12 +88,27 @@ impl SQLiteFactStore {
 fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, SourceFailure> {
     opened
         .and_then(|connection| {
-            connection.busy_timeout(Duration::from_secs(5))?;
-            connection.pragma_update(None, "journal_mode", "WAL")?;
+            connection.busy_timeout(PATIENCE)?;
+            patiently(|| connection.pragma_update(None, "journal_mode", "WAL"))?;
             connection.execute_batch(SCHEMA)?;
             Ok(connection)
         })
         .map_err(complaint)
+}
+
+fn patiently(step: impl Fn() -> rusqlite::Result<()>) -> rusqlite::Result<()> {
+    let started = Instant::now();
+    loop {
+        match step() {
+            Err(rusqlite::Error::SqliteFailure(failure, _))
+                if failure.code == rusqlite::ErrorCode::DatabaseBusy
+                    && started.elapsed() < PATIENCE =>
+            {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            answered => return answered,
+        }
+    }
 }
 
 impl FactHistory for SQLiteFactStore {

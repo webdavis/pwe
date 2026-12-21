@@ -2,7 +2,7 @@
 mod tests;
 
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFact, FactIdentity, FactValue,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFact, FactIdentity, FactValue, FailureKind,
     InspectionFailure, Subject, from_milliseconds,
 };
 use serde_json::Value;
@@ -24,17 +24,29 @@ impl OmpUsageEnvironmentFactMapper {
     }
 
     pub fn map(&self, answer: &str) -> (Vec<EnvironmentFact>, Vec<InspectionFailure>) {
-        let answer: Value = serde_json::from_str(answer).unwrap_or_default();
-        let facts = answer
-            .get("reports")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(report)
-            .flatten()
-            .collect();
-        (facts, vec![])
+        match read(answer) {
+            Some(facts) => (facts, vec![]),
+            None => (
+                vec![],
+                vec![InspectionFailure {
+                    identity: None,
+                    kind: FailureKind::Unreadable,
+                    message: "omp usage --json: unreadable answer".to_string(),
+                }],
+            ),
+        }
     }
+}
+
+fn read(answer: &str) -> Option<Vec<EnvironmentFact>> {
+    let answer: Value = serde_json::from_str(answer).ok()?;
+    let reports: Vec<Vec<EnvironmentFact>> = answer
+        .get("reports")?
+        .as_array()?
+        .iter()
+        .map(report)
+        .collect::<Option<_>>()?;
+    Some(reports.concat())
 }
 
 fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {

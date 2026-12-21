@@ -1,5 +1,7 @@
 use super::OmpUsageEnvironmentFactMapper;
-use environment::{EnvironmentFact, FactIdentity, FactValue, InspectionFailure, Subject};
+use environment::{
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
+};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -164,4 +166,35 @@ fn a_limit_omp_gives_no_window_or_no_used_fraction_for_is_left_out() {
         facts,
         vec![fact("quota.5h", numbers(&[("used_percent", 42.0)]))]
     );
+}
+
+#[test]
+fn an_answer_it_cannot_understand_is_unreadable() {
+    let mut untimed = report(vec![limit("5h", 0.42)]);
+    untimed["fetchedAt"] = Value::Null;
+    let mut unlisted = report(vec![]);
+    unlisted["limits"] = json!("none");
+    let mut providerless = report(vec![limit("5h", 0.42)]);
+    providerless["provider"] = Value::Null;
+
+    for unreadable in [
+        "omp: not json".to_string(),
+        json!({"accountsWithoutUsage": []}).to_string(),
+        answer(vec![report(vec![limit("5h", 0.42)]), untimed]),
+        answer(vec![unlisted]),
+        answer(vec![providerless]),
+    ] {
+        assert_eq!(
+            mapped(&unreadable),
+            (
+                vec![],
+                vec![InspectionFailure {
+                    identity: None,
+                    kind: FailureKind::Unreadable,
+                    message: "omp usage --json: unreadable answer".to_string(),
+                }]
+            ),
+            "{unreadable}"
+        );
+    }
 }

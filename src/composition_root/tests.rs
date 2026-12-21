@@ -14,12 +14,12 @@ struct RunnerStub {
 }
 
 impl RunnerStub {
-    fn answers(&self, program: &'static str, answer: Result<&str, &str>) {
+    fn answers(&self, command: &'static str, answer: Result<&str, &str>) {
         let answer = answer.map(str::to_string).map_err(|message| SourceFailure {
             kind: FailureKind::Refused,
             message: message.to_string(),
         });
-        self.answers.lock().unwrap().insert(program, answer);
+        self.answers.lock().unwrap().insert(command, answer);
     }
 }
 
@@ -28,8 +28,13 @@ impl CommandRunner for RunnerStub {
         self.answers
             .lock()
             .unwrap()
-            .get(words[0])
-            .cloned()
+            .iter()
+            .filter(|(command, _)| {
+                let command: Vec<&str> = command.split(' ').collect();
+                words.starts_with(&command)
+            })
+            .max_by_key(|(command, _)| command.len())
+            .map(|(_, answer)| answer.clone())
             .unwrap_or_else(|| {
                 Err(SourceFailure {
                     kind: FailureKind::Unavailable,

@@ -114,7 +114,11 @@ impl CompositionRoot<'_> {
                 current_time(),
             )
         };
-        let agents = AgentCommand { list: &list, home };
+        let agents = AgentCommand {
+            list: &list,
+            current_time,
+            home,
+        };
         let remembered = LocalEnvironmentInspector {
             store: &facts,
             policy: FactCachePolicy::ONE_DAY,

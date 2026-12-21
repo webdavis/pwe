@@ -2,10 +2,12 @@
 mod tests;
 
 use crate::agent_json::agent_json;
-use crate::agent_view::{agent_view, listing_answer};
+use crate::agent_view::agent_view;
 use crate::command::{Answer, Command};
-use agent::Listing;
+use crate::printable::printable;
+use agent::Agent;
 use std::path::Path;
+use std::time::SystemTime;
 
 const USAGE: &str = "  pwe agent list       List the coding agents running on this machine
   pwe agent list --output json
@@ -15,7 +17,8 @@ const USAGE: &str = "  pwe agent list       List the coding agents running on th
 const EXAMPLES: &str = "  pwe agent list\n  pwe agent list --output json\n";
 
 pub struct AgentCommand<'a> {
-    pub list: &'a dyn Fn() -> Listing,
+    pub list: &'a dyn Fn() -> (Vec<Agent>, Vec<String>),
+    pub current_time: &'a dyn Fn() -> SystemTime,
     pub home: Option<&'a Path>,
 }
 
@@ -34,15 +37,29 @@ impl Command for AgentCommand<'_> {
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
         match words {
-            ["list"] => Some(agent_view(&(self.list)(), self.home)),
+            ["list"] => {
+                let (agents, failures) = (self.list)();
+                let output = agent_view(&agents, (self.current_time)(), self.home);
+                Some(answer(output, &failures))
+            }
             ["list", "--output", "json"] => {
-                let listing = (self.list)();
-                Some(listing_answer(
-                    format!("{}\n", agent_json(&listing)),
-                    &listing,
-                ))
+                let (agents, failures) = (self.list)();
+                let output = format!("{}\n", agent_json(&agents, &failures));
+                Some(answer(output, &failures))
             }
             _ => None,
         }
+    }
+}
+
+fn answer(output: String, failures: &[String]) -> Answer {
+    let error: String = failures
+        .iter()
+        .map(|failure| format!("pwe: {}\n", printable(failure)))
+        .collect();
+    Answer {
+        output,
+        exit_code: if error.is_empty() { 0 } else { 1 },
+        error,
     }
 }

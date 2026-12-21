@@ -1,9 +1,10 @@
 use super::GitHubPullRequestEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject,
+    CommandRunner, EnvironmentClient, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
+    FactValue, FailureKind, Inspection, InspectionFailure, SourceFailure, Subject,
 };
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::time::SystemTime;
 
 fn lantern(number: u64) -> Subject {
@@ -230,30 +231,132 @@ fn what_github_reports_is_about_pull_requests() {
 }
 
 #[test]
-fn pull_requests_beyond_what_one_answer_holds_are_reported_as_lost_beside_those_read() {
-    let one = answer(vec![pull_request(25)], vec![]);
-    let mut counted: Value = serde_json::from_str(&one).unwrap();
-    counted["data"]["mine"]["issueCount"] = json!(112);
-    counted["data"]["reviewing"]["issueCount"] = json!(3);
-
-    let inspection = mapped(&counted.to_string());
-
-    assert_eq!(inspection.facts, mapped(&one).facts);
-    assert_eq!(
-        inspection.failures,
-        vec![
-            InspectionFailure {
-                identity: None,
-                kind: FailureKind::Lost,
-                message: "gh api graphql: 111 of 112 of my open pull requests left out"
-                    .to_string(),
-            },
-            InspectionFailure {
-                identity: None,
-                kind: FailureKind::Lost,
-                message: "gh api graphql: 3 of 3 open pull requests where my review is requested left out"
-                    .to_string(),
-            },
-        ]
+fn fewer_pull_requests_than_github_counted_fail_the_whole_answer() {
+    let short = page(
+        Some((112, vec![pull_request(25)])),
+        Some((1, vec![pull_request(7)])),
     );
+
+    let inspection = mapped(&short);
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                kind: FailureKind::Lost,
+                message: "gh api graphql: read 1 of 112 open pull requests of mine".to_string(),
+            }],
+        }
+    );
+}
+
+fn page(mine: Option<(u64, Vec<Value>)>, reviewing: Option<(u64, Vec<Value>)>) -> String {
+    let list = |(counted, nodes): (u64, Vec<Value>)| json!({"issueCount": counted, "nodes": nodes});
+    let mut data = serde_json::Map::new();
+    if let Some(mine) = mine {
+        data.insert("mine".to_string(), list(mine));
+    }
+    if let Some(reviewing) = reviewing {
+        data.insert("reviewing".to_string(), list(reviewing));
+    }
+    json!({"data": data}).to_string()
+}
+
+#[test]
+fn map_reads_the_pull_requests_on_every_page_of_an_answer() {
+    let pages = [
+        page(
+            Some((2, vec![pull_request(25)])),
+            Some((1, vec![pull_request(7)])),
+        ),
+        page(Some((2, vec![pull_request(26)])), None),
+    ]
+    .join("\n");
+
+    let inspection = mapped(&pages);
+
+    let read = |number: u64| {
+        inspection
+            .facts
+            .contains(&fact(&lantern(number), "pull_request.state", "open"))
+    };
+    assert_eq!(inspection.failures, vec![]);
+    assert!(read(25) && read(26) && read(7), "{:?}", inspection.facts);
+}
+
+#[test]
+fn a_later_page_that_carries_errors_refuses_the_whole_answer() {
+    let pages = format!(
+        "{}\n{}",
+        page(Some((2, vec![pull_request(25)])), Some((0, vec![]))),
+        json!({"errors": [{"message": "API rate limit exceeded"}]})
+    );
+
+    let inspection = mapped(&pages);
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                kind: FailureKind::Refused,
+                message: "gh api graphql: API rate limit exceeded".to_string(),
+            }],
+        }
+    );
+}
+
+#[test]
+fn a_later_page_it_cannot_understand_makes_the_whole_answer_unreadable() {
+    let pages = format!(
+        "{}\ngh: not json",
+        page(Some((1, vec![pull_request(25)])), Some((0, vec![])))
+    );
+
+    let inspection = mapped(&pages);
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "gh api graphql: unreadable answer".to_string(),
+            }],
+        }
+    );
+}
+
+struct RunnerSpy {
+    asked: Cell<usize>,
+}
+
+impl CommandRunner for RunnerSpy {
+    fn run(&self, _words: &[&str]) -> Result<String, SourceFailure> {
+        self.asked.set(self.asked.get() + 1);
+        let more = self.asked.get() == 1;
+        Ok(json!({"data": {"mine": {
+            "issueCount": 0,
+            "pageInfo": {"hasNextPage": more, "endCursor": "c1"},
+            "nodes": []
+        }}})
+        .to_string())
+    }
+}
+
+#[test]
+fn with_client_pairs_the_mapper_with_a_client_that_reads_every_page() {
+    let runner = RunnerSpy {
+        asked: Cell::new(0),
+    };
+    let (client, _) = GitHubPullRequestEnvironmentFactMapper::with_client(&runner);
+
+    let fetched = client.fetch();
+
+    assert_eq!(fetched.map(|pages| pages.lines().count()), Ok(2));
+    assert_eq!(runner.asked.get(), 2);
 }

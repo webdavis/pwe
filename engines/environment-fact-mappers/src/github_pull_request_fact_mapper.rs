@@ -1,39 +1,20 @@
+mod client;
 #[cfg(test)]
 mod tests;
 
+pub use client::GitHubPullRequestClient;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
-    FactValue, FailureKind, Inspection, InspectionFailure, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    Inspection, InspectionFailure, Subject,
 };
 use serde_json::Value;
 use std::time::SystemTime;
 
-const COMMAND: &[&str] = &[
-    "gh",
-    "api",
-    "graphql",
-    "-f",
-    concat!(
-        "query={",
-        r#" mine: search(type: ISSUE, first: 100, query: "is:pr is:open author:@me archived:false") { issueCount nodes { ...pull } }"#,
-        r#" reviewing: search(type: ISSUE, first: 100, query: "is:pr is:open review-requested:@me archived:false") { issueCount nodes { ...pull } }"#,
-        " } fragment pull on PullRequest {",
-        " repository { nameWithOwner } number title url state isDraft reviewDecision mergeStateStatus",
-        " commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }"
-    ),
-];
-
 pub struct GitHubPullRequestEnvironmentFactMapper;
 
 impl GitHubPullRequestEnvironmentFactMapper {
-    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
-        (
-            CommandEnvironmentClient {
-                runner,
-                command: COMMAND,
-            },
-            Self,
-        )
+    pub fn with_client(runner: &dyn CommandRunner) -> (GitHubPullRequestClient<'_>, Self) {
+        (GitHubPullRequestClient { runner }, Self)
     }
 
     pub fn reports(subject: &Subject) -> bool {
@@ -47,15 +28,20 @@ impl EnvironmentFactMapper for GitHubPullRequestEnvironmentFactMapper {
     }
 
     fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
-        let json: Value = serde_json::from_str(answer).unwrap_or_default();
-        if let Some(Value::Array(errors)) = json.get("errors") {
-            let messages: Vec<&str> = errors
-                .iter()
-                .filter_map(|error| error.get("message")?.as_str())
-                .collect();
-            return failed(FailureKind::Refused, &messages.join("; "));
+        let pages: Vec<Value> = serde_json::Deserializer::from_str(answer)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap_or_default();
+        for page in &pages {
+            if let Some(Value::Array(errors)) = page.get("errors") {
+                let messages: Vec<&str> = errors
+                    .iter()
+                    .filter_map(|error| error.get("message")?.as_str())
+                    .collect();
+                return failed(FailureKind::Refused, &messages.join("; "));
+            }
         }
-        read(&json, observed)
+        read(&pages, observed)
             .unwrap_or_else(|| failed(FailureKind::Unreadable, "unreadable answer"))
     }
 }
@@ -75,29 +61,35 @@ fn failed(kind: FailureKind, message: &str) -> Inspection {
     }
 }
 
-fn read(json: &Value, observed: SystemTime) -> Option<Inspection> {
+fn read(pages: &[Value], observed: SystemTime) -> Option<Inspection> {
     let mut inspection = Inspection::default();
     for (list, requested, named) in [
-        ("mine", false, "of my open pull requests"),
+        ("mine", false, "open pull requests of mine"),
         (
             "reviewing",
             true,
             "open pull requests where my review is requested",
         ),
     ] {
-        let search = json.pointer(&format!("/data/{list}"))?;
-        let nodes = search.get("nodes")?.as_array()?;
-        for node in nodes {
-            inspection
-                .facts
-                .extend(pull_request(node, requested, observed)?);
+        let (mut read, mut total) = (0, None);
+        for search in pages
+            .iter()
+            .filter_map(|page| page.pointer(&format!("/data/{list}")))
+        {
+            let nodes = search.get("nodes")?.as_array()?;
+            for node in nodes {
+                inspection
+                    .facts
+                    .extend(pull_request(node, requested, observed)?);
+            }
+            read += nodes.len() as u64;
+            total = Some(search.get("issueCount")?.as_u64()?);
         }
-        let total = search.get("issueCount")?.as_u64()?;
-        let read = nodes.len() as u64;
+        let total = total?;
         if read < total {
-            inspection.failures.push(failure(
+            return Some(failed(
                 FailureKind::Lost,
-                &format!("{} of {total} {named} left out", total - read),
+                &format!("read {read} of {total} {named}"),
             ));
         }
     }

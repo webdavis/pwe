@@ -1,5 +1,7 @@
 use super::CompositionRoot;
+use crate::app_kit_clipboard_reader::AppKitClipboardReader;
 use crate::command::Answer;
+use crate::private_pasteboard::PrivatePasteboard;
 use crate::statusbar::plain::plain;
 use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
 use fact_gatherers::FailureLog;
@@ -141,6 +143,7 @@ impl Outside {
         CompositionRoot {
             runner: &self.runner,
             reader: &self.reader,
+            clipboard: &AppKitClipboardReader,
             current_time: &|| *self.clock.lock().unwrap(),
             log: &self.log,
             file_change_trigger: &|_| {
@@ -1071,4 +1074,20 @@ fn statusbar_detail_prints_the_row_and_the_detail_from_the_saved_facts() {
     ] {
         assert!(lines.contains(&line), "{line} in {shown}");
     }
+}
+
+#[test]
+fn clipboard_get_kind_answers_from_a_real_pasteboard() {
+    let outside = Outside::new("clipboard-kind");
+    let pasteboard = PrivatePasteboard::holding(&["public.png", "public.utf8-plain-text"]);
+
+    let answer = outside.run(&[
+        "clipboard",
+        "get",
+        "kind",
+        "--pasteboard",
+        &pasteboard.name(),
+    ]);
+
+    assert_eq!(answer, Answer::success("image\n".to_string()));
 }

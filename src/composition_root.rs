@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::agent_command::AgentCommand;
+use crate::clipboard_command::ClipboardCommand;
 use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
 use crate::fallback_trigger_starter::FallbackTriggerStarter;
@@ -16,6 +17,7 @@ use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use crate::statusbar_command::StatusbarCommand;
 use crate::without_ended_sessions_fact_gatherer::WithoutEndedSessionsFactGatherer;
+use clipboard::ClipboardReader;
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
     EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
@@ -53,6 +55,7 @@ pub type StartIntervalTrigger<'a> = dyn Fn(Duration) -> Box<dyn Trigger> + Sync 
 pub struct CompositionRoot<'a> {
     pub runner: &'a (dyn CommandRunner + Sync),
     pub reader: &'a (dyn FileReader + Sync),
+    pub clipboard: &'a (dyn ClipboardReader + Sync),
     pub current_time: &'a (dyn Fn() -> SystemTime + Sync),
     pub log: &'a (dyn FailureLog + Sync),
     pub file_change_trigger: &'a StartFileChangeTrigger<'a>,
@@ -452,13 +455,16 @@ impl CompositionRoot<'_> {
             bin_dir: self.rex_bin_dir.as_deref(),
         };
         let session_start = |agent: &str| session_start.text(agent);
+        let clipboard = ClipboardCommand {
+            reader: self.clipboard,
+        };
         let rex = RexCommand {
             config: &EmbeddedRexConfig,
             pwe: self.pwe.as_deref(),
             session_start: &session_start,
         };
         Commands {
-            nouns: &[&rex, &agents, &env, &statusbar, &service],
+            nouns: &[&rex, &agents, &env, &statusbar, &clipboard, &service],
         }
         .run(arguments)
     }

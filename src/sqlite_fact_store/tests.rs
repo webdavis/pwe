@@ -134,6 +134,22 @@ fn a_store_with_nowhere_to_keep_facts_says_so_each_time_it_is_asked() {
     );
 }
 
+#[test]
+fn facts_kept_in_a_folder_that_did_not_exist_are_there_for_the_next_store() {
+    let folder = std::env::temp_dir().join(format!("pwe-saved-facts-{}", std::process::id()));
+    let path = folder.join("state/environment.sqlite");
+
+    let inserted = inserting(
+        &SQLiteFactStore::at(Some(path.clone())),
+        &[began("git.branch", "main", 7)],
+    );
+    let retrieved = SQLiteFactStore::at(Some(path)).retrieve();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(retrieved, Ok(vec![saved("git.branch", "main", 7, 7)]));
+}
+
 fn inserting(sut: &SQLiteFactStore, changes: &[FactChange]) -> Result<(), String> {
     sut.insert(&|_| changes.to_vec())
 }

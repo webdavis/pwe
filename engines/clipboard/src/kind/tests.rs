@@ -1,0 +1,22 @@
+use super::{Held, Kind, kind};
+
+fn nothing() -> Held {
+    Held {
+        image: false,
+        plain_text: false,
+        rich_text: false,
+        file: false,
+    }
+}
+
+#[test]
+fn a_clipboard_that_holds_only_an_image_is_an_image() {
+    let held = Held {
+        image: true,
+        ..nothing()
+    };
+
+    let found = kind(held);
+
+    assert_eq!(found, Kind::Image);
+}

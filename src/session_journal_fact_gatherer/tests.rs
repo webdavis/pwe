@@ -1,5 +1,5 @@
 use super::SessionJournalFactGatherer;
-use environment::{FileReader, SourceFailure};
+use environment::{FileReader, SourceFailure, Subject};
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -70,13 +70,38 @@ fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
         .borrow_mut()
         .push_str(&report(3, "agent_start"));
 
-    let (_, failures) = sut.gather();
+    let (facts, _) = sut.gather();
 
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(keys, vec!["journal.hole", "agent.state"]);
+}
+
+#[test]
+fn gather_saves_a_line_it_cannot_read_on_the_session_its_journal_is_named_for() {
+    let reader = ReaderFake {
+        content: RefCell::new("{\"version\":1,\"sequ\n".to_string()),
+    };
+    let sut =
+        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/omp-01a2.jsonl"), &now);
+
+    let (facts, failures) = sut.gather();
+
+    let found: Vec<(Subject, &str)> = facts
+        .iter()
+        .map(|fact| (fact.identity.subject.clone(), fact.identity.key.as_str()))
+        .collect();
     assert_eq!(
-        failures
-            .iter()
-            .map(|failure| failure.to_string())
-            .collect::<Vec<_>>(),
-        vec!["journal: session 01a2 lost events 2 to 2"]
+        found,
+        vec![(
+            Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string()
+            },
+            "journal.unusable_report"
+        )]
     );
+    assert!(failures.is_empty());
 }

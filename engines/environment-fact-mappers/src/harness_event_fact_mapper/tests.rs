@@ -3,6 +3,7 @@ use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
     InspectionFailure, Subject,
 };
+use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
@@ -34,14 +35,6 @@ fn unreadable(message: &str) -> InspectionFailure {
     InspectionFailure {
         identity: None,
         kind: FailureKind::Unreadable,
-        message: message.to_string(),
-    }
-}
-
-fn lost(message: &str) -> InspectionFailure {
-    InspectionFailure {
-        identity: None,
-        kind: FailureKind::Lost,
         message: message.to_string(),
     }
 }
@@ -86,7 +79,7 @@ fn a_line_without_a_harness_is_reported_and_the_other_lines_are_still_read() {
     let lines = r#"{"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
         .to_string()
         + "\n"
-        + &line(2, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#);
+        + &line(1, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#);
 
     let inspection = map(&lines);
 
@@ -127,26 +120,40 @@ fn a_line_it_cannot_read_is_reported_and_the_other_lines_are_still_read() {
     );
 }
 
+fn unusable(session: &str, kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
+    fact(
+        session,
+        "journal.unusable_report",
+        FactValue::Pieces(BTreeMap::from([
+            ("kind".to_string(), text(kind)),
+            ("detail".to_string(), text(detail)),
+        ])),
+        at_ms,
+    )
+}
+
 #[test]
-fn an_event_or_a_version_it_does_not_know_is_reported_by_name() {
-    let lines = line(1, 6_000, "01a2", r#""event":"mode_change""#)
-        + r#"{"version":2,"sequence":2,"at_ms":6100,"harness":"omp","session":"01a2","event":"agent_end"}"#
+fn a_report_in_a_version_it_does_not_know_is_a_fact_on_its_session_at_the_time_of_the_report() {
+    let lines = r#"{"version":2,"sequence":1,"at_ms":6100,"harness":"omp","session":"01a2","event":"agent_end"}"#
+        .to_string()
         + "\n";
 
     let inspection = map(&lines);
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
-        vec![
-            unreadable("journal: unknown event \"mode_change\""),
-            unreadable("journal: unknown version 2"),
-        ]
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "unknown_version",
+            "unknown version 2",
+            6_100
+        )]
     );
+    assert_eq!(inspection.failures, vec![]);
 }
 
 #[test]
-fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_error() {
+fn a_report_the_harness_could_not_make_is_a_fact_naming_the_report_and_the_error() {
     let inspection = map(&line(
         1,
         6_000,
@@ -154,33 +161,52 @@ fn an_event_the_harness_could_not_report_is_a_failure_naming_the_event_and_the_e
         r#""event":"report_failed","failed_event":"tool_execution_start","error":"no tool call id""#,
     ));
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
-        vec![unreadable(
-            r#"journal: omp session 01a2 could not report "tool_execution_start": "no tool call id""#
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "report_failed",
+            r#"omp session 01a2 could not report "tool_execution_start": "no tool call id""#,
+            6_000
         )]
     );
+    assert_eq!(inspection.failures, vec![]);
+}
+
+fn hole(session: &str, first: u64, last: u64, at_ms: u64) -> EnvironmentFact {
+    fact(
+        session,
+        "journal.hole",
+        FactValue::Pieces(BTreeMap::from([
+            ("first".to_string(), FactValue::Number(first as f64)),
+            ("last".to_string(), FactValue::Number(last as f64)),
+        ])),
+        at_ms,
+    )
 }
 
 #[test]
-fn events_missing_from_a_session_are_reported_by_their_numbers() {
+fn reports_missing_from_a_session_are_a_fact_on_it_from_when_the_next_report_revealed_them() {
     let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
-        + &line(7, 6_050, "01b7", r#""event":"agent_start""#)
         + &line(4, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#)
         + &line(5, 6_200, "01a2", r#""event":"agent_start""#);
 
     let inspection = map(&lines);
 
-    assert_eq!(inspection.facts.len(), 4);
     assert_eq!(
-        inspection.failures,
-        vec![lost("journal: session 01a2 lost events 2 to 3")]
+        inspection.facts,
+        vec![
+            fact("01a2", "agent.state", text("working"), 6_000),
+            hole("01a2", 2, 3, 6_100),
+            fact("01a2", "agent.state", text("done"), 6_100),
+            fact("01a2", "agent.state", text("working"), 6_200),
+        ]
     );
+    assert_eq!(inspection.failures, vec![]);
 }
 
 #[test]
-fn events_lost_between_two_reads_are_reported_by_their_numbers() {
+fn reports_missing_between_two_reads_are_a_fact_too() {
     let mapper = HarnessEventEnvironmentFactMapper::default();
     mapper.map(
         &line(1, 6_000, "01a2", r#""event":"agent_start""#),
@@ -192,10 +218,8 @@ fn events_lost_between_two_reads_are_reported_by_their_numbers() {
         SystemTime::UNIX_EPOCH,
     );
 
-    assert_eq!(
-        inspection.failures,
-        vec![lost("journal: session 01a2 lost events 2 to 2")]
-    );
+    assert_eq!(inspection.facts[0], hole("01a2", 2, 2, 6_100));
+    assert_eq!(inspection.failures, vec![]);
 }
 
 #[test]
@@ -314,4 +338,123 @@ fn a_wait_left_open_when_the_agent_ended_does_not_keep_its_next_run_blocked() {
         map(&lines).facts.last(),
         Some(&fact("01a2", "agent.state", text("working"), 6_400))
     );
+}
+
+#[test]
+fn a_session_whose_first_report_is_not_numbered_1_is_missing_the_reports_before_it() {
+    let inspection = map(&line(3, 6_000, "01a2", r#""event":"agent_start""#));
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            hole("01a2", 1, 2, 6_000),
+            fact("01a2", "agent.state", text("working"), 6_000),
+        ]
+    );
+}
+
+#[test]
+fn a_number_no_higher_than_the_last_means_the_count_began_again_at_1() {
+    let began_again = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_100, "01a2", r#""event":"agent_start""#)
+        + &line(1, 6_200, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_300, "01a2", r#""event":"agent_start""#);
+    let began_again_without_its_first = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_100, "01a2", r#""event":"agent_start""#)
+        + &line(2, 6_200, "01a2", r#""event":"agent_start""#);
+
+    let holes = |lines: &str| -> Vec<EnvironmentFact> {
+        map(lines)
+            .facts
+            .into_iter()
+            .filter(|fact| fact.identity.key == "journal.hole")
+            .collect()
+    };
+
+    assert_eq!(holes(&began_again), vec![]);
+    assert_eq!(
+        holes(&began_again_without_its_first),
+        vec![hole("01a2", 1, 1, 6_200)]
+    );
+}
+
+#[test]
+fn a_report_of_an_event_it_does_not_know_is_an_unusable_report_naming_the_event() {
+    let inspection = map(&line(1, 6_000, "01a2", r#""event":"mode_change""#));
+
+    assert_eq!(
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "unknown_event",
+            "unknown event \"mode_change\"",
+            6_000
+        )]
+    );
+}
+
+#[test]
+fn a_line_it_cannot_read_is_an_unusable_report_on_its_journals_session_just_after_the_report_before()
+ {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#) + "{\"version\":1,\"sequ\n";
+
+    let inspection = sut.map(&lines, SystemTime::UNIX_EPOCH);
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            fact("01a2", "agent.state", text("working"), 6_000),
+            unusable(
+                "01a2",
+                "unreadable_line",
+                r#"unreadable line: {"version":1,"sequ"#,
+                6_001
+            ),
+        ]
+    );
+    assert_eq!(inspection.failures, vec![]);
+}
+
+#[test]
+fn a_line_it_cannot_read_before_any_report_is_placed_just_before_the_report_after_it() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    let lines =
+        "{\"version\":1,\"sequ\n".to_string() + &line(1, 6_000, "01a2", r#""event":"agent_start""#);
+
+    let inspection = sut.map(&lines, SystemTime::UNIX_EPOCH);
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            unusable(
+                "01a2",
+                "unreadable_line",
+                r#"unreadable line: {"version":1,"sequ"#,
+                5_999
+            ),
+            fact("01a2", "agent.state", text("working"), 6_000),
+        ]
+    );
+}
+
+#[test]
+fn a_line_it_cannot_read_with_no_report_around_it_takes_the_time_it_was_read() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+
+    let inspection = sut.map(
+        "{\"version\":1,\"sequ\n",
+        SystemTime::UNIX_EPOCH + Duration::from_millis(9_000),
+    );
+
+    assert_eq!(
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "unreadable_line",
+            r#"unreadable line: {"version":1,"sequ"#,
+            9_000
+        )]
+    );
+    assert_eq!(inspection.failures, vec![]);
 }

@@ -1,7 +1,6 @@
 use crate::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -42,6 +41,18 @@ fn pieces(named: &[(&str, &str)]) -> FactValue {
 
 fn text(value: &str) -> FactValue {
     FactValue::Text(value.to_string())
+}
+
+fn unusable(kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
+    fact(
+        "01a2",
+        "journal.unusable_report",
+        FactValue::Pieces(BTreeMap::from([
+            ("kind".to_string(), text(kind)),
+            ("detail".to_string(), text(detail)),
+        ])),
+        at_ms,
+    )
 }
 
 #[test]
@@ -86,9 +97,9 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
 
 #[test]
 fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at_shutdown() {
-    let lines = line(2, 6_000, "01a2", r#""event":"agent_start""#)
-        + &line(3, 7_000, "01a2", r#""event":"agent_end","outcome":"done""#)
-        + &line(4, 8_000, "01a2", r#""event":"session_shutdown""#);
+    let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(2, 7_000, "01a2", r#""event":"agent_end","outcome":"done""#)
+        + &line(3, 8_000, "01a2", r#""event":"session_shutdown""#);
 
     assert_eq!(
         map(&lines).facts,
@@ -103,22 +114,22 @@ fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at
 #[test]
 fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
     let lines = line(
-        2,
+        1,
         6_000,
         "01a2",
         r#""event":"tool_execution_start","call":"toolu_1","tool":"bash","command":"git status""#,
     ) + &line(
-        3,
+        2,
         6_500,
         "01a2",
         r#""event":"tool_execution_end","call":"toolu_1","tool":"bash","failed":false"#,
     ) + &line(
-        4,
+        3,
         6_600,
         "01a2",
         r#""event":"tool_execution_start","call":"toolu_2","tool":"read""#,
     ) + &line(
-        5,
+        4,
         6_700,
         "01a2",
         r#""event":"tool_execution_end","call":"toolu_2","tool":"read","failed":true"#,
@@ -183,12 +194,12 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
 #[test]
 fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wait_began() {
     let lines = line(
-        2,
+        1,
         6_000,
         "01a2",
         r#""event":"user_wait_start","reason":"approval","call":"toolu_2","tool":"bash""#,
     ) + &line(
-        3,
+        2,
         6_100,
         "01a2",
         r#""event":"user_wait_start","reason":"plan_review""#,
@@ -222,12 +233,12 @@ fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wa
 #[test]
 fn an_agent_is_working_again_when_its_wait_on_the_user_ends() {
     let lines = line(
-        2,
+        1,
         6_000,
         "01a2",
         r#""event":"user_wait_start","reason":"question","call":"toolu_3","tool":"ask""#,
     ) + &line(
-        3,
+        2,
         6_500,
         "01a2",
         r#""event":"user_wait_end","reason":"question","call":"toolu_3","tool":"ask""#,
@@ -242,7 +253,7 @@ fn an_agent_is_working_again_when_its_wait_on_the_user_ends() {
 #[test]
 fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
     let inspection = map(&line(
-        3,
+        1,
         7_000,
         "01a2",
         r#""event":"agent_end","outcome":"error","error":"529 overloaded""#,
@@ -260,7 +271,7 @@ fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
 #[test]
 fn an_agent_whose_run_was_aborted_is_idle() {
     let inspection = map(&line(
-        3,
+        1,
         7_000,
         "01a2",
         r#""event":"agent_end","outcome":"aborted""#,
@@ -273,10 +284,10 @@ fn an_agent_whose_run_was_aborted_is_idle() {
 }
 
 #[test]
-fn an_agent_end_without_an_outcome_it_knows_is_reported_by_its_outcome() {
-    let lines = line(3, 7_000, "01a2", r#""event":"agent_end""#)
+fn an_agent_end_without_an_outcome_it_knows_is_an_unusable_report_naming_its_outcome() {
+    let lines = line(1, 7_000, "01a2", r#""event":"agent_end""#)
         + &line(
-            4,
+            2,
             7_100,
             "01a2",
             r#""event":"agent_end","outcome":"paused""#,
@@ -284,20 +295,20 @@ fn an_agent_end_without_an_outcome_it_knows_is_reported_by_its_outcome() {
 
     let inspection = map(&lines);
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
+        inspection.facts,
         vec![
-            InspectionFailure {
-                identity: None,
-                kind: FailureKind::Unreadable,
-                message: "journal: unknown outcome \"\" of agent_end".to_string(),
-            },
-            InspectionFailure {
-                identity: None,
-                kind: FailureKind::Unreadable,
-                message: "journal: unknown outcome \"paused\" of agent_end".to_string(),
-            },
+            unusable(
+                "unknown_outcome",
+                "unknown outcome \"\" of agent_end",
+                7_000
+            ),
+            unusable(
+                "unknown_outcome",
+                "unknown outcome \"paused\" of agent_end",
+                7_100
+            ),
         ]
     );
+    assert_eq!(inspection.failures, vec![]);
 }

@@ -1,7 +1,6 @@
 use crate::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -40,12 +39,16 @@ fn pieces(named: &[(&str, &str)]) -> FactValue {
     )
 }
 
-fn failure(message: &str) -> InspectionFailure {
-    InspectionFailure {
-        identity: None,
-        kind: FailureKind::Unreadable,
-        message: message.to_string(),
-    }
+fn unusable(kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
+    fact(
+        "01a2",
+        "journal.unusable_usage_report",
+        FactValue::Pieces(BTreeMap::from([
+            ("kind".to_string(), text(kind)),
+            ("detail".to_string(), text(detail)),
+        ])),
+        at_ms,
+    )
 }
 
 fn text(value: &str) -> FactValue {
@@ -84,7 +87,7 @@ const USAGE: &str = concat!(
 
 #[test]
 fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
-    let inspection = map(&line(4, 7_000, "01a2", USAGE));
+    let inspection = map(&line(1, 7_000, "01a2", USAGE));
 
     assert_eq!(
         inspection,
@@ -114,7 +117,7 @@ fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
 #[test]
 fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
     let inspection = map(&line(
-        4,
+        1,
         7_000,
         "01a2",
         r#""event":"usage","provider":"anthropic","account":"me@example.com","in_use":true,"windows":[]"#,
@@ -132,21 +135,25 @@ fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
 }
 
 #[test]
-fn a_usage_report_it_cannot_read_is_reported_whole() {
+fn a_usage_report_it_cannot_read_is_an_unusable_usage_report() {
     for rest in [
         r#""event":"usage","account":"me@example.com","windows":[]"#,
         r#""event":"usage","provider":"anthropic","account":"me@example.com""#,
         r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"id":"5h"}]"#,
         r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"used_percent":1}]"#,
     ] {
-        let inspection = map(&line(4, 7_000, "01a2", rest));
+        let inspection = map(&line(1, 7_000, "01a2", rest));
 
-        assert_eq!(inspection.facts, vec![], "{rest}");
         assert_eq!(
-            inspection.failures,
-            vec![failure("journal: unreadable usage report")],
+            inspection.facts,
+            vec![unusable(
+                "unreadable_usage",
+                "unreadable usage report",
+                7_000
+            )],
             "{rest}"
         );
+        assert_eq!(inspection.failures, vec![], "{rest}");
     }
 }
 
@@ -169,5 +176,24 @@ fn the_saved_example_usage_reports_map_to_the_saved_example_facts() {
             )
         ),
         include_str!("../../../../../contract/omp-usage-facts.json")
+    );
+}
+
+#[test]
+fn a_usage_report_the_harness_could_not_make_is_an_unusable_usage_report() {
+    let inspection = map(&line(
+        1,
+        7_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"usage","error":"no account""#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![unusable(
+            "report_failed",
+            r#"omp session 01a2 could not report "usage": "no account""#,
+            7_000
+        )]
     );
 }

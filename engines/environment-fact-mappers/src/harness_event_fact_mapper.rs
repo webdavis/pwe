@@ -10,17 +10,33 @@ use environment::{
 };
 use open_waits::OpenWaits;
 use serde_json::Value;
-use std::cell::RefCell;
-use std::collections::HashMap;
-use std::time::SystemTime;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
+use std::time::{Duration, SystemTime};
 
 #[derive(Default)]
 pub struct HarnessEventEnvironmentFactMapper {
     numbered: RefCell<HashMap<(String, String), u64>>,
     waits: RefCell<OpenWaits>,
+    journal: Option<Subject>,
+    last_report: Cell<Option<SystemTime>>,
 }
 
 impl HarnessEventEnvironmentFactMapper {
+    pub fn of_journal(file_name: &str) -> Self {
+        let journal = file_name
+            .strip_suffix(".jsonl")
+            .and_then(|name| name.split_once('-'))
+            .map(|(harness, session)| Subject::Session {
+                harness: harness.to_string(),
+                session: session.to_string(),
+            });
+        Self {
+            journal,
+            ..Self::default()
+        }
+    }
+
     pub fn reports(subject: &Subject) -> bool {
         matches!(subject, Subject::Session { .. } | Subject::Account { .. })
     }
@@ -31,47 +47,91 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
         None
     }
 
-    fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
+    fn map(&self, answer: &str, read: SystemTime) -> Inspection {
         let mut inspection = Inspection::default();
         let mut numbered = self.numbered.borrow_mut();
         let mut waits = self.waits.borrow_mut();
-        for line in answer.lines().filter(|line| !line.trim().is_empty()) {
-            let event = Event::read(line);
-            if let Some(event) = &event {
-                let last = numbered.insert(
-                    (event.harness.clone(), event.session.clone()),
-                    event.sequence,
-                );
-                if let Some(last) = last.filter(|last| event.sequence > last + 1) {
-                    inspection.failures.push(InspectionFailure {
+        let lines: Vec<(&str, Option<Event>)> = answer
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| (line, Event::read(line)))
+            .collect();
+        for (place, (line, event)) in lines.iter().enumerate() {
+            let Some(event) = event else {
+                let detail = format!("unreadable line: {line}");
+                let just_after_the_last = self
+                    .last_report
+                    .get()
+                    .map(|before| before + Duration::from_millis(1));
+                let just_before_the_next = || {
+                    let next = lines[place..]
+                        .iter()
+                        .find_map(|(_, event)| event.as_ref())?;
+                    next.observed.checked_sub(Duration::from_millis(1))
+                };
+                let observed = just_after_the_last
+                    .or_else(just_before_the_next)
+                    .unwrap_or(read);
+                match &self.journal {
+                    Some(subject) => inspection.facts.push(EnvironmentFact {
+                        identity: FactIdentity {
+                            subject: subject.clone(),
+                            key: "journal.unusable_report".to_string(),
+                        },
+                        value: Unusable {
+                            kind: "unreadable_line",
+                            detail,
+                            about_usage: false,
+                        }
+                        .value(),
+                        observed,
+                        since: None,
+                    }),
+                    None => inspection.failures.push(InspectionFailure {
                         identity: None,
-                        kind: FailureKind::Lost,
-                        message: format!(
-                            "journal: session {} lost events {} to {}",
-                            event.session,
-                            last + 1,
-                            event.sequence - 1
-                        ),
-                    });
+                        kind: FailureKind::Unreadable,
+                        message: format!("journal: {detail}"),
+                    }),
                 }
+                continue;
+            };
+            self.last_report.set(Some(event.observed));
+            let last = numbered.insert(
+                (event.harness.clone(), event.session.clone()),
+                event.sequence,
+            );
+            let expected = last
+                .filter(|last| event.sequence > *last)
+                .map_or(1, |last| last + 1);
+            if event.sequence > expected {
+                inspection
+                    .facts
+                    .push(event.hole(expected, event.sequence - 1));
             }
-            let read = event
-                .ok_or_else(|| format!("unreadable line: {line}"))
-                .and_then(|event| {
-                    let mut facts = event.facts()?;
-                    facts.extend(waits.follow(&event));
-                    Ok(facts)
-                });
-            match read {
-                Ok(facts) => inspection.facts.extend(facts),
-                Err(trouble) => inspection.failures.push(InspectionFailure {
-                    identity: None,
-                    kind: FailureKind::Unreadable,
-                    message: format!("journal: {trouble}"),
-                }),
+            match event.facts() {
+                Ok(facts) => {
+                    inspection.facts.extend(facts);
+                    inspection.facts.extend(waits.follow(event));
+                }
+                Err(unusable) => inspection.facts.push(event.unusable(unusable)),
             }
         }
         inspection
+    }
+}
+
+struct Unusable {
+    kind: &'static str,
+    detail: String,
+    about_usage: bool,
+}
+
+impl Unusable {
+    fn value(self) -> FactValue {
+        FactValue::Pieces(BTreeMap::from([
+            ("kind".to_string(), FactValue::Text(self.kind.to_string())),
+            ("detail".to_string(), FactValue::Text(self.detail)),
+        ]))
     }
 }
 
@@ -114,20 +174,49 @@ impl Event {
         }
     }
 
-    fn facts(&self) -> Result<Vec<EnvironmentFact>, String> {
+    fn hole(&self, first: u64, last: u64) -> EnvironmentFact {
+        self.fact(
+            "journal.hole",
+            FactValue::Pieces(BTreeMap::from([
+                ("first".to_string(), FactValue::Number(first as f64)),
+                ("last".to_string(), FactValue::Number(last as f64)),
+            ])),
+        )
+    }
+
+    fn unusable(&self, unusable: Unusable) -> EnvironmentFact {
+        self.fact(
+            if unusable.about_usage {
+                "journal.unusable_usage_report"
+            } else {
+                "journal.unusable_report"
+            },
+            unusable.value(),
+        )
+    }
+
+    fn facts(&self) -> Result<Vec<EnvironmentFact>, Unusable> {
         let version = self.json.get("version").unwrap_or(&Value::Null);
         if version.as_u64() != Some(1) {
-            return Err(format!("unknown version {version}"));
+            return Err(Unusable {
+                kind: "unknown_version",
+                detail: format!("unknown version {version}"),
+                about_usage: false,
+            });
         }
         match self.text("event") {
             Some("usage") => usage_events::facts(self),
-            Some("report_failed") => Err(format!(
-                "{} session {} could not report {}: {}",
-                self.harness,
-                self.session,
-                self.json.get("failed_event").unwrap_or(&Value::Null),
-                self.json.get("error").unwrap_or(&Value::Null)
-            )),
+            Some("report_failed") => Err(Unusable {
+                kind: "report_failed",
+                detail: format!(
+                    "{} session {} could not report {}: {}",
+                    self.harness,
+                    self.session,
+                    self.json.get("failed_event").unwrap_or(&Value::Null),
+                    self.json.get("error").unwrap_or(&Value::Null)
+                ),
+                about_usage: self.text("failed_event") == Some("usage"),
+            }),
             _ => session_events::facts(self),
         }
     }

@@ -40,3 +40,18 @@ fn needs_you_is_left_out_when_no_agent_waits() {
 
     assert!(needs_you(&agents, now()).is_none());
 }
+
+#[test]
+fn a_wait_older_than_half_an_hour_marks_its_age_alone() {
+    let agents = [agent("01a2", waiting(), now() - 31 * MINUTE)];
+
+    let painted = needs_you(&agents, now()).map(|badge| badge.paint());
+
+    assert!(
+        painted
+            .as_deref()
+            .is_some_and(|painted| painted
+                .contains("\u{1b}[38;2;189;202;222m· \u{1b}[38;2;255;190;103m31m!")),
+        "{painted:?}"
+    );
+}

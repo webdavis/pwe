@@ -16,7 +16,7 @@ mod rex_session_start;
 mod service_command;
 mod session_listing;
 mod state_folder;
-mod stderr_inspection_failure_log;
+mod stderr_failure_log;
 mod time_argument;
 
 use composition_root::CompositionRoot;
@@ -26,7 +26,7 @@ use local_file_reader::LocalFileReader;
 use process_command_runner::ProcessCommandRunner;
 use std::process::ExitCode;
 use std::time::SystemTime;
-use stderr_inspection_failure_log::StderrInspectionFailureLog;
+use stderr_failure_log::StderrFailureLog;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
@@ -34,7 +34,7 @@ fn main() -> ExitCode {
         runner: &ProcessCommandRunner,
         reader: &LocalFileReader,
         current_time: &SystemTime::now,
-        log: &StderrInspectionFailureLog,
+        log: &StderrFailureLog,
         file_change_trigger: &|folder, at_most| {
             Box::new(FileChangeInspectionTrigger::watching(folder, at_most))
         },

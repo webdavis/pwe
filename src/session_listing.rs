@@ -2,23 +2,18 @@
 mod tests;
 
 use agent::{Agent, CutOff, Missed, Process, Said, Session, State, list};
-use environment::{FactCachePolicy, FactValue, SavedFact, SourceFailure, Subject};
+use environment::{FactValue, SavedFact, SourceFailure, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::SystemTime;
 
-pub fn session_listing(
-    saved: Result<Vec<SavedFact>, SourceFailure>,
-    policy: FactCachePolicy,
-    now: SystemTime,
-) -> (Vec<Agent>, Vec<String>) {
+pub fn session_listing(saved: Result<Vec<SavedFact>, SourceFailure>) -> (Vec<Agent>, Vec<String>) {
     match saved {
-        Ok(saved) => (list(sessions(&saved, policy, now)), vec![]),
+        Ok(saved) => (list(sessions(&saved)), vec![]),
         Err(failure) => (vec![], vec![failure.message]),
     }
 }
 
-fn sessions(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<Session> {
+fn sessions(saved: &[SavedFact]) -> Vec<Session> {
     let mut sessions: BTreeMap<(&str, &str), Vec<&SavedFact>> = BTreeMap::new();
     for fact in saved {
         if let Subject::Session { harness, session } = &fact.identity.subject {
@@ -27,17 +22,11 @@ fn sessions(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Ve
     }
     sessions
         .into_iter()
-        .filter_map(|((harness, session), facts)| session_of(harness, session, &facts, policy, now))
+        .filter_map(|((harness, session), facts)| session_of(harness, session, &facts))
         .collect()
 }
 
-fn session_of(
-    harness: &str,
-    session: &str,
-    facts: &[&SavedFact],
-    policy: FactCachePolicy,
-    now: SystemTime,
-) -> Option<Session> {
+fn session_of(harness: &str, session: &str, facts: &[&SavedFact]) -> Option<Session> {
     let ended = text_of(facts, "session.state")? == "ended";
     let heard = facts
         .iter()
@@ -83,7 +72,7 @@ fn session_of(
             reason: format!("a report could not be used: {detail}"),
         });
     }
-    let unreadable = find(facts, "journal.status")
+    let cut_off = find(facts, "journal.status")
         .filter(|_| piece_of(facts, "journal.status", "state").as_deref() == Some("unreadable"))
         .map(|status| CutOff {
             since: status.since,
@@ -92,12 +81,6 @@ fn session_of(
                 piece_of(facts, "journal.status", "reason").unwrap_or_default()
             ),
         });
-    let cut_off = unreadable.or_else(|| {
-        (!policy.allows(heard, now)).then(|| CutOff {
-            since: heard,
-            reason: "not heard from in too long".to_string(),
-        })
-    });
     Some(Session {
         harness: harness.to_string(),
         session: session.to_string(),

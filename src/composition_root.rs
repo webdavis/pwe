@@ -107,13 +107,7 @@ impl CompositionRoot<'_> {
             .as_deref()
             .map(|state| state.join("environment.sqlite"));
         let facts = SQLiteFactStore::at(saved.clone());
-        let list = || {
-            session_listing(
-                FactStore::retrieve(&facts),
-                FactCachePolicy::ONE_DAY,
-                current_time(),
-            )
-        };
+        let list = || session_listing(FactStore::retrieve(&facts));
         let agents = AgentCommand {
             list: &list,
             current_time,

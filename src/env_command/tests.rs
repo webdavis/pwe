@@ -435,6 +435,25 @@ fn usage_shows_that_history_takes_a_time_to_start_from_and_a_time_to_stop_at() {
 }
 
 #[test]
+fn usage_and_examples_show_that_list_can_ask_github_now() {
+    let gatherer = finding(vec![], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
+
+    let (usage, examples) = (sut.usage(), sut.examples());
+
+    assert!(
+        usage.contains("pwe env list --fetch-remote --output json\n"),
+        "{usage}"
+    );
+    assert!(usage.contains("-r for short"), "{usage}");
+    assert!(
+        examples.contains("pwe env list --fetch-remote --output json\n"),
+        "{examples}"
+    );
+}
+
+#[test]
 fn history_that_would_start_after_it_stops_is_a_usage_failure() {
     let gatherer = finding(vec![], &[]);
     let history = history_of(Ok(vec![]));

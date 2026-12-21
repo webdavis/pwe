@@ -1,7 +1,10 @@
 #[cfg(test)]
 mod tests;
 
+use crate::age::age;
 use crate::printable::printable;
+use crate::shown_folder::shown_folder;
+use crate::state_detail::state_detail;
 use agent::{Agent, State};
 use std::path::Path;
 use std::time::SystemTime;
@@ -57,22 +60,6 @@ fn detail(agent: &Agent) -> String {
     parts.join(", ")
 }
 
-pub fn state_detail(state: &State) -> Option<String> {
-    match state {
-        State::Unknown { reason } => Some(reason.clone()),
-        State::Blocked {
-            reason: Some(reason),
-            tool: Some(tool),
-        } => Some(format!("waits for {reason} of {tool}")),
-        State::Blocked {
-            reason: Some(reason),
-            tool: None,
-        } => Some(format!("waits for {reason}")),
-        State::Error { message } => message.clone(),
-        _ => None,
-    }
-}
-
 fn table<const N: usize>(rows: &[[String; N]]) -> String {
     let widths: Vec<usize> = (0..N)
         .map(|column| {
@@ -103,23 +90,5 @@ fn state_word(state: &State) -> &'static str {
         State::Error { .. } => "error",
         State::Ended => "ended",
         State::Unknown { .. } => "unknown",
-    }
-}
-
-pub fn age(now: SystemTime, since: SystemTime) -> String {
-    let seconds = now.duration_since(since).map_or(0, |age| age.as_secs());
-    match seconds {
-        0..60 => format!("{seconds}s"),
-        60..3_600 => format!("{}m", seconds / 60),
-        3_600..86_400 => format!("{}h", seconds / 3_600),
-        _ => format!("{}d", seconds / 86_400),
-    }
-}
-
-pub fn shown_folder(folder: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|home| folder.strip_prefix(home).ok()) {
-        Some(inside) if inside.as_os_str().is_empty() => "~".to_string(),
-        Some(inside) => format!("~/{}", inside.display()),
-        None => folder.display().to_string(),
     }
 }

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::agent_view::age;
+use crate::age::age;
 use environment::{EnvironmentFact, FactValue, Subject};
 use fact_gatherers::FactGatherer;
 use std::error::Error;

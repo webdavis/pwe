@@ -21,14 +21,14 @@ fn text_that_is_not_a_moment_on_the_calendar_is_not_read() {
         "2026-12-19T14:00:60Z",
         "1969-12-31T23:59:59Z",
     ] {
-        assert_eq!(time_argument(text), None, "{text}");
+        assert_eq!(time_argument(text, SystemTime::UNIX_EPOCH), None, "{text}");
     }
 }
 
 #[test]
 fn the_last_day_of_february_in_a_leap_year_is_read() {
     assert_eq!(
-        time_argument("2024-02-29T23:59:59Z"),
+        time_argument("2024-02-29T23:59:59Z", SystemTime::UNIX_EPOCH),
         Some(SystemTime::UNIX_EPOCH + Duration::from_secs(1_709_251_199))
     );
 }

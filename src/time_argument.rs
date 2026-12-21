@@ -3,7 +3,25 @@ mod tests;
 
 use std::time::{Duration, SystemTime};
 
-pub fn time_argument(text: &str) -> Option<SystemTime> {
+pub fn time_argument(text: &str, now: SystemTime) -> Option<SystemTime> {
+    exact(text).or_else(|| before(text, now))
+}
+
+fn before(text: &str, now: SystemTime) -> Option<SystemTime> {
+    let (end, unit) = text.char_indices().last()?;
+    let seconds = match unit {
+        's' => 1,
+        'm' => 60,
+        'h' => 3_600,
+        'd' => 86_400,
+        'w' => 604_800,
+        _ => return None,
+    };
+    let count: u64 = text[..end].parse().ok()?;
+    now.checked_sub(Duration::from_secs(count.checked_mul(seconds)?))
+}
+
+fn exact(text: &str) -> Option<SystemTime> {
     let shaped = text.len() == 20
         && text.bytes().enumerate().all(|(index, byte)| match index {
             4 | 7 => byte == b'-',

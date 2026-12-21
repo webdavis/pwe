@@ -333,6 +333,7 @@ impl CompositionRoot<'_> {
             list: &listed,
             agents: &list,
             current_time,
+            home,
         };
         let record_harnesses = || {
             let facts = SQLiteFactStore::at(saved.clone());

@@ -1,4 +1,4 @@
-use super::{ram, swap};
+use super::{disk, ram, swap};
 use crate::statusbar::plain::plain;
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::time::{Duration, SystemTime};
@@ -75,4 +75,20 @@ fn an_unknown_swap_reads_a_muted_question_mark() {
                 && painted.contains("\u{1b}[38;2;171;186;208m?")),
         "{painted:?}"
     );
+}
+
+#[test]
+fn the_disk_badge_shows_the_share_used_with_its_meter() {
+    let facts = [machine(
+        "machine.storage",
+        &[
+            ("total_bytes", 1_000.0 * GIGABYTE),
+            ("available_bytes", 380.0 * GIGABYTE),
+            ("used_bytes", 620.0 * GIGABYTE),
+        ],
+    )];
+
+    let shown = disk(&facts).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some(" Disk ━━━╸━━ 62% used "));
 }

@@ -54,15 +54,21 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
                 Some(tier) => format!("quota.{window}.{tier}"),
                 None => format!("quota.{window}"),
             };
+            let mut pieces = BTreeMap::from([(
+                "used_percent".to_string(),
+                FactValue::Number((fraction * 1e8).round() / 1e6),
+            )]);
+            for (name, omp_name) in [("duration_ms", "durationMs"), ("resets_at_ms", "resetsAt")] {
+                if let Some(number) = limit["window"].get(omp_name).and_then(Value::as_f64) {
+                    pieces.insert(name.to_string(), FactValue::Number(number));
+                }
+            }
             Some(EnvironmentFact {
                 identity: FactIdentity {
                     subject: subject.clone(),
                     key,
                 },
-                value: FactValue::Pieces(BTreeMap::from([(
-                    "used_percent".to_string(),
-                    FactValue::Number((fraction * 1e8).round() / 1e6),
-                )])),
+                value: FactValue::Pieces(pieces),
                 observed,
                 since: None,
             })

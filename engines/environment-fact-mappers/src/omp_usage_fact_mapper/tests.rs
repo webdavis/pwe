@@ -78,3 +78,24 @@ fn a_limit_omp_names_a_tier_for_is_the_quota_of_that_tier_in_its_window() {
         ]
     );
 }
+
+#[test]
+fn a_quota_holds_how_long_its_window_lasts_and_when_it_resets_as_omp_says() {
+    let mut timed = limit("5h", 0.42);
+    timed["window"]["durationMs"] = json!(18_000_000);
+    timed["window"]["resetsAt"] = json!(1_765_677_600_000_u64);
+
+    let (facts, _) = mapped(&answer(vec![report(vec![timed])]));
+
+    assert_eq!(
+        facts,
+        vec![fact(
+            "quota.5h",
+            numbers(&[
+                ("duration_ms", 18_000_000.0),
+                ("resets_at_ms", 1_765_677_600_000.0),
+                ("used_percent", 42.0),
+            ])
+        )]
+    );
+}

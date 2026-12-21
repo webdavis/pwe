@@ -271,10 +271,11 @@ fn history_without_an_output_format_is_a_usage_failure_that_names_the_one_there_
 fn history_since_an_exact_time_asks_for_what_held_from_then_until_now() {
     let inspector = finding(vec![], &[]);
     let history = history_of(Ok(vec![]));
+    let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
     let sut = EnvCommand {
         inspector: &inspector,
         history: &history,
-        current_time: &now,
+        current_time: &later,
     };
 
     let answer = sut
@@ -291,7 +292,7 @@ fn history_since_an_exact_time_asks_for_what_held_from_then_until_now() {
         history.asked.get(),
         Some((
             SystemTime::UNIX_EPOCH + Duration::from_secs(1_797_688_800),
-            now()
+            later()
         ))
     );
     assert_eq!(answer.exit_code, 0);
@@ -411,4 +412,29 @@ fn usage_shows_that_history_takes_a_time_to_start_from_and_a_time_to_stop_at() {
         usage.contains("pwe env history [--since <time>] [--until <time>] --output json\n"),
         "{usage}"
     );
+}
+
+#[test]
+fn history_that_would_start_after_it_stops_is_a_usage_failure() {
+    let inspector = finding(vec![], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history,
+        current_time: &now,
+    };
+
+    let answer = sut
+        .run(&[
+            "history", "--since", "1m", "--until", "2m", "--output", "json",
+        ])
+        .unwrap();
+
+    assert_eq!(history.asked.get(), None);
+    assert_eq!(answer.output, "");
+    assert_eq!(
+        answer.error,
+        "pwe: env history --since is later than --until\n"
+    );
+    assert_eq!(answer.exit_code, 2);
 }

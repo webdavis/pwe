@@ -1,8 +1,9 @@
 use super::SessionJournalFactGatherer;
 use environment::{
     EnvironmentFact, EnvironmentMemory, FactIdentity, FactValue, FailureKind, FileReader,
-    InspectionFailure, SourceFailure, Subject,
+    InspectionFailure, SessionJournalEnvironmentClient, SourceFailure, Subject,
 };
+use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -72,18 +73,33 @@ fn now() -> SystemTime {
     SystemTime::UNIX_EPOCH
 }
 
+fn journal<'a>(
+    reader: &'a ReaderFake,
+    file: &str,
+    saved: &'a Record,
+) -> SessionJournalFactGatherer<'a> {
+    let file = PathBuf::from(file);
+    let name = file
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned();
+    SessionJournalFactGatherer::new(
+        SessionJournalEnvironmentClient::new(reader, file.clone()),
+        HarnessEventEnvironmentFactMapper::of_journal(&name),
+        file,
+        saved,
+        &now,
+    )
+}
+
 #[test]
 fn gather_returns_the_facts_its_journal_reported_since_the_last_gather() {
     let reader = ReaderFake {
         content: RefCell::new(report(1, "session_start")),
     };
     let saved = Record::default();
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
 
     let (first, failures) = sut.gather();
     saved.save(&first);
@@ -107,12 +123,7 @@ fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
         content: RefCell::new(report(1, "session_start")),
     };
     let saved = Record::default();
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
     saved.save(&sut.gather().0);
     reader
         .content
@@ -137,12 +148,7 @@ fn gather_saves_a_line_it_cannot_read_on_the_session_its_journal_is_named_for() 
         content: RefCell::new("{\"version\":1,\"sequ\n".to_string()),
     };
     let saved = Record::default();
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
 
     let (facts, failures) = sut.gather();
 
@@ -169,8 +175,7 @@ fn gather_of_a_file_not_named_for_a_session_fails_naming_it_and_reads_nothing() 
         content: RefCell::new(report(1, "session_start")),
     };
     let saved = Record::default();
-    let sut =
-        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/notes.txt"), &saved, &now);
+    let sut = journal(&reader, "/journal/notes.txt", &saved);
 
     let (facts, failures) = sut.gather();
 
@@ -191,12 +196,7 @@ fn gather_ends_with_where_it_stopped_reading_and_the_last_report_it_read() {
         content: RefCell::new(first.clone() + "{\"version\":1,\"sequ"),
     };
     let saved = Record::default();
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
 
     let (facts, _) = sut.gather();
 
@@ -242,12 +242,7 @@ fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
         observed: now(),
         since: None,
     }]);
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
 
     let (facts, _) = sut.gather();
 
@@ -267,12 +262,7 @@ fn gather_reads_again_what_was_not_saved() {
         content: RefCell::new(report(1, "session_start")),
     };
     let saved = Record::default();
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
 
     let (first, _) = sut.gather();
     let (second, _) = sut.gather();
@@ -294,12 +284,7 @@ fn gather_fails_and_reads_nothing_when_the_saved_position_cannot_be_read() {
         }),
         ..Record::default()
     };
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
 
     let (facts, failures) = sut.gather();
 
@@ -319,12 +304,7 @@ fn gather_asks_only_for_the_read_position_of_its_own_session() {
         content: RefCell::new(report(1, "session_start")),
     };
     let saved = Record::default();
-    let sut = SessionJournalFactGatherer::new(
-        &reader,
-        PathBuf::from("/journal/omp-01a2.jsonl"),
-        &saved,
-        &now,
-    );
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
 
     sut.gather();
 

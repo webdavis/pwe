@@ -3,7 +3,7 @@ mod tests;
 
 use environment::{
     EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FactValue,
-    FileReader, SessionJournalEnvironmentClient,
+    SessionJournalEnvironmentClient,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
@@ -22,18 +22,15 @@ pub struct SessionJournalFactGatherer<'a> {
 
 impl<'a> SessionJournalFactGatherer<'a> {
     pub fn new(
-        reader: &'a dyn FileReader,
+        client: SessionJournalEnvironmentClient<'a>,
+        mapper: Option<HarnessEventEnvironmentFactMapper>,
         file: PathBuf,
         saved: &'a dyn EnvironmentMemory,
         current_time: &'a dyn Fn() -> SystemTime,
     ) -> Self {
-        let name = file
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
         Self {
-            client: SessionJournalEnvironmentClient::new(reader, file.clone()),
-            mapper: HarnessEventEnvironmentFactMapper::of_journal(&name),
+            client,
+            mapper,
             file,
             saved,
             current_time,

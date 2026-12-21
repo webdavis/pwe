@@ -22,7 +22,8 @@ use clipboard::ClipboardReader;
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
     EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
-    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector,
+    SessionJournalEnvironmentClient, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -528,15 +529,23 @@ fn journal_gatherer<'a>(
     current_time: &'a dyn Fn() -> SystemTime,
     file: &Path,
 ) -> Box<dyn FactGatherer + 'a> {
-    let gatherer = SessionJournalFactGatherer::new(reader, file.to_path_buf(), saved, current_time);
     let name = file.file_name().unwrap_or_default().to_string_lossy();
-    match HarnessEventEnvironmentFactMapper::of_journal(&name) {
-        Some(mapper) => Box::new(FactGathererStatusDecorator {
+    let mapper = HarnessEventEnvironmentFactMapper::of_journal(&name);
+    let status = mapper.as_ref().map(|mapper| FactIdentity {
+        subject: mapper.session(),
+        key: "journal.status".to_string(),
+    });
+    let gatherer = SessionJournalFactGatherer::new(
+        SessionJournalEnvironmentClient::new(reader, file.to_path_buf()),
+        mapper,
+        file.to_path_buf(),
+        saved,
+        current_time,
+    );
+    match status {
+        Some(status) => Box::new(FactGathererStatusDecorator {
             gatherer,
-            status: FactIdentity {
-                subject: mapper.session(),
-                key: "journal.status".to_string(),
-            },
+            status,
             current_time,
         }),
         None => Box::new(gatherer),

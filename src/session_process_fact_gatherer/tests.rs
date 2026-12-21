@@ -181,3 +181,15 @@ fn a_failure_to_read_the_saved_facts_is_its_one_failure_and_runs_nothing() {
     );
     assert!(runner.ran.borrow().is_empty());
 }
+
+#[test]
+fn runs_nothing_for_a_process_reported_without_its_pieces() {
+    let runner = runner();
+    let saved = vec![
+        fact("01a2", "session.state", text("live")),
+        fact("01a2", "session.process", text("4242")),
+    ];
+
+    assert_eq!(gather(saved, &runner), []);
+    assert!(runner.ran.borrow().is_empty());
+}

@@ -115,3 +115,19 @@ fn the_statusbar_shows_the_providers_and_counts_left_and_the_machine_right() {
         format!("{left} {thread} {right}")
     );
 }
+
+#[test]
+fn the_codex_badge_draws_its_label_in_codexs_colour() {
+    let facts = [fact(
+        account("openai-codex"),
+        "quota.5h",
+        &[("used_percent", 42.0), ("resets_at_ms", resets_in(3))],
+    )];
+
+    let painted = statusbar_view(&facts, &[], now(), 196);
+
+    assert!(
+        painted.contains("\u{1b}[38;2;25;195;125mCodex "),
+        "{painted:?}"
+    );
+}

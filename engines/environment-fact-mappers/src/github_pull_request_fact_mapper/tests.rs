@@ -1,9 +1,10 @@
 use super::GitHubPullRequestEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject,
+    CommandRunner, EnvironmentClient, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
+    FactValue, FailureKind, Inspection, InspectionFailure, SourceFailure, Subject,
 };
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::time::SystemTime;
 
 fn lantern(number: u64) -> Subject {
@@ -328,4 +329,34 @@ fn a_later_page_it_cannot_understand_makes_the_whole_answer_unreadable() {
             }],
         }
     );
+}
+
+struct RunnerSpy {
+    asked: Cell<usize>,
+}
+
+impl CommandRunner for RunnerSpy {
+    fn run(&self, _words: &[&str]) -> Result<String, SourceFailure> {
+        self.asked.set(self.asked.get() + 1);
+        let more = self.asked.get() == 1;
+        Ok(json!({"data": {"mine": {
+            "issueCount": 0,
+            "pageInfo": {"hasNextPage": more, "endCursor": "c1"},
+            "nodes": []
+        }}})
+        .to_string())
+    }
+}
+
+#[test]
+fn with_client_pairs_the_mapper_with_a_client_that_reads_every_page() {
+    let runner = RunnerSpy {
+        asked: Cell::new(0),
+    };
+    let (client, _) = GitHubPullRequestEnvironmentFactMapper::with_client(&runner);
+
+    let fetched = client.fetch();
+
+    assert_eq!(fetched.map(|pages| pages.lines().count()), Ok(2));
+    assert_eq!(runner.asked.get(), 2);
 }

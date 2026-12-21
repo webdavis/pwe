@@ -34,3 +34,7 @@ local function paste(context)
 end
 
 rex.action({ name = "pwe_paste", title = "pwe: Paste", run = paste })
+
+for _, key in ipairs(options.paste_keys or {}) do
+  rex.bind(key, "pwe_paste")
+end

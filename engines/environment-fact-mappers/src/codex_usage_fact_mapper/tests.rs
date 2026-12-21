@@ -317,3 +317,27 @@ fn the_conversation_with_codex_is_heard_out_once_both_questions_are_answered() {
         [false, false, true]
     );
 }
+
+#[test]
+fn the_client_asks_codex_app_server_who_the_account_is_and_then_its_limits() {
+    let (client, _) = CodexUsageEnvironmentFactMapper::with_client(&ConversationNeverHad);
+    let said: Vec<Value> = client
+        .said
+        .iter()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+
+    assert_eq!(client.command, ["codex", "app-server"]);
+    assert_eq!(
+        said,
+        vec![
+            json!({"method": "initialize", "id": 0, "params": {"clientInfo": {
+                "name": "pwe",
+                "version": env!("CARGO_PKG_VERSION")
+            }}}),
+            json!({"method": "initialized", "params": {}}),
+            json!({"method": "account/read", "id": 1, "params": {"refreshToken": false}}),
+            json!({"method": "account/rateLimits/read", "id": 2}),
+        ]
+    );
+}

@@ -13,6 +13,16 @@ const COMMAND: &[&str] = &["codex", "app-server"];
 const PROVIDER: &str = "openai-codex";
 const ACCOUNT: u64 = 1;
 const LIMITS: u64 = 2;
+const SAID: &[&str] = &[
+    concat!(
+        r#"{"method":"initialize","id":0,"params":{"clientInfo":{"name":"pwe","version":""#,
+        env!("CARGO_PKG_VERSION"),
+        r#""}}}"#
+    ),
+    r#"{"method":"initialized","params":{}}"#,
+    r#"{"method":"account/read","id":1,"params":{"refreshToken":false}}"#,
+    r#"{"method":"account/rateLimits/read","id":2}"#,
+];
 
 pub struct CodexUsageEnvironmentFactMapper;
 
@@ -24,7 +34,7 @@ impl CodexUsageEnvironmentFactMapper {
             ConversationEnvironmentClient {
                 conversation,
                 command: COMMAND,
-                said: &[],
+                said: SAID,
                 heard_enough: &heard_enough,
                 within: Duration::ZERO,
             },

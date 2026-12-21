@@ -1,6 +1,7 @@
 use super::HarnessEventEnvironmentFactMapper;
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
+    joined,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -510,4 +511,119 @@ fn a_hole_says_when_it_was_revealed_so_the_same_numbers_missing_twice_are_two_va
         vec![hole("01a2", 1, 1, 6_000), hole("01a2", 1, 1, 7_000)]
     );
     assert_ne!(holes[0].value, holes[1].value);
+}
+
+fn newest(lines: &str, key: &str) -> Option<FactValue> {
+    joined(vec![], &map(lines).unwrap())
+        .into_iter()
+        .find(|fact| fact.identity.key == key)
+        .map(|fact| fact.value)
+}
+
+#[test]
+fn a_session_that_ends_in_the_millisecond_it_starts_is_ended() {
+    let lines = line(1, 6_000, "01a2", r#""event":"session_start""#)
+        + &line(2, 6_000, "01a2", r#""event":"session_shutdown""#);
+
+    assert_eq!(newest(&lines, "session.state"), Some(text("ended")));
+}
+
+#[test]
+fn the_later_of_two_waits_begun_in_one_millisecond_is_the_wait() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_1","tool":"bash""#,
+    ) + &line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"question","call":"toolu_2","tool":"ask""#,
+    );
+
+    assert_eq!(
+        newest(&lines, "agent.wait"),
+        Some(FactValue::Pieces(
+            [("call", "toolu_2"), ("reason", "question"), ("tool", "ask")]
+                .map(|(name, piece)| (name.to_string(), text(piece)))
+                .into()
+        ))
+    );
+}
+
+#[test]
+fn the_later_of_two_errors_in_one_millisecond_is_the_error() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"error","error":"rate limited""#,
+    ) + &line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"error","error":"overloaded""#,
+    );
+
+    assert_eq!(newest(&lines, "agent.error"), Some(text("overloaded")));
+}
+
+#[test]
+fn the_later_of_two_holes_revealed_in_one_millisecond_is_the_hole() {
+    let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(3, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(5, 6_000, "01a2", r#""event":"agent_start""#);
+
+    assert_eq!(
+        newest(&lines, "journal.hole"),
+        Some(hole("01a2", 4, 4, 6_000).value)
+    );
+}
+
+#[test]
+fn the_later_of_two_unusable_reports_in_one_millisecond_is_the_unusable_report() {
+    let lines = line(1, 6_000, "01a2", r#""event":"mode_change""#)
+        + &line(2, 6_000, "01a2", r#""event":"model_change""#);
+
+    assert_eq!(
+        newest(&lines, "journal.unusable_report"),
+        Some(
+            unusable(
+                "01a2",
+                "unknown_event",
+                "unknown event \"model_change\"",
+                6_000
+            )
+            .value
+        )
+    );
+}
+
+#[test]
+fn the_later_of_two_unusable_usage_reports_in_one_millisecond_is_the_unusable_usage_report() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"usage","error":"timed out""#,
+    ) + &line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"usage","error":"signed out""#,
+    );
+
+    assert_eq!(
+        newest(&lines, "journal.unusable_usage_report"),
+        Some(
+            unusable(
+                "01a2",
+                "report_failed",
+                r#"omp session 01a2 could not report "usage": "signed out""#,
+                6_000
+            )
+            .value
+        )
+    );
 }

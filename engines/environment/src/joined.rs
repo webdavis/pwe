@@ -15,7 +15,10 @@ pub(crate) fn freshness(
     fresh: &EnvironmentFact,
 ) -> Freshness {
     match saved {
-        Some((_, observed)) if fresh.observed <= observed => Freshness::NothingNew,
+        Some((_, observed)) if fresh.observed < observed => Freshness::NothingNew,
+        Some((value, observed)) if *value == fresh.value && fresh.observed == observed => {
+            Freshness::NothingNew
+        }
         Some((value, _)) if *value == fresh.value => Freshness::Continued,
         _ => Freshness::Began,
     }

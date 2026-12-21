@@ -52,11 +52,24 @@ fn joined_takes_a_newer_other_value_as_begun_when_it_was_observed() {
 #[test]
 fn joined_changes_nothing_for_a_fresh_fact_no_newer_than_the_saved_one() {
     let saved = vec![fact("git.branch", "main", Some(5), 10)];
-    for (value, seconds) in [("main", 10), ("feat", 10), ("old", 3)] {
+    for (value, seconds) in [("main", 10), ("old", 3)] {
         let joined = joined(saved.clone(), &[fact("git.branch", value, None, seconds)]);
 
         assert_eq!(joined, saved, "{value} at {seconds}");
     }
+}
+
+#[test]
+fn joined_takes_the_later_of_two_values_observed_at_the_same_moment() {
+    let joined = joined(
+        vec![],
+        &[
+            fact("agent.state", "working", None, 20),
+            fact("agent.state", "blocked", None, 20),
+        ],
+    );
+
+    assert_eq!(joined, vec![fact("agent.state", "blocked", Some(20), 20)]);
 }
 
 #[test]

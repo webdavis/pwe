@@ -36,3 +36,10 @@ fn a_setting_held_as_true_or_1_says_yes() {
         assert_eq!(session_naming(&naming(value)), Ok(Some(true)), "{value}");
     }
 }
+
+#[test]
+fn a_setting_held_as_false_or_0_says_no() {
+    for value in ["<false/>", "<integer>0</integer>", "<string>0</string>"] {
+        assert_eq!(session_naming(&naming(value)), Ok(Some(false)), "{value}");
+    }
+}

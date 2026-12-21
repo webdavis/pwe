@@ -71,3 +71,22 @@ fn a_file_shorter_than_the_offset_is_unavailable_and_says_so() {
         })
     );
 }
+
+#[test]
+fn a_folder_that_cannot_be_listed_is_unavailable_and_names_the_folder() {
+    let folder = scratch("not-a-folder");
+    let file = folder.join("a.jsonl");
+    std::fs::write(&file, "").unwrap();
+
+    let failure = LocalFileReader.entries(&file).unwrap_err();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(failure.kind, FailureKind::Unavailable);
+    assert!(
+        failure
+            .message
+            .starts_with(&format!("{}: ", file.display())),
+        "{}",
+        failure.message
+    );
+}

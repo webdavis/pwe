@@ -39,30 +39,30 @@ pub struct CutOff {
 }
 
 pub fn decide(session: Session) -> Agent {
-    let said_at = session.said.as_ref().map(|said| said.at);
-    let missed = session
-        .missed
-        .into_iter()
-        .filter(|missed| said_at.is_none_or(|said_at| missed.at > said_at))
-        .max_by_key(|missed| missed.at);
-    let (state, since) = match (missed, session.said) {
-        (Some(missed), _) => (
-            State::Unknown {
-                reason: missed.reason,
-            },
-            missed.at,
-        ),
-        (None, Some(said)) => (said.state, said.since),
-        (None, None) => (
-            State::Unknown {
-                reason: "no report has said its state".to_string(),
-            },
-            session.heard,
-        ),
-    };
+    let (state, since) = state(&session);
     let mut agent = Agent::new(session.harness, session.session, state, since);
     agent.folder = session.folder;
     agent.name = session.name;
     agent.parent = session.parent;
     agent
+}
+
+fn state(session: &Session) -> (State, SystemTime) {
+    let said_at = session.said.as_ref().map(|said| said.at);
+    let missed = session
+        .missed
+        .iter()
+        .filter(|missed| said_at.is_none_or(|said_at| missed.at > said_at))
+        .max_by_key(|missed| missed.at);
+    match (missed, &session.said) {
+        (Some(missed), _) => (unknown(&missed.reason), missed.at),
+        (None, Some(said)) => (said.state.clone(), said.since),
+        (None, None) => (unknown("no report has said its state"), session.heard),
+    }
+}
+
+fn unknown(reason: &str) -> State {
+    State::Unknown {
+        reason: reason.to_string(),
+    }
 }

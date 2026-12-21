@@ -34,6 +34,7 @@ rex.on("block_closed", function(_, event)
 end)
 
 rex.action({ name = "pwe_peek", title = "pwe: Peek", run = peek })
+rex.bind("ctrl+shift+i", "pwe_peek")
 
 if options.send_after then
   rex.bind(options.send_after .. ">i", "pwe_peek")

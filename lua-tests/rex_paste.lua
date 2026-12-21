@@ -7,6 +7,7 @@ local process_failure
 local run_failure
 local kind_failure
 local timed_out
+local silent_exit_code
 
 rex = {
   action = function(action)
@@ -44,6 +45,9 @@ rex = {
     if timed_out then
       return { ok = false, code = -1, signal = "SIGTERM", timed_out = true, stdout = "", stderr = "" }
     end
+    if silent_exit_code then
+      return { ok = false, code = silent_exit_code, stdout = "", stderr = "" }
+    end
     return { ok = true, code = 0, stdout = kind .. "\n", stderr = "" }
   end,
 }
@@ -58,6 +62,7 @@ local function load_paste()
   run_failure = nil
   kind_failure = nil
   timed_out = nil
+  silent_exit_code = nil
   assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
 end
 
@@ -166,6 +171,24 @@ expect(
   "the raised failure says pwe did not answer in time",
   late,
   "pwe clipboard get kind did not answer within 2 seconds"
+)
+
+load_paste()
+foreground = "omp"
+silent_exit_code = 3
+
+local pasted_before_silence, silence = pcall(paste)
+
+expect(
+  "the paste in omp whose pwe failed silently still presses ctrl+shift+v",
+  sent[1] and sent[1].arguments.parts[1].key,
+  "ctrl+shift+v"
+)
+expect("the paste in omp whose pwe failed silently raises", pasted_before_silence, false)
+expect(
+  "the raised failure says how pwe exited",
+  silence,
+  "pwe clipboard get kind exited with code 3 and printed no reason"
 )
 
 print("rex paste: ok")

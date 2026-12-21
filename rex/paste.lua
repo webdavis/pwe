@@ -21,12 +21,16 @@ local function paste(context)
   if answer == nil then
     error(failure, 0)
   end
+  if answer.ok then
+    return
+  end
   if answer.timed_out then
     error("pwe clipboard get kind did not answer within " .. seconds_for_pwe .. " seconds", 0)
   end
-  if not answer.ok then
-    error(answer.stderr, 0)
+  if answer.stderr == "" then
+    error("pwe clipboard get kind exited with code " .. answer.code .. " and printed no reason", 0)
   end
+  error(answer.stderr, 0)
 end
 
 rex.action({ name = "pwe_paste", title = "pwe: Paste", run = paste })

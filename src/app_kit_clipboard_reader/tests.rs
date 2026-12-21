@@ -95,3 +95,14 @@ fn a_pasteboard_holding_a_file_url_holds_a_file() {
 
     assert!(held.file);
 }
+
+#[test]
+fn an_empty_pasteboard_holds_nothing() {
+    let pasteboard = PrivatePasteboard::holding(&[]);
+
+    let held = AppKitClipboardReader
+        .held(Some(&pasteboard.name()))
+        .unwrap();
+
+    assert_eq!(held, nothing());
+}

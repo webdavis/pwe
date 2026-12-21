@@ -71,9 +71,9 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
     let limits = result(2)?.get("rateLimits")?;
     ["primary", "secondary"]
         .iter()
-        .filter_map(|place| limits.get(place).filter(|window| !window.is_null()))
-        .map(|window| {
-            let (key, value) = quota(window)?;
+        .filter_map(|place| Some((place, limits.get(place).filter(|window| !window.is_null())?)))
+        .map(|(place, window)| {
+            let (key, value) = quota(place, window)?;
             Some(EnvironmentFact {
                 identity: FactIdentity {
                     subject: subject.clone(),
@@ -87,28 +87,28 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
         .collect()
 }
 
-fn quota(window: &Value) -> Option<(String, FactValue)> {
-    let minutes = window.get("windowDurationMins")?.as_u64()?;
-    let name = if minutes >= 1_440 {
-        format!("{}d", (minutes + 720) / 1_440)
-    } else {
-        format!("{}h", ((minutes + 30) / 60).max(1))
-    };
-    let mut pieces = BTreeMap::from([
-        (
-            "used_percent".to_string(),
-            FactValue::Number(window.get("usedPercent")?.as_f64()?),
-        ),
-        (
+fn quota(place: &str, window: &Value) -> Option<(String, FactValue)> {
+    let mut pieces = BTreeMap::from([(
+        "used_percent".to_string(),
+        FactValue::Number(window.get("usedPercent")?.as_f64()?),
+    )]);
+    let minutes = window.get("windowDurationMins").and_then(Value::as_u64);
+    if let Some(minutes) = minutes {
+        pieces.insert(
             "duration_ms".to_string(),
             FactValue::Number((minutes * 60_000) as f64),
-        ),
-    ]);
+        );
+    }
     if let Some(resets_at) = window.get("resetsAt").and_then(Value::as_u64) {
         pieces.insert(
             "resets_at_ms".to_string(),
             FactValue::Number((resets_at * 1_000) as f64),
         );
     }
+    let name = match minutes {
+        Some(minutes) if minutes >= 1_440 => format!("{}d", (minutes + 720) / 1_440),
+        Some(minutes) => format!("{}h", ((minutes + 30) / 60).max(1)),
+        None => place.to_string(),
+    };
     Some((format!("quota.{name}"), FactValue::Pieces(pieces)))
 }

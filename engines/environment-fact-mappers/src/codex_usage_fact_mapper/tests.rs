@@ -152,3 +152,19 @@ fn a_quota_codex_gives_no_reset_time_for_has_none() {
         )])
     );
 }
+
+#[test]
+fn a_window_codex_gives_no_length_for_is_named_by_its_place_as_omp_names_it() {
+    let without_length =
+        json!({"usedPercent": 5, "windowDurationMins": null, "resetsAt": RESETS_S});
+
+    let facts = mapped(&answer(chatgpt(), Value::Null, without_length));
+
+    assert_eq!(
+        facts,
+        Ok(vec![fact(
+            "quota.secondary",
+            numbers(&[("resets_at_ms", 1_765_674_000_000.0), ("used_percent", 5.0)])
+        )])
+    );
+}

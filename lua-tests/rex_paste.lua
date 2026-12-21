@@ -85,4 +85,14 @@ expect(
 )
 expect("the paste that cannot learn what runs in the pane asks Rex for nothing more", #queued + #sent, 1)
 
+load_paste()
+foreground = "omp"
+kind = "image"
+
+paste()
+
+expect("the paste in omp of an image presses ctrl+v", sent[1] and sent[1].arguments.parts[1].key, "ctrl+v")
+expect("the image's key goes to the terminal the paste was pressed in", sent[1].arguments.block_id, "block:pressed")
+expect("the paste in omp of an image asks Rex for nothing more", #queued + #sent, 1)
+
 print("rex paste: ok")

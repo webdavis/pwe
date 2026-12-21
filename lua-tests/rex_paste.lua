@@ -4,6 +4,7 @@ local sent
 local foreground
 local kind
 local process_failure
+local run_failure
 
 rex = {
   action = function(action)
@@ -32,6 +33,9 @@ rex = {
     if asked ~= "/Users/me/.cargo/bin/pwe clipboard get kind" or options.timeout ~= 2 then
       return nil, "not run: " .. asked
     end
+    if run_failure then
+      return nil, run_failure
+    end
     return { ok = true, code = 0, stdout = kind .. "\n", stderr = "" }
   end,
 }
@@ -43,6 +47,7 @@ local function load_paste()
   foreground = nil
   kind = nil
   process_failure = nil
+  run_failure = nil
   assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
 end
 
@@ -94,5 +99,19 @@ paste()
 expect("the paste in omp of an image presses ctrl+v", sent[1] and sent[1].arguments.parts[1].key, "ctrl+v")
 expect("the image's key goes to the terminal the paste was pressed in", sent[1].arguments.block_id, "block:pressed")
 expect("the paste in omp of an image asks Rex for nothing more", #queued + #sent, 1)
+
+load_paste()
+foreground = "omp"
+run_failure = "/Users/me/.cargo/bin/pwe: No such file or directory"
+
+local pasted, failure = pcall(paste)
+
+expect(
+  "the paste in omp that cannot run pwe still presses ctrl+shift+v",
+  sent[1] and sent[1].arguments.parts[1].key,
+  "ctrl+shift+v"
+)
+expect("the paste in omp that cannot run pwe raises", pasted, false)
+expect("the raised failure is Rex's own words", failure, "/Users/me/.cargo/bin/pwe: No such file or directory")
 
 print("rex paste: ok")

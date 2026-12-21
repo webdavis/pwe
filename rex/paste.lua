@@ -11,12 +11,15 @@ local function paste(context)
     rex.client.queue("pane.paste")
     return
   end
-  local answer = rex.exec({ pwe, "clipboard", "get", "kind" }, { timeout = 2 })
+  local answer, failure = rex.exec({ pwe, "clipboard", "get", "kind" }, { timeout = 2 })
   if answer and answer.stdout == "image\n" then
     press(context, "ctrl+v")
     return
   end
   press(context, "ctrl+shift+v")
+  if answer == nil then
+    error(failure, 0)
+  end
 end
 
 rex.action({ name = "pwe_paste", title = "pwe: Paste", run = paste })

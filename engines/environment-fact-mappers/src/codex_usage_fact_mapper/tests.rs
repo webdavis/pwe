@@ -101,3 +101,22 @@ fn a_window_of_a_day_or_longer_is_named_in_whole_days_as_omp_names_it() {
         )])
     );
 }
+
+fn keys(facts: Result<Vec<EnvironmentFact>, InspectionFailure>) -> Vec<String> {
+    facts
+        .unwrap()
+        .into_iter()
+        .map(|fact| fact.identity.key)
+        .collect()
+}
+
+#[test]
+fn a_window_length_between_whole_hours_or_days_is_rounded_as_omp_rounds_it() {
+    let hours = mapped(&answer(chatgpt(), window(1, 90), Value::Null));
+    let days = mapped(&answer(chatgpt(), window(1, 2_160), Value::Null));
+
+    assert_eq!(
+        [keys(hours), keys(days)],
+        [vec!["quota.2h".to_string()], vec!["quota.2d".to_string()]]
+    );
+}

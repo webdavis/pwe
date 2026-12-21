@@ -71,9 +71,9 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
     let primary = result(2)?.pointer("/rateLimits/primary")?;
     let minutes = primary.get("windowDurationMins")?.as_u64()?;
     let name = if minutes >= 1_440 {
-        format!("{}d", minutes / 1_440)
+        format!("{}d", (minutes + 720) / 1_440)
     } else {
-        format!("{}h", minutes / 60)
+        format!("{}h", (minutes + 30) / 60)
     };
     Some(vec![EnvironmentFact {
         identity: FactIdentity {

@@ -7,7 +7,7 @@ use agent::{Agent, Listing, State};
 use std::path::Path;
 use std::time::SystemTime;
 
-const COLUMNS: usize = 5;
+const COLUMNS: usize = 6;
 
 pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
     let rows: Vec<[String; COLUMNS]> = listing
@@ -15,13 +15,17 @@ pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
         .iter()
         .map(|agent| row(agent, listing.now, home))
         .collect();
+    listing_answer(table(&rows), listing)
+}
+
+pub fn listing_answer(output: String, listing: &Listing) -> Answer {
     let error: String = listing
         .failures
         .iter()
-        .map(|failure| format!("pwe: {}: {}\n", failure.name, printable(&failure.error)))
+        .map(|failure| format!("pwe: {}\n", printable(failure)))
         .collect();
     Answer {
-        output: table(&rows),
+        output,
         exit_code: if error.is_empty() { 0 } else { 1 },
         error,
     }
@@ -29,12 +33,48 @@ pub fn agent_view(listing: &Listing, home: Option<&Path>) -> Answer {
 
 fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS] {
     [
-        state_word(&agent.state).to_string(),
+        state_word(agent.state.as_ref()).to_string(),
         age(now, agent.since),
-        agent.program.to_string(),
-        printable(&shown_folder(&agent.folder, home)),
-        agent.title.as_deref().map(printable).unwrap_or_default(),
+        printable(&agent.harness),
+        agent
+            .folder
+            .as_deref()
+            .map(|folder| printable(&shown_folder(folder, home)))
+            .unwrap_or_default(),
+        printable(&agent.session),
+        printable(&detail(agent, now)),
     ]
+}
+
+fn detail(agent: &Agent, now: SystemTime) -> String {
+    let parts: Vec<String> = [
+        agent.name.clone(),
+        agent
+            .parent
+            .as_ref()
+            .map(|parent| format!("started by {parent}")),
+        state_detail(agent, now),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    parts.join(", ")
+}
+
+fn state_detail(agent: &Agent, now: SystemTime) -> Option<String> {
+    match &agent.state {
+        None => Some(format!("last heard {} ago", age(now, agent.since))),
+        Some(State::Blocked {
+            reason: Some(reason),
+            tool: Some(tool),
+        }) => Some(format!("waits for {reason} of {tool}")),
+        Some(State::Blocked {
+            reason: Some(reason),
+            tool: None,
+        }) => Some(format!("waits for {reason}")),
+        Some(State::Error { message }) => message.clone(),
+        Some(_) => None,
+    }
 }
 
 fn table(rows: &[[String; COLUMNS]]) -> String {
@@ -58,18 +98,8 @@ fn table(rows: &[[String; COLUMNS]]) -> String {
         .collect()
 }
 
-fn state_word(state: &State) -> &'static str {
-    match state {
-        State::Idle => "idle",
-        State::Finished => "finished",
-        State::Stopped => "stopped",
-        State::Working => "working",
-        State::NeedsYou { .. } => "needs you",
-        State::Busy => "busy",
-        State::Retrying => "retrying",
-        State::Failed => "failed",
-        State::Ended => "ended",
-    }
+fn state_word(state: Option<&State>) -> &'static str {
+    state.map_or("unknown", State::word)
 }
 
 fn age(now: SystemTime, since: SystemTime) -> String {

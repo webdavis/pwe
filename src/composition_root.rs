@@ -8,13 +8,14 @@ use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
+use crate::session_listing::session_listing;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use crate::state_folder::state_folder;
 use environment::{
     Clock, CommandRunner, CompositeEnvironmentInspector, EnvironmentWatch,
-    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector, FileReader,
-    JournalEnvironmentClient, LocalEnvironmentInspector, Pause, SavingEnvironmentInspector,
-    ScopedEnvironmentInspector, Subject, WatchLog,
+    ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
+    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
+    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
 };
 use environment_queries::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -50,8 +51,6 @@ impl CompositionRoot<'_> {
     pub fn run(&self, arguments: &[String]) -> Answer {
         let runner: &dyn CommandRunner = self.runner;
         let home = self.home.as_deref();
-        let list = || agent::list(&[], &[], self.clock.now());
-        let agents = AgentCommand { list: &list, home };
         let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
             runner,
             Subject::Folder {
@@ -98,6 +97,14 @@ impl CompositionRoot<'_> {
                 .as_deref()
                 .map(|state| state.join("environment.sqlite")),
         );
+        let list = || {
+            session_listing(
+                FactStore::retrieve(&facts),
+                FactCachePolicy::ONE_DAY,
+                self.clock.now(),
+            )
+        };
+        let agents = AgentCommand { list: &list, home };
         let saving = SavingEnvironmentInspector {
             inner: &environment,
             store: &facts,

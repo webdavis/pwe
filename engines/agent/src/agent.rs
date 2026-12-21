@@ -4,41 +4,51 @@ use std::time::SystemTime;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
     Idle,
-    Finished,
-    Stopped,
+    Done,
     Working,
-    NeedsYou {
-        kind: Option<String>,
-        text: Option<String>,
+    Blocked {
+        reason: Option<String>,
+        tool: Option<String>,
     },
-    Busy,
-    Retrying,
-    Failed,
-    Ended,
+    Error {
+        message: Option<String>,
+    },
+}
+
+impl State {
+    pub fn word(&self) -> &'static str {
+        match self {
+            State::Idle => "idle",
+            State::Done => "done",
+            State::Working => "working",
+            State::Blocked { .. } => "blocked",
+            State::Error { .. } => "error",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Agent {
-    pub program: &'static str,
-    pub folder: PathBuf,
-    pub state: State,
+    pub harness: String,
+    pub session: String,
+    pub folder: Option<PathBuf>,
+    pub state: Option<State>,
     pub since: SystemTime,
-    pub session: Option<String>,
-    pub title: Option<String>,
-    pub process: Option<u32>,
+    pub name: Option<String>,
+    pub parent: Option<String>,
 }
 
 impl Agent {
-    pub fn new(folder: PathBuf, state: State, since: SystemTime) -> Self {
+    pub fn new(harness: String, session: String, since: SystemTime) -> Self {
         Self {
-            program: "",
-            folder,
-            state,
+            harness,
+            session,
+            folder: None,
+            state: None,
             since,
-            session: None,
-            title: None,
-            process: None,
+            name: None,
+            parent: None,
         }
     }
 }

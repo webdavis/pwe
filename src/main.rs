@@ -1,4 +1,5 @@
 mod agent_command;
+mod agent_json;
 mod agent_view;
 mod command;
 mod composition_root;
@@ -12,6 +13,7 @@ mod rex_command;
 mod rex_config;
 mod rex_session_start;
 mod service_command;
+mod session_listing;
 mod sqlite_fact_store;
 mod state_folder;
 mod stderr_watch_log;

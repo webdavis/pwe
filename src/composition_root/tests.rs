@@ -513,3 +513,71 @@ fn rex_session_start_gives_no_text_outside_rex() {
 
     assert_eq!(printed, Answer::success(String::new()));
 }
+
+#[test]
+fn agent_list_lists_a_working_agent_the_service_recorded() {
+    let outside = Outside::new("agents-working");
+    let journal = outside
+        .state
+        .as_deref()
+        .unwrap()
+        .join("pwe/journal/omp-01a2.jsonl");
+    outside.reader.files.lock().unwrap().insert(
+        journal,
+        concat!(
+            r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","#,
+            r#""event":"session_start","folder":"/work"}"#,
+            "\n",
+            r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","session":"01a2","#,
+            r#""event":"agent_start"}"#,
+            "\n"
+        )
+        .as_bytes()
+        .to_vec(),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["agent", "list"]);
+
+    assert!(listed.output.contains("working"), "{}", listed.output);
+}
+
+struct TwoDaysLaterClock;
+
+impl Clock for TwoDaysLaterClock {
+    fn now(&self) -> SystemTime {
+        now() + Duration::from_secs(2 * 24 * 60 * 60)
+    }
+}
+
+#[test]
+fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
+    let outside = Outside::new("agents-stale");
+    let journal = outside
+        .state
+        .as_deref()
+        .unwrap()
+        .join("pwe/journal/omp-01a2.jsonl");
+    outside.reader.files.lock().unwrap().insert(
+        journal,
+        concat!(
+            r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","#,
+            r#""event":"session_start","folder":"/work"}"#,
+            "\n",
+            r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","session":"01a2","#,
+            r#""event":"agent_start"}"#,
+            "\n"
+        )
+        .as_bytes()
+        .to_vec(),
+    );
+    outside.run(&["service", "run"]);
+    let two_days_later = CompositionRoot {
+        clock: &TwoDaysLaterClock,
+        ..outside.root()
+    };
+
+    let listed = two_days_later.run(&["agent".to_string(), "list".to_string()]);
+
+    assert!(listed.output.contains("unknown"), "{}", listed.output);
+}

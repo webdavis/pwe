@@ -79,7 +79,7 @@ fn a_line_without_a_harness_is_reported_and_the_other_lines_are_still_read() {
     let lines = r#"{"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#
         .to_string()
         + "\n"
-        + &line(2, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#);
+        + &line(1, 6_100, "01a2", r#""event":"agent_end","outcome":"done""#);
 
     let inspection = map(&lines);
 

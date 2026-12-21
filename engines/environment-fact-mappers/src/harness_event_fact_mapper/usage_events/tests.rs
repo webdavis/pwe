@@ -84,7 +84,7 @@ const USAGE: &str = concat!(
 
 #[test]
 fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
-    let inspection = map(&line(4, 7_000, "01a2", USAGE));
+    let inspection = map(&line(1, 7_000, "01a2", USAGE));
 
     assert_eq!(
         inspection,
@@ -114,7 +114,7 @@ fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
 #[test]
 fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
     let inspection = map(&line(
-        4,
+        1,
         7_000,
         "01a2",
         r#""event":"usage","provider":"anthropic","account":"me@example.com","in_use":true,"windows":[]"#,
@@ -139,7 +139,7 @@ fn a_usage_report_it_cannot_read_is_reported_whole() {
         r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"id":"5h"}]"#,
         r#""event":"usage","provider":"anthropic","account":"me@example.com","windows":[{"used_percent":1}]"#,
     ] {
-        let inspection = map(&line(4, 7_000, "01a2", rest));
+        let inspection = map(&line(1, 7_000, "01a2", rest));
 
         assert_eq!(inspection.facts, vec![], "{rest}");
         assert_eq!(

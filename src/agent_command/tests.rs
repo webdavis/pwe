@@ -210,3 +210,24 @@ fn history_hands_on_the_times_it_is_given_to_start_from_and_stop_at() {
         ))
     );
 }
+
+#[test]
+fn history_with_a_time_it_cannot_read_is_a_usage_failure_that_names_the_ways_to_write_one() {
+    let agents = listing(&one_agent);
+
+    let answer = agents
+        .run(&["history", "01a2", "--since", "yesterday"])
+        .unwrap();
+
+    assert_eq!(
+        answer,
+        Answer::usage_failure(
+            concat!(
+                "pwe: agent history cannot read \"yesterday\" as a time\n",
+                "Write an exact time like 2026-12-19T14:00:00Z, ",
+                "or how long ago like 30s, 10m, 3h, 2d or 1w\n"
+            )
+            .to_string()
+        )
+    );
+}

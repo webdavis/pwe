@@ -431,3 +431,23 @@ fn a_check_of_the_harness_process_is_not_hearing_from_the_session() {
         (unknown("no report has said its state"), ago(60))
     );
 }
+
+#[test]
+fn a_wait_reason_that_is_not_text_is_not_shown() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "blocked", ago(10)),
+        with_numbers(
+            saved("01a2", "agent.wait", "", ago(10)),
+            &[("reason", 7.0), ("tool", 8.0)],
+        ),
+    ]);
+    assert_eq!(
+        agents[0].state,
+        State::Blocked {
+            reason: None,
+            tool: None,
+        }
+    );
+}

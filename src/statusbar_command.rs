@@ -56,11 +56,15 @@ impl Command for StatusbarCommand<'_> {
             true => statusbar_detail_view(&facts, &agents, now, width, self.home),
             false => statusbar_view(&facts, &agents, now, width),
         };
-        let error: String = failed
+        let mut failures: Vec<String> = failed.iter().map(|failure| failure.to_string()).collect();
+        for failure in agents_failed {
+            if !failures.contains(&failure) {
+                failures.push(failure);
+            }
+        }
+        let error: String = failures
             .iter()
-            .map(|failure| failure.to_string())
-            .chain(agents_failed)
-            .map(|failure| format!("pwe: {}\n", printable(&failure)))
+            .map(|failure| format!("pwe: {}\n", printable(failure)))
             .collect();
         Some(Answer {
             output: format!("{shown}\n"),

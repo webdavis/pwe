@@ -203,3 +203,22 @@ fn statusbar_detail_says_a_failed_source_and_exits_1_with_the_detail_still_print
         ))
     );
 }
+
+#[test]
+fn statusbar_says_a_failure_from_both_the_facts_and_the_agents_once() {
+    let warning = "the background service has never run: pull requests and agent processes are not being refreshed";
+    let gatherer = GathererStub {
+        failing: vec![warning.to_string()],
+    };
+    let agents_failing = || (vec![], vec![warning.to_string()]);
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &agents_failing,
+        current_time: &now,
+        home: None,
+    };
+
+    let error = command.run(&[]).map(|answer| answer.error);
+
+    assert_eq!(error, Some(format!("pwe: {warning}\n")));
+}

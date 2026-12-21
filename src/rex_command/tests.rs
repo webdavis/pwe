@@ -11,8 +11,8 @@ impl RexConfig for FakeConfig {
         format!("loader for {pwe}")
     }
 
-    fn config(&self) -> String {
-        "the config".to_string()
+    fn config(&self, pwe: &str) -> String {
+        format!("the config for {pwe}")
     }
 }
 
@@ -60,10 +60,10 @@ fn get_loader_fails_at_run_time_when_its_path_is_not_text() {
 }
 
 #[test]
-fn get_config_prints_the_config() {
+fn get_config_prints_the_config_for_where_pwe_is() {
     assert_eq!(
-        rex(None).run(&["get", "config"]),
-        Some(Answer::success("the config".to_string()))
+        rex(installed()).run(&["get", "config"]),
+        Some(Answer::success("the config for /bin/pwe".to_string()))
     );
 }
 

@@ -529,7 +529,12 @@ fn service_run_logs_a_source_that_fails() {
 fn rex_get_config_prints_the_config_rex_loads() {
     let outside = Outside::new("rex-config");
 
-    let config = outside.run(&["rex", "get", "config"]);
+    let root = CompositionRoot {
+        pwe: Some(PathBuf::from("/opt/pwe/pwe")),
+        ..outside.root()
+    };
+
+    let config = root.run(&["rex".to_string(), "get".to_string(), "config".to_string()]);
 
     assert!(
         config

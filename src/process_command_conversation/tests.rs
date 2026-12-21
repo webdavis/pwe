@@ -37,3 +37,23 @@ fn a_conversation_that_does_not_hear_enough_within_its_time_limit_fails_saying_s
         }))
     );
 }
+
+#[test]
+fn a_conversation_with_a_program_that_ends_without_hearing_what_was_said_fails_saying_it_ended() {
+    let said = "x".repeat(100_000);
+
+    let heard = ProcessCommandConversation.converse(
+        &["/bin/sh", "-c", "exit 0"],
+        &[&said],
+        &|_| false,
+        Duration::from_secs(5),
+    );
+
+    assert_eq!(
+        heard,
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "/bin/sh: ended before answering".to_string()
+        })
+    );
+}

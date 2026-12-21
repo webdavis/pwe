@@ -53,9 +53,7 @@ fn listen(
             }
         }
     });
-    for line in said {
-        writeln!(input, "{line}").map_err(|error| error.to_string())?;
-    }
+    let _ = said.iter().try_for_each(|line| writeln!(input, "{line}"));
     let mut heard = vec![];
     loop {
         match receiver.recv_timeout(deadline.saturating_duration_since(Instant::now())) {

@@ -60,6 +60,18 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> GathererStub {
     }
 }
 
+fn env_command<'a>(
+    gatherer: &'a GathererStub,
+    history: &'a HistorySpy,
+    current_time: &'a dyn Fn() -> SystemTime,
+) -> EnvCommand<'a> {
+    EnvCommand {
+        gatherer,
+        history,
+        current_time,
+    }
+}
+
 fn branch() -> EnvironmentFact {
     EnvironmentFact {
         identity: FactIdentity {
@@ -83,11 +95,8 @@ const BRANCH_JSON: &str = concat!(
 #[test]
 fn list_prints_the_facts_its_gatherer_gathered_as_one_line_of_json() {
     let gatherer = finding(vec![branch()], &[]);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history_of(Ok(vec![])),
-        current_time: &now,
-    };
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
 
@@ -99,11 +108,8 @@ fn list_prints_the_facts_its_gatherer_gathered_as_one_line_of_json() {
 #[test]
 fn list_prints_each_failure_as_its_message_and_as_an_error_line_and_exits_1() {
     let gatherer = finding(vec![], &["git: not found", "gh: no token"]);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history_of(Ok(vec![])),
-        current_time: &now,
-    };
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
 
@@ -123,11 +129,8 @@ fn list_prints_each_failure_as_its_message_and_as_an_error_line_and_exits_1() {
 #[test]
 fn list_prints_a_failure_without_its_control_characters() {
     let gatherer = finding(vec![], &["git: \u{1b}[2Jgone"]);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history_of(Ok(vec![])),
-        current_time: &now,
-    };
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut.run(&["list", "--output", "json"]).unwrap();
 
@@ -137,11 +140,8 @@ fn list_prints_a_failure_without_its_control_characters() {
 #[test]
 fn words_env_does_not_have_are_left_to_the_caller() {
     let gatherer = finding(vec![], &[]);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history_of(Ok(vec![])),
-        current_time: &now,
-    };
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
 
     for words in [&[][..], &["list", "extra"], &["show"]] {
         assert_eq!(sut.run(words), None, "{words:?}");
@@ -151,11 +151,8 @@ fn words_env_does_not_have_are_left_to_the_caller() {
 #[test]
 fn list_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is() {
     let gatherer = finding(vec![branch()], &[]);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history_of(Ok(vec![])),
-        current_time: &now,
-    };
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut.run(&["list"]).unwrap();
 
@@ -174,11 +171,7 @@ fn history_prints_every_saved_fact_since_the_beginning_as_one_line_of_json() {
         since: Some(SystemTime::UNIX_EPOCH),
         ..branch()
     }]));
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history,
-        current_time: &now,
-    };
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut.run(&["history", "--output", "json"]).unwrap();
 
@@ -203,11 +196,7 @@ fn history_that_could_not_be_read_is_a_failure_without_control_characters() {
         kind: FailureKind::Unavailable,
         message: "saved facts: \u{1b}[2Jgone".to_string(),
     }));
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history,
-        current_time: &now,
-    };
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut.run(&["history", "--output", "json"]).unwrap();
 
@@ -219,11 +208,8 @@ fn history_that_could_not_be_read_is_a_failure_without_control_characters() {
 #[test]
 fn history_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is() {
     let gatherer = finding(vec![], &[]);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history_of(Ok(vec![])),
-        current_time: &now,
-    };
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut.run(&["history"]).unwrap();
 
@@ -240,11 +226,7 @@ fn history_since_an_exact_time_asks_for_what_held_from_then_until_now() {
     let gatherer = finding(vec![], &[]);
     let history = history_of(Ok(vec![]));
     let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history,
-        current_time: &later,
-    };
+    let sut = env_command(&gatherer, &history, &later);
 
     let answer = sut
         .run(&[
@@ -278,11 +260,7 @@ fn history_since_a_length_of_time_asks_for_what_held_from_that_long_before_now()
         let gatherer = finding(vec![], &[]);
         let history = history_of(Ok(vec![]));
         let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
-        let sut = EnvCommand {
-            gatherer: &gatherer,
-            history: &history,
-            current_time: &later,
-        };
+        let sut = env_command(&gatherer, &history, &later);
 
         let answer = sut.run(&["history", "--since", length, "--output", "json"]);
 
@@ -322,11 +300,7 @@ fn history_until_a_time_asks_for_what_held_up_to_then_wherever_the_time_is_writt
     ] {
         let gatherer = finding(vec![], &[]);
         let history = history_of(Ok(vec![]));
-        let sut = EnvCommand {
-            gatherer: &gatherer,
-            history: &history,
-            current_time: &later,
-        };
+        let sut = env_command(&gatherer, &history, &later);
 
         let answer = sut.run(&words);
 
@@ -340,11 +314,7 @@ fn history_with_a_time_it_cannot_read_is_a_usage_failure_that_names_the_ways_to_
     for flag in ["--since", "--until"] {
         let gatherer = finding(vec![], &[]);
         let history = history_of(Ok(vec![]));
-        let sut = EnvCommand {
-            gatherer: &gatherer,
-            history: &history,
-            current_time: &now,
-        };
+        let sut = env_command(&gatherer, &history, &now);
 
         let answer = sut
             .run(&["history", flag, "\u{1b}[2Jsoon", "--output", "json"])
@@ -368,11 +338,8 @@ fn history_with_a_time_it_cannot_read_is_a_usage_failure_that_names_the_ways_to_
 #[test]
 fn usage_shows_that_history_takes_a_time_to_start_from_and_a_time_to_stop_at() {
     let gatherer = finding(vec![], &[]);
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history_of(Ok(vec![])),
-        current_time: &now,
-    };
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
 
     let usage = sut.usage();
 
@@ -386,11 +353,7 @@ fn usage_shows_that_history_takes_a_time_to_start_from_and_a_time_to_stop_at() {
 fn history_that_would_start_after_it_stops_is_a_usage_failure() {
     let gatherer = finding(vec![], &[]);
     let history = history_of(Ok(vec![]));
-    let sut = EnvCommand {
-        gatherer: &gatherer,
-        history: &history,
-        current_time: &now,
-    };
+    let sut = env_command(&gatherer, &history, &now);
 
     let answer = sut
         .run(&[

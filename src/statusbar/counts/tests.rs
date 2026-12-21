@@ -69,3 +69,10 @@ fn done_counts_the_agents_that_are_done() {
 
     assert_eq!(shown.as_deref(), Some(" Done 3 "));
 }
+
+#[test]
+fn done_is_left_out_when_no_agent_is_done() {
+    let agents = [agent("01b7", State::Working, now() - 30 * MINUTE)];
+
+    assert!(done(&agents).is_none());
+}

@@ -37,3 +37,18 @@ fn an_agent_is_in_the_state_a_report_last_said_since_that_state_began() {
     });
     assert_eq!((agent.state, agent.since), (State::Working, at(80)));
 }
+
+fn unknown(reason: &str) -> State {
+    State::Unknown {
+        reason: reason.to_string(),
+    }
+}
+
+#[test]
+fn an_agent_no_report_has_said_the_state_of_is_unknown_since_it_was_last_heard_from() {
+    let agent = decide(session());
+    assert_eq!(
+        (agent.state, agent.since),
+        (unknown("no report has said its state"), at(100))
+    );
+}

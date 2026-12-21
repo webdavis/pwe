@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use crate::FactGatherer;
 use environment::{EnvironmentFact, FactIdentity};
 use std::error::Error;

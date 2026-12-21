@@ -69,3 +69,35 @@ fn a_moment_that_does_not_change_the_state_adds_no_entry() {
 
     assert_eq!(story(&facts, "01a2"), [entry(State::Working, at(10))]);
 }
+
+#[test]
+fn a_hole_after_the_state_is_an_unknown_entry_until_a_state_is_said_again() {
+    let mut facts = started(at(10));
+    facts.push(text("agent.state", "working", at(10)));
+    facts.push(held(
+        "journal.hole",
+        FactValue::Pieces(
+            [
+                ("first".to_string(), FactValue::Number(3.0)),
+                ("last".to_string(), FactValue::Number(4.0)),
+            ]
+            .into(),
+        ),
+        at(20),
+    ));
+    facts.push(text("agent.state", "idle", at(30)));
+
+    assert_eq!(
+        story(&facts, "01a2"),
+        [
+            entry(State::Working, at(10)),
+            entry(
+                State::Unknown {
+                    reason: "reports 3 to 4 were not received".to_string()
+                },
+                at(20)
+            ),
+            entry(State::Idle, at(30)),
+        ]
+    );
+}

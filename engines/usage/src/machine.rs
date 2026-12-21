@@ -6,7 +6,7 @@ use crate::severity::{Severity, severity};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Amount {
     pub used: f64,
-    pub total: f64,
+    pub total: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,8 +30,8 @@ pub struct Machine {
 }
 
 impl Amount {
-    pub fn share(&self) -> Share {
-        share(self.used, self.total)
+    pub fn share(&self) -> Option<Share> {
+        Some(share(self.used, self.total?))
     }
 }
 

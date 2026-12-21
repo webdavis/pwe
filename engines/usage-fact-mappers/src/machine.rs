@@ -15,7 +15,7 @@ pub fn machine(facts: &[EnvironmentFact]) -> Machine {
         let fact = reading(key)?;
         Some(Amount {
             used: number(fact, "used_bytes")?,
-            total: number(fact, "total_bytes")?,
+            total: Some(number(fact, "total_bytes")?),
         })
     };
     Machine {

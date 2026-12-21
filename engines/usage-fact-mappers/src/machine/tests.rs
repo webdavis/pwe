@@ -47,15 +47,15 @@ fn the_machines_readings_are_its_memory_swap_storage_and_load() {
         Machine {
             memory: Some(Amount {
                 used: 20.0,
-                total: 32.0,
+                total: Some(32.0),
             }),
             swap: Some(Amount {
                 used: 1.0,
-                total: 2.0,
+                total: Some(2.0),
             }),
             storage: Some(Amount {
                 used: 620.0,
-                total: 1_000.0,
+                total: Some(1_000.0),
             }),
             load: Some(Load {
                 one_minute: 2.6,

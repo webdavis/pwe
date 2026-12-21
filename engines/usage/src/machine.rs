@@ -15,9 +15,21 @@ pub struct Share {
     pub severity: Severity,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Load {
+    pub one_minute: f64,
+    pub cores: f64,
+}
+
 impl Amount {
     pub fn share(&self) -> Share {
         share(self.used, self.total)
+    }
+}
+
+impl Load {
+    pub fn share(&self) -> Share {
+        share(self.one_minute, self.cores)
     }
 }
 

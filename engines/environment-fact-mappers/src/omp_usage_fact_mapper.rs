@@ -43,12 +43,14 @@ fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
 
 fn read(answer: &str) -> Option<(Vec<EnvironmentFact>, Vec<InspectionFailure>)> {
     let answer: Value = serde_json::from_str(answer).ok()?;
-    let reports: Vec<Vec<EnvironmentFact>> = answer
-        .get("reports")?
-        .as_array()?
-        .iter()
-        .map(report)
-        .collect::<Option<_>>()?;
+    let mut facts = vec![];
+    let mut failures = vec![];
+    for report in answer.get("reports")?.as_array()? {
+        match report_facts(report)? {
+            Ok(more) => facts.extend(more),
+            Err(failure) => failures.push(failure),
+        }
+    }
     let without_usage = listed(&answer, "accountsWithoutUsage").map(|account| {
         let rejected = account
             .get("usageAuthRejected")
@@ -76,11 +78,13 @@ fn read(answer: &str) -> Option<(Vec<EnvironmentFact>, Vec<InspectionFailure>)> 
             &format!("{}: {}", named(account)?, account.get("status")?.as_str()?),
         ))
     });
-    let failures = without_usage
-        .chain(disabled)
-        .chain(rejected)
-        .collect::<Option<_>>()?;
-    Some((reports.concat(), failures))
+    failures.extend(
+        without_usage
+            .chain(disabled)
+            .chain(rejected)
+            .collect::<Option<Vec<_>>>()?,
+    );
+    Some((facts, failures))
 }
 
 fn listed<'a>(answer: &'a Value, list: &str) -> impl Iterator<Item = &'a Value> {
@@ -104,16 +108,26 @@ fn named(account: &Value) -> Option<String> {
     )
 }
 
-fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
-    let subject = Subject::Account {
-        provider: report.get("provider")?.as_str()?.to_string(),
-        account: match report.pointer("/metadata/email").and_then(Value::as_str) {
-            Some(email) => email.to_string(),
-            None => format!(
-                "credential {}",
-                report.pointer("/metadata/credentialId")?.as_u64()?
-            ),
+fn report_facts(report: &Value) -> Option<Result<Vec<EnvironmentFact>, InspectionFailure>> {
+    let provider = report.get("provider")?.as_str()?;
+    let account = match report.pointer("/metadata/email").and_then(Value::as_str) {
+        Some(email) => email.to_string(),
+        None => match report
+            .pointer("/metadata/credentialId")
+            .and_then(Value::as_u64)
+        {
+            Some(credential) => format!("credential {credential}"),
+            None => {
+                return Some(Err(failure(
+                    FailureKind::Lost,
+                    &format!("the usage of an unnamed {provider} account cannot be saved"),
+                )));
+            }
         },
+    };
+    let subject = Subject::Account {
+        provider: provider.to_string(),
+        account,
     };
     let observed = from_milliseconds(report.get("fetchedAt")?.as_u64()?);
     let about = |key: String, value: FactValue| EnvironmentFact {
@@ -152,5 +166,5 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
             Some(about(key, FactValue::Pieces(pieces)))
         })
         .collect();
-    Some(plan.into_iter().chain(quotas).collect())
+    Some(Ok(plan.into_iter().chain(quotas).collect()))
 }

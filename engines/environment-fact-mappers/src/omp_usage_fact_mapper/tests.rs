@@ -347,3 +347,23 @@ fn an_account_omp_lists_without_an_email_or_an_account_id_is_said_to_be_unnamed(
         )]
     );
 }
+
+#[test]
+fn usage_omp_names_no_account_for_is_a_failure_beside_the_usage_of_the_others() {
+    let mut unnamed = report(vec![limit("7d", 0.77)]);
+    unnamed["provider"] = json!("openai-codex");
+    unnamed["metadata"] = json!({"planType": "pro"});
+
+    let mapped = mapped(&answer(vec![unnamed, report(vec![limit("5h", 0.42)])]));
+
+    assert_eq!(
+        mapped,
+        (
+            vec![fact("quota.5h", numbers(&[("used_percent", 42.0)]))],
+            vec![failure(
+                FailureKind::Lost,
+                "omp usage --json: the usage of an unnamed openai-codex account cannot be saved"
+            )]
+        )
+    );
+}

@@ -215,3 +215,80 @@ fn the_detail_shows_the_machines_memory_swap_disk_and_load() {
         ]
     );
 }
+
+#[test]
+fn a_detail_line_too_wide_for_the_width_has_its_folder_cut_ending_in_an_ellipsis() {
+    let agents = [agent(
+        "/srv/a-very-long-folder-name-for-the-project",
+        State::Blocked {
+            reason: None,
+            tool: None,
+        },
+        3,
+    )];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 40, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        ["Needs you", "   3m  /srv/a-very-long-…  waits for you"]
+    );
+}
+
+#[test]
+fn the_longest_free_text_of_a_detail_line_is_cut_first_and_the_words_before_the_folder_on_a_tie() {
+    let agents = [agent(
+        "/srv/one-long-folder-name",
+        State::Blocked {
+            reason: Some("approval".to_string()),
+            tool: Some("a-tool-with-a-long-name".to_string()),
+        },
+        3,
+    )];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 40, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        ["Needs you", "   3m  /srv/one-long-f…  waits for appr…"]
+    );
+}
+
+#[test]
+fn a_providers_account_too_wide_for_the_width_is_cut_in_its_heading() {
+    let mut window = quota(
+        "quota.5h",
+        &[("used_percent", 54.0), ("resets_at_ms", resets_in(2))],
+        1,
+    );
+    window.identity.subject = Subject::Account {
+        provider: "anthropic".to_string(),
+        account: "a-very-long-account-name@example.com".to_string(),
+    };
+
+    let shown = statusbar_detail_view(&[window], &[], now(), 30, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        ["Claude  a-very-long-account-n…", "  54%  5h  resets in 2h"]
+    );
+}
+
+#[test]
+fn a_cut_detail_line_closes_every_colour_it_opens() {
+    let agents = [agent(
+        "/srv/a-very-long-folder-name-for-the-project",
+        State::Done,
+        3,
+    )];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 30, home());
+    let line = shown.lines().last().unwrap_or_default();
+
+    assert!(line.contains("…\u{1b}[0m"), "{line:?}");
+    assert_eq!(
+        line.matches("\u{1b}[38;2;").count(),
+        line.matches("\u{1b}[0m").count(),
+        "{line:?}"
+    );
+}

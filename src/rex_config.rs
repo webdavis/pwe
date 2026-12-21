@@ -19,13 +19,14 @@ impl RexConfig for EmbeddedRexConfig {
 
     fn config(&self) -> String {
         format!(
-            "local sources = {{ watch = {}, record = {}, front = {}, navigate = {}, last_pane = {}, watcher = {} }}\n{}",
+            "local sources = {{ watch = {}, record = {}, front = {}, navigate = {}, last_pane = {}, watcher = {}, peek = {} }}\n{}",
             lua_string(include_str!("../rex/watch.lua")),
             lua_string(include_str!("../rex/record.lua")),
             lua_string(include_str!("../rex/front.lua")),
             lua_string(include_str!("../rex/navigate.lua")),
             lua_string(include_str!("../rex/last_pane.lua")),
             lua_string(include_str!("../rex/watcher.lua")),
+            lua_string(include_str!("../rex/peek.lua")),
             include_str!("../rex/config.lua")
         )
     }

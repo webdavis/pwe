@@ -14,6 +14,7 @@ mod failure_line;
 mod fallback_trigger_starter;
 mod file_change_trigger;
 mod history_flags;
+mod installed;
 mod interval_trigger;
 mod local_file_reader;
 mod omp_usage_fact_gatherer;

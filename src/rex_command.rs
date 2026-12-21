@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::command::{Answer, Command};
+use crate::installed::installed;
 use crate::printable::printable;
 use crate::rex_config::RexConfig;
 use environment::SourceFailure;
@@ -56,16 +57,6 @@ impl Command for RexCommand<'_> {
 
 impl RexCommand<'_> {
     fn for_installed(&self, lua: impl Fn(&str) -> String) -> Answer {
-        match self.pwe {
-            Err(why) => {
-                Answer::runtime_failure(format!("pwe: cannot tell where it is installed: {why}\n"))
-            }
-            Ok(pwe) => pwe
-                .to_str()
-                .map(|pwe| Answer::success(lua(pwe)))
-                .unwrap_or_else(|| {
-                    Answer::runtime_failure("pwe: cannot tell where it is installed\n".to_string())
-                }),
-        }
+        installed(self.pwe).map_or_else(Answer::runtime_failure, |pwe| Answer::success(lua(pwe)))
     }
 }

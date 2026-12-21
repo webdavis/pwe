@@ -437,3 +437,24 @@ fn a_line_it_cannot_read_before_any_report_is_placed_just_before_the_report_afte
         ]
     );
 }
+
+#[test]
+fn a_line_it_cannot_read_with_no_report_around_it_takes_the_time_it_was_read() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+
+    let inspection = sut.map(
+        "{\"version\":1,\"sequ\n",
+        SystemTime::UNIX_EPOCH + Duration::from_millis(9_000),
+    );
+
+    assert_eq!(
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "unreadable_line",
+            r#"unreadable line: {"version":1,"sequ"#,
+            9_000
+        )]
+    );
+    assert_eq!(inspection.failures, vec![]);
+}

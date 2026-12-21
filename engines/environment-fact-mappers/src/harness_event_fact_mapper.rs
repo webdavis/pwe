@@ -47,7 +47,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
         None
     }
 
-    fn map(&self, answer: &str, _observed: SystemTime) -> Inspection {
+    fn map(&self, answer: &str, read: SystemTime) -> Inspection {
         let mut inspection = Inspection::default();
         let mut numbered = self.numbered.borrow_mut();
         let mut waits = self.waits.borrow_mut();
@@ -69,11 +69,11 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                         .find_map(|(_, event)| event.as_ref())?;
                     next.observed.checked_sub(Duration::from_millis(1))
                 };
-                match (
-                    &self.journal,
-                    just_after_the_last.or_else(just_before_the_next),
-                ) {
-                    (Some(subject), Some(observed)) => inspection.facts.push(EnvironmentFact {
+                let observed = just_after_the_last
+                    .or_else(just_before_the_next)
+                    .unwrap_or(read);
+                match &self.journal {
+                    Some(subject) => inspection.facts.push(EnvironmentFact {
                         identity: FactIdentity {
                             subject: subject.clone(),
                             key: "journal.unusable_report".to_string(),
@@ -87,7 +87,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                         observed,
                         since: None,
                     }),
-                    _ => inspection.failures.push(InspectionFailure {
+                    None => inspection.failures.push(InspectionFailure {
                         identity: None,
                         kind: FailureKind::Unreadable,
                         message: format!("journal: {detail}"),

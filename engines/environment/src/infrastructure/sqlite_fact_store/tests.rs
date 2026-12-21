@@ -310,3 +310,17 @@ fn a_store_whose_folder_cannot_be_made_is_unavailable_and_says_why() {
         })
     );
 }
+
+#[test]
+fn the_newest_saved_fact_of_one_identity_that_cannot_be_understood_is_unreadable() {
+    let sut = make_sut();
+    let _ = sut.connection().unwrap().execute(
+        "INSERT INTO saved_facts (subject, key, value, since_ms, observed_ms)
+         VALUES ('{\"type\":\"folder\",\"path\":\"/work\"}', 'a', 'main', 1, 1)",
+        [],
+    );
+
+    let failure = sut.retrieve_newest(&identity("a")).unwrap_err();
+
+    assert_eq!(failure.kind, FailureKind::Unreadable);
+}

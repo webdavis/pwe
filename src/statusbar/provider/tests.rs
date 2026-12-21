@@ -148,3 +148,21 @@ fn a_window_used_at_95_percent_or_more_is_marked_as_critical() {
         "{painted:?}"
     );
 }
+
+#[test]
+fn the_claude_badge_draws_its_labels_and_strokes_in_claudes_colour() {
+    let facts = [quota("me@example.com", "5h", 54.0, HOUR)];
+
+    let painted = provider_badge(&facts, &CLAUDE, now()).map(|badge| badge.paint());
+
+    assert!(
+        painted
+            .as_deref()
+            .is_some_and(|painted| painted.contains(concat!(
+                "\u{1b}[38;2;235;159;127mClaude ",
+                "\u{1b}[38;2;235;159;127m5h ",
+                "\u{1b}[38;2;235;159;127m━━━\u{1b}[38;2;89;108;134m━━━ "
+            ))),
+        "{painted:?}"
+    );
+}

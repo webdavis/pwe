@@ -1,4 +1,4 @@
-use super::{Said, Session, decide};
+use super::{Missed, Said, Session, decide};
 use crate::State;
 use std::time::{Duration, SystemTime};
 
@@ -50,5 +50,29 @@ fn an_agent_no_report_has_said_the_state_of_is_unknown_since_it_was_last_heard_f
     assert_eq!(
         (agent.state, agent.since),
         (unknown("no report has said its state"), at(100))
+    );
+}
+
+fn missed(at_seconds: u64, reason: &str) -> Missed {
+    Missed {
+        at: at(at_seconds),
+        reason: reason.to_string(),
+    }
+}
+
+#[test]
+fn an_agent_is_unknown_since_the_newest_report_missed_after_its_state_was_said() {
+    let agent = decide(Session {
+        said: said(State::Working, 90, 80),
+        missed: vec![
+            missed(70, "report 1 was not received"),
+            missed(95, "report 3 was not received"),
+            missed(92, "report 2 was not received"),
+        ],
+        ..session()
+    });
+    assert_eq!(
+        (agent.state, agent.since),
+        (unknown("report 3 was not received"), at(95))
     );
 }

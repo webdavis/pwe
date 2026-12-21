@@ -39,9 +39,21 @@ pub struct CutOff {
 }
 
 pub fn decide(session: Session) -> Agent {
-    let (state, since) = match session.said {
-        Some(said) => (said.state, said.since),
-        None => (
+    let said_at = session.said.as_ref().map(|said| said.at);
+    let missed = session
+        .missed
+        .into_iter()
+        .filter(|missed| said_at.is_none_or(|said_at| missed.at > said_at))
+        .max_by_key(|missed| missed.at);
+    let (state, since) = match (missed, session.said) {
+        (Some(missed), _) => (
+            State::Unknown {
+                reason: missed.reason,
+            },
+            missed.at,
+        ),
+        (None, Some(said)) => (said.state, said.since),
+        (None, None) => (
             State::Unknown {
                 reason: "no report has said its state".to_string(),
             },

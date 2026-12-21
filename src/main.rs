@@ -1,6 +1,7 @@
 mod agent_command;
 mod agent_json;
 mod agent_view;
+mod clipboard_command;
 mod command;
 mod composition_root;
 mod env_command;

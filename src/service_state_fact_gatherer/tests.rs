@@ -147,3 +147,27 @@ fn a_failure_to_recall_the_saved_process_is_its_one_failure_and_runs_nothing() {
     );
     assert!(runner.ran.borrow().is_empty());
 }
+
+#[test]
+fn a_service_process_saved_without_its_pieces_has_never_started_and_nothing_is_run() {
+    let runner = runner();
+    let saved = MemoryStub {
+        recalled: Ok(Some(EnvironmentFact {
+            identity: machine("service.process"),
+            value: FactValue::Text("777".to_string()),
+            observed: SystemTime::UNIX_EPOCH,
+            since: Some(SystemTime::UNIX_EPOCH),
+        })),
+    };
+
+    let (facts, failures) = ServiceStateFactGatherer {
+        saved: &saved,
+        runner: &runner,
+        current_time: &now,
+    }
+    .gather();
+
+    assert_eq!(facts, [service_state("never_started")]);
+    assert!(failures.is_empty());
+    assert!(runner.ran.borrow().is_empty());
+}

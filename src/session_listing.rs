@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{Agent, CutOff, Missed, Said, Session, State, list};
+use agent::{Agent, CutOff, Missed, Process, Said, Session, State, list};
 use environment::{FactCachePolicy, FactValue, SavedFact, SourceFailure, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -109,6 +109,7 @@ fn session_of(
         missed,
         cut_off,
         heard,
+        process: Process::Running,
     })
 }
 

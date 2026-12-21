@@ -1,4 +1,4 @@
-use super::needs_you;
+use super::{done, needs_you};
 use crate::statusbar::plain::plain;
 use agent::{Agent, State};
 use std::time::{Duration, SystemTime};
@@ -54,4 +54,18 @@ fn a_wait_older_than_half_an_hour_marks_its_age_alone() {
                 .contains("\u{1b}[38;2;189;202;222m· \u{1b}[38;2;255;190;103m31m!")),
         "{painted:?}"
     );
+}
+
+#[test]
+fn done_counts_the_agents_that_are_done() {
+    let agents = [
+        agent("01a2", State::Done, now() - 5 * MINUTE),
+        agent("01b7", State::Working, now() - 30 * MINUTE),
+        agent("01c3", State::Done, now() - 14 * MINUTE),
+        agent("01d4", State::Done, now() - 40 * MINUTE),
+    ];
+
+    let shown = done(&agents).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some(" Done 3 "));
 }

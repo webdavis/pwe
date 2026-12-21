@@ -104,3 +104,13 @@ fn a_stale_windows_label_and_reading_are_muted() {
         "{painted:?}"
     );
 }
+
+#[test]
+fn a_window_whose_reset_has_passed_reads_stale() {
+    let facts = [quota("me@example.com", "5h", 98.0, 5 * MINUTE)];
+
+    let shown =
+        provider_badge(&facts, &CLAUDE, now() + 10 * MINUTE).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some(" Claude 5h stale 11m "));
+}

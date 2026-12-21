@@ -21,18 +21,7 @@ mod service_warning_fact_gatherer;
 mod session_journal_fact_gatherer;
 mod session_process_fact_gatherer;
 mod state_folder;
-mod statusbar {
-    pub mod badge;
-    pub mod colours;
-    pub mod counts;
-    pub mod machine;
-    pub mod meter;
-    pub mod pieces;
-    #[cfg(test)]
-    pub mod plain;
-    pub mod provider;
-    pub mod states;
-}
+mod statusbar;
 mod stderr_failure_log;
 mod time_argument;
 

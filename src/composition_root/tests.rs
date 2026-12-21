@@ -6,7 +6,7 @@ use service::Trigger;
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 struct RunnerStub {
@@ -85,6 +85,8 @@ impl FailureLog for LogSpy {
 
 struct TriggerThatFires {
     left: Mutex<usize>,
+    clock: Arc<Mutex<SystemTime>>,
+    moves_clock: Duration,
 }
 
 impl Trigger for TriggerThatFires {
@@ -92,6 +94,9 @@ impl Trigger for TriggerThatFires {
         let mut left = self.left.lock().unwrap();
         let fires = *left > 0;
         *left = left.saturating_sub(1);
+        if fires {
+            *self.clock.lock().unwrap() += self.moves_clock;
+        }
         fires
     }
 }
@@ -103,6 +108,8 @@ struct Outside {
     state: Option<PathBuf>,
     firings: usize,
     cannot_watch: bool,
+    clock: Arc<Mutex<SystemTime>>,
+    interval_moves_clock: Duration,
 }
 
 impl Outside {
@@ -123,6 +130,8 @@ impl Outside {
             state: Some(state),
             firings: 0,
             cannot_watch: false,
+            clock: Arc::new(Mutex::new(now())),
+            interval_moves_clock: Duration::ZERO,
         }
     }
 
@@ -131,7 +140,7 @@ impl Outside {
         CompositionRoot {
             runner: &self.runner,
             reader: &self.reader,
-            current_time: &now,
+            current_time: &|| *self.clock.lock().unwrap(),
             log: &self.log,
             file_change_trigger: &|_| {
                 if self.cannot_watch {
@@ -139,11 +148,15 @@ impl Outside {
                 }
                 Ok(Box::new(TriggerThatFires {
                     left: Mutex::new(self.firings),
+                    clock: self.clock.clone(),
+                    moves_clock: Duration::ZERO,
                 }))
             },
             interval_trigger: &|_| {
                 Box::new(TriggerThatFires {
                     left: Mutex::new(self.firings),
+                    clock: self.clock.clone(),
+                    moves_clock: self.interval_moves_clock,
                 })
             },
             pwe: None,
@@ -376,11 +389,15 @@ impl Outside {
             file_change_trigger: &|_| {
                 Ok(Box::new(TriggerThatFires {
                     left: Mutex::new(0),
+                    clock: Arc::new(Mutex::new(now())),
+                    moves_clock: Duration::ZERO,
                 }))
             },
             interval_trigger: &|_| {
                 Box::new(TriggerThatFires {
                     left: Mutex::new(0),
+                    clock: Arc::new(Mutex::new(now())),
+                    moves_clock: Duration::ZERO,
                 })
             },
             pwe: None,
@@ -638,6 +655,8 @@ fn service_run_asks_github_again_every_15_seconds() {
             ASKED.lock().unwrap().push(interval);
             Box::new(TriggerThatFires {
                 left: Mutex::new(0),
+                clock: Arc::new(Mutex::new(now())),
+                moves_clock: Duration::ZERO,
             })
         },
         ..outside.root()
@@ -658,6 +677,8 @@ fn service_run_reads_the_journals_as_soon_as_their_folder_changes() {
             WATCHED.lock().unwrap().push(folder.map(Path::to_path_buf));
             Ok(Box::new(TriggerThatFires {
                 left: Mutex::new(0),
+                clock: Arc::new(Mutex::new(now())),
+                moves_clock: Duration::ZERO,
             }))
         },
         ..outside.root()

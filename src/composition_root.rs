@@ -9,12 +9,13 @@ use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
+use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_listing::session_listing;
 use crate::state_folder::state_folder;
 use environment::{
     CommandRunner, EnvironmentFactMapper, ExternalEnvironmentInspector, FactCachePolicy,
-    FactIdentity, FactStore, FileReader, JournalEnvironmentClient, LocalEnvironmentInspector,
-    SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    FactIdentity, FactStore, FileReader, LocalEnvironmentInspector, SQLiteFactStore,
+    ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -26,9 +27,9 @@ use environment_fact_mappers::{
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
 use fact_gatherers::{
-    EnvironmentInspectorFactGathererAdapter, FactGathererComposite, FactGathererLogDecorator,
-    FactGathererRecordDecorator, FactGathererWithFallbackComposite, FailureLog,
-    FailureLogChangeDecorator,
+    EnvironmentInspectorFactGathererAdapter, FactGatherer, FactGathererComposite,
+    FactGathererLogDecorator, FactGathererPerFileComposite, FactGathererRecordDecorator,
+    FactGathererWithFallbackComposite, FailureLog, FailureLogChangeDecorator,
 };
 use service::{EnvironmentMonitor, Trigger};
 use std::error::Error;
@@ -231,20 +232,19 @@ impl CompositionRoot<'_> {
                 log: self.log,
             }
             .start();
-            let journals = JournalEnvironmentClient::new(self.reader, journal);
-            let events = HarnessEventEnvironmentFactMapper::default();
-            let harnesses = ExternalEnvironmentInspector {
-                client: &journals,
-                mapper: &events,
-                current_time: self.current_time,
+            let session_journal = |file: &Path| -> Box<dyn FactGatherer + '_> {
+                Box::new(SessionJournalFactGatherer::new(
+                    self.reader,
+                    file.to_path_buf(),
+                    self.current_time,
+                ))
             };
+            let harnesses =
+                FactGathererPerFileComposite::new(self.reader, journal, &session_journal);
             let remembered = LocalEnvironmentInspector {
                 store: &facts,
                 policy: FactCachePolicy::ONE_DAY,
                 current_time: self.current_time,
-            };
-            let harnesses = EnvironmentInspectorFactGathererAdapter {
-                inspector: &harnesses,
             };
             let recorded = FactGathererRecordDecorator {
                 gatherer: &harnesses,

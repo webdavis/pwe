@@ -97,7 +97,7 @@ fn a_line_without_a_harness_is_an_unusable_report_and_the_other_lines_are_still_
                 "01a2",
                 "unreadable_line",
                 r#"unreadable line: {"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#,
-                6_099
+                6_100
             ),
             fact("01a2", "agent.state", text("done"), 6_100),
         ])
@@ -150,6 +150,7 @@ fn hole(session: &str, first: u64, last: u64, at_ms: u64) -> EnvironmentFact {
         FactValue::Pieces(BTreeMap::from([
             ("first".to_string(), FactValue::Number(first as f64)),
             ("last".to_string(), FactValue::Number(last as f64)),
+            ("revealed_ms".to_string(), FactValue::Number(at_ms as f64)),
         ])),
         at_ms,
     )
@@ -387,7 +388,7 @@ fn a_line_it_cannot_read_is_an_unusable_report_on_its_journals_session_just_afte
 }
 
 #[test]
-fn a_line_it_cannot_read_before_any_report_is_placed_just_before_the_report_after_it() {
+fn a_line_it_cannot_read_before_any_report_takes_the_time_of_the_report_after_it() {
     let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl").unwrap();
     let lines =
         "{\"version\":1,\"sequ\n".to_string() + &line(1, 6_000, "01a2", r#""event":"agent_start""#);
@@ -401,7 +402,7 @@ fn a_line_it_cannot_read_before_any_report_is_placed_just_before_the_report_afte
                 "01a2",
                 "unreadable_line",
                 r#"unreadable line: {"version":1,"sequ"#,
-                5_999
+                6_000
             ),
             fact("01a2", "agent.state", text("working"), 6_000),
         ])
@@ -471,4 +472,22 @@ fn told_no_report_was_read_it_forgets_the_last_one() {
 #[test]
 fn a_file_not_named_for_a_session_has_no_mapper() {
     assert!(HarnessEventEnvironmentFactMapper::of_journal("notes.txt").is_none());
+}
+
+#[test]
+fn a_hole_says_when_it_was_revealed_so_the_same_numbers_missing_twice_are_two_values() {
+    let lines = line(2, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(2, 7_000, "01a2", r#""event":"agent_start""#);
+
+    let holes: Vec<EnvironmentFact> = map(&lines)
+        .unwrap()
+        .into_iter()
+        .filter(|fact| fact.identity.key == "journal.hole")
+        .collect();
+
+    assert_eq!(
+        holes,
+        vec![hole("01a2", 1, 1, 6_000), hole("01a2", 1, 1, 7_000)]
+    );
+    assert_ne!(holes[0].value, holes[1].value);
 }

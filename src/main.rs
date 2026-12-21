@@ -50,6 +50,7 @@ fn main() -> ExitCode {
         xdg_state_home: std::env::var_os("XDG_STATE_HOME"),
         rex_block: std::env::var_os("REX_BLOCK"),
         rex_bin_dir: std::env::var_os("REX_BIN_DIR"),
+        process_id: std::process::id(),
     }
     .run(&arguments);
     print!("{}", answer.output);

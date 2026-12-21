@@ -152,6 +152,7 @@ impl Outside {
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
             rex_block: None,
             rex_bin_dir: None,
+            process_id: 777,
         }
         .run(&arguments)
     }
@@ -275,6 +276,26 @@ fn service_run_records_what_the_journals_report_for_env_list_to_show() {
 }
 
 #[test]
+fn service_run_saves_the_process_it_runs_in() {
+    let outside = Outside::new("service-process");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"machine"},"key":"service.process","#,
+            r#""value":{"pid":777,"started":"Fri Dec 18 07:30:51 2026"}"#
+        )),
+        "{listed}"
+    );
+}
+
+#[test]
 fn service_run_logs_a_source_that_fails() {
     let outside = Outside::new("service-logs");
     outside.runner.answers("gh", Err("gh: no token"));
@@ -368,6 +389,7 @@ impl Outside {
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
             rex_block: None,
             rex_bin_dir: None,
+            process_id: 777,
         }
     }
 }

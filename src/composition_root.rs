@@ -13,9 +13,9 @@ use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, EnvironmentFactMapper, EnvironmentHistory, EnvironmentMemory,
-    ExternalEnvironmentInspector, FactIdentity, FileReader, LocalEnvironmentInspector,
-    SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
+    EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
+    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -25,6 +25,7 @@ use environment_fact_mappers::{
     machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper,
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
+    service_start_fact_mapper::ServiceStartEnvironmentFactMapper,
 };
 use fact_gatherers::{
     EnvironmentInspectorFactGathererAdapter, FactGatherer, FactGathererComposite,
@@ -58,6 +59,7 @@ pub struct CompositionRoot<'a> {
     pub xdg_state_home: Option<OsString>,
     pub rex_block: Option<OsString>,
     pub rex_bin_dir: Option<OsString>,
+    pub process_id: u32,
 }
 
 impl CompositionRoot<'_> {
@@ -236,8 +238,17 @@ impl CompositionRoot<'_> {
         let pull_requests = EnvironmentInspectorFactGathererAdapter {
             inspector: &pull_requests,
         };
+        let service_saved = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &|identity| {
+                identity.subject == Subject::Machine && identity.key == "service.process"
+            },
+        };
+        let service_saved = EnvironmentInspectorFactGathererAdapter {
+            inspector: &service_saved,
+        };
         let listed = FactGathererComposite {
-            gatherers: &[&recorded, &session_facts, &pull_requests],
+            gatherers: &[&recorded, &session_facts, &pull_requests, &service_saved],
         };
         let env = EnvCommand {
             gatherer: &listed,
@@ -303,8 +314,29 @@ impl CompositionRoot<'_> {
                 gatherer: &processes,
                 record: &remembered,
             };
+            let pid = self.process_id.to_string();
+            let service_start_command = ServiceStartEnvironmentFactMapper::command(&pid);
+            let service_start_client = CommandEnvironmentClient {
+                runner: self.runner,
+                command: &service_start_command,
+            };
+            let service_start_mapper = ServiceStartEnvironmentFactMapper {
+                pid: self.process_id.into(),
+            };
+            let service_process = ExternalEnvironmentInspector {
+                client: &service_start_client,
+                mapper: &service_start_mapper,
+                current_time: self.current_time,
+            };
+            let service_process = EnvironmentInspectorFactGathererAdapter {
+                inspector: &service_process,
+            };
+            let service_process = FactGathererRecordDecorator {
+                gatherer: &service_process,
+                record: &remembered,
+            };
             let recorded = FactGathererComposite {
-                gatherers: &[&github, &processes],
+                gatherers: &[&service_process, &github, &processes],
             };
             let changed_failures = FailureLogChangeDecorator::new(self.log);
             EnvironmentMonitor {

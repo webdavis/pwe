@@ -118,3 +118,16 @@ fn a_conversation_stops_its_program_once_the_caller_heard_enough() {
     let process = heard.unwrap().join("");
     assert!(!running(&process), "{process}");
 }
+
+#[test]
+fn a_conversation_without_a_command_is_unavailable() {
+    let heard = ProcessCommandConversation.converse(&[], &[], &|_| true, Duration::from_secs(5));
+
+    assert_eq!(
+        heard,
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "no command to run".to_string()
+        })
+    );
+}

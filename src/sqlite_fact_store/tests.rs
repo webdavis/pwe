@@ -1,0 +1,199 @@
+use super::{SQLiteFactStore, prepared};
+use environment::{EnvironmentFact, FactChange, FactIdentity, FactStore, SavedFact, Subject};
+use rusqlite::Connection;
+use std::cell::{OnceCell, RefCell};
+use std::time::{Duration, SystemTime};
+
+fn make_sut() -> SQLiteFactStore {
+    SQLiteFactStore {
+        path: None,
+        connection: OnceCell::from(prepared(Connection::open_in_memory())),
+    }
+}
+
+fn at(milliseconds: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_millis(milliseconds)
+}
+
+fn identity(key: &str) -> FactIdentity {
+    FactIdentity {
+        subject: Subject::Folder {
+            path: "/work".to_string(),
+        },
+        key: key.to_string(),
+    }
+}
+
+fn began(key: &str, value: &str, milliseconds: u64) -> FactChange {
+    FactChange::Began(EnvironmentFact {
+        identity: identity(key),
+        value: value.to_string(),
+        observed: at(milliseconds),
+    })
+}
+
+fn saved(key: &str, value: &str, since: u64, observed: u64) -> SavedFact {
+    SavedFact {
+        identity: identity(key),
+        value: value.to_string(),
+        since: at(since),
+        observed: at(observed),
+    }
+}
+
+#[test]
+fn a_fact_that_began_is_retrieved_as_held_since_it_was_observed() {
+    let sut = make_sut();
+
+    let inserted = inserting(&sut, &[began("git.branch", "main", 1_500)]);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        sut.retrieve(),
+        Ok(vec![saved("git.branch", "main", 1_500, 1_500)])
+    );
+}
+
+fn continued(key: &str, milliseconds: u64) -> FactChange {
+    FactChange::Continued {
+        identity: identity(key),
+        observed: at(milliseconds),
+    }
+}
+
+#[test]
+fn a_continued_fact_keeps_since_when_it_held_and_moves_when_it_was_observed() {
+    let sut = make_sut();
+
+    let inserted = inserting(
+        &sut,
+        &[
+            began("git.branch", "main", 1_500),
+            began("git.head", "abc", 1_500),
+            continued("git.branch", 9_000),
+        ],
+    );
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        sut.retrieve(),
+        Ok(vec![
+            saved("git.branch", "main", 1_500, 9_000),
+            saved("git.head", "abc", 1_500, 1_500),
+        ])
+    );
+}
+
+#[test]
+fn only_the_newest_saved_fact_of_each_identity_is_retrieved() {
+    let sut = make_sut();
+    let elsewhere = EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Folder {
+                path: "/elsewhere".to_string(),
+            },
+            key: "git.branch".to_string(),
+        },
+        value: "trunk".to_string(),
+        observed: at(2_000),
+    };
+
+    let inserted = inserting(
+        &sut,
+        &[
+            began("git.branch", "main", 1_000),
+            FactChange::Began(elsewhere.clone()),
+            began("git.branch", "feat", 3_000),
+        ],
+    );
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        sut.retrieve(),
+        Ok(vec![
+            SavedFact {
+                identity: elsewhere.identity,
+                value: elsewhere.value,
+                since: at(2_000),
+                observed: at(2_000),
+            },
+            saved("git.branch", "feat", 3_000, 3_000),
+        ])
+    );
+}
+
+#[test]
+fn a_store_with_nowhere_to_keep_facts_says_so_each_time_it_is_asked() {
+    let sut = SQLiteFactStore::at(None);
+    let nowhere = "saved facts: no folder to keep them in".to_string();
+
+    assert_eq!(sut.retrieve(), Err(nowhere.clone()));
+    assert_eq!(
+        inserting(&sut, &[began("git.branch", "main", 1)]),
+        Err(nowhere)
+    );
+}
+
+#[test]
+fn facts_kept_in_a_folder_that_did_not_exist_are_there_for_the_next_store() {
+    let folder = std::env::temp_dir().join(format!("pwe-saved-facts-{}", std::process::id()));
+    let path = folder.join("state/environment.sqlite");
+
+    let inserted = inserting(
+        &SQLiteFactStore::at(Some(path.clone())),
+        &[began("git.branch", "main", 7)],
+    );
+    let retrieved = SQLiteFactStore::at(Some(path)).retrieve();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(retrieved, Ok(vec![saved("git.branch", "main", 7, 7)]));
+}
+
+fn inserting(sut: &SQLiteFactStore, changes: &[FactChange]) -> Result<(), String> {
+    sut.insert(&|_| changes.to_vec())
+}
+
+#[test]
+fn insert_decides_its_changes_from_the_newest_saved_facts() {
+    let sut = make_sut();
+    let _ = inserting(
+        &sut,
+        &[
+            began("git.branch", "main", 1_000),
+            began("git.branch", "feat", 2_000),
+        ],
+    );
+    let seen = RefCell::new(vec![]);
+
+    let inserted = sut.insert(&|saved| {
+        seen.replace(saved);
+        vec![]
+    });
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        seen.into_inner(),
+        vec![saved("git.branch", "feat", 2_000, 2_000)]
+    );
+}
+
+#[test]
+fn no_other_program_can_save_while_insert_decides_its_changes() {
+    let folder = std::env::temp_dir().join(format!("pwe-one-writer-{}", std::process::id()));
+    let path = folder.join("environment.sqlite");
+    let sut = SQLiteFactStore::at(Some(path.clone()));
+    let _ = inserting(&sut, &[]);
+    let other = Connection::open(&path).expect("a second connection");
+    let _ = other.busy_timeout(Duration::ZERO);
+    let refused = RefCell::new(None);
+
+    let inserted = sut.insert(&|_| {
+        refused.replace(Some(other.execute_batch("BEGIN IMMEDIATE").is_err()));
+        vec![]
+    });
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(refused.into_inner(), Some(true));
+}

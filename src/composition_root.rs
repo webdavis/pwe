@@ -29,7 +29,7 @@ use fact_gatherers::{
     FactGathererRecordDecorator, FactGathererWithFallbackComposite, FailureLog,
     FailureLogChangeDecorator,
 };
-use service::{EnvironmentMonitor, InspectionTrigger};
+use service::{EnvironmentMonitor, Trigger};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -38,8 +38,8 @@ const JOURNAL_READ_AT_MOST: Duration = Duration::from_secs(1);
 const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(15);
 
 pub type StartFileChangeTrigger<'a> =
-    dyn Fn(Option<&Path>, Duration) -> Box<dyn InspectionTrigger> + Sync + 'a;
-pub type StartIntervalTrigger<'a> = dyn Fn(Duration) -> Box<dyn InspectionTrigger> + Sync + 'a;
+    dyn Fn(Option<&Path>, Duration) -> Box<dyn Trigger> + Sync + 'a;
+pub type StartIntervalTrigger<'a> = dyn Fn(Duration) -> Box<dyn Trigger> + Sync + 'a;
 
 pub struct CompositionRoot<'a> {
     pub runner: &'a (dyn CommandRunner + Sync),

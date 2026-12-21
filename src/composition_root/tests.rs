@@ -2,7 +2,7 @@ use super::CompositionRoot;
 use crate::command::Answer;
 use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
 use fact_gatherers::FailureLog;
-use service::InspectionTrigger;
+use service::Trigger;
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -79,8 +79,8 @@ struct TriggerThatFires {
     left: Mutex<usize>,
 }
 
-impl InspectionTrigger for TriggerThatFires {
-    fn wait(&self) -> bool {
+impl Trigger for TriggerThatFires {
+    fn fired(&self) -> bool {
         let mut left = self.left.lock().unwrap();
         let fires = *left > 0;
         *left = left.saturating_sub(1);

@@ -53,7 +53,10 @@ impl Command for AgentCommand<'_> {
             }
             ["history", session] => {
                 let now = (self.current_time)();
-                let (story, failures) = (self.history)(session, SystemTime::UNIX_EPOCH, now);
+                let (story, mut failures) = (self.history)(session, SystemTime::UNIX_EPOCH, now);
+                if story.is_empty() {
+                    failures.push(format!("no reports from session {session}"));
+                }
                 Some(answer(agent_history_view(&story, now), &failures))
             }
             _ => None,

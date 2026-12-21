@@ -161,3 +161,19 @@ fn history_shows_each_state_of_the_session_oldest_first_with_its_age_and_detail(
         )
     );
 }
+
+#[test]
+fn history_of_a_session_nothing_reported_has_no_rows_and_says_so() {
+    let agents = listing(&one_agent);
+
+    let answer = agents.run(&["history", "01c3"]).unwrap();
+
+    assert_eq!(
+        answer,
+        Answer {
+            output: String::new(),
+            error: "pwe: no reports from session 01c3\n".to_string(),
+            exit_code: 1,
+        }
+    );
+}

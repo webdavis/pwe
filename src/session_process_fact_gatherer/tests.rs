@@ -30,6 +30,14 @@ fn runner() -> RunnerSpy {
     }
 }
 
+struct SavedStub(Result<Vec<EnvironmentFact>, InspectionFailure>);
+
+impl EnvironmentInspector for SavedStub {
+    fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        self.0.clone()
+    }
+}
+
 fn now() -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(1_000)
 }
@@ -109,7 +117,7 @@ fn gathered(
 }
 
 fn gather(saved: Vec<EnvironmentFact>, runner: &RunnerSpy) -> Vec<EnvironmentFact> {
-    let saved = move || -> Result<Vec<EnvironmentFact>, InspectionFailure> { Ok(saved.clone()) };
+    let saved = SavedStub(Ok(saved));
     let (facts, failures) = gathered(&saved, runner);
     assert!(failures.is_empty());
     facts
@@ -177,13 +185,11 @@ fn leaves_out_sessions_already_ended_or_whose_process_is_already_gone() {
 #[test]
 fn a_failure_to_read_the_saved_facts_is_its_one_failure_and_runs_nothing() {
     let runner = runner();
-    let saved = || -> Result<Vec<EnvironmentFact>, InspectionFailure> {
-        Err(InspectionFailure {
-            identity: None,
-            kind: FailureKind::Unavailable,
-            message: "saved facts: disk full".to_string(),
-        })
-    };
+    let saved = SavedStub(Err(InspectionFailure {
+        identity: None,
+        kind: FailureKind::Unavailable,
+        message: "saved facts: disk full".to_string(),
+    }));
 
     let (facts, failures) = gathered(&saved, &runner);
 
@@ -204,7 +210,7 @@ fn a_reported_process_it_cannot_understand_is_a_failure_naming_its_session_and_t
         ],
     ]
     .concat();
-    let saved = move || -> Result<Vec<EnvironmentFact>, InspectionFailure> { Ok(saved.clone()) };
+    let saved = SavedStub(Ok(saved));
 
     let (facts, failures) = gathered(&saved, &runner);
 

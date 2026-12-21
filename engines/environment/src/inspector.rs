@@ -14,9 +14,9 @@ pub trait EnvironmentInspector {
     fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure>;
 }
 
-impl<F: Fn() -> Result<Vec<EnvironmentFact>, InspectionFailure>> EnvironmentInspector for F {
+impl<I: EnvironmentInspector + ?Sized> EnvironmentInspector for &I {
     fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
-        self()
+        (**self).inspect()
     }
 }
 

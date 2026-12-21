@@ -566,6 +566,25 @@ fn service_run_logs_that_omp_could_not_say_the_usage() {
 }
 
 #[test]
+fn service_run_logs_an_account_omp_has_no_usage_for() {
+    let outside = Outside::new("service-usage-missing");
+    outside.runner.answers(
+        "omp usage --json",
+        Ok(include_str!("../../contract/omp-usage-answer.json")),
+    );
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(
+            &"omp usage --json: no usage for the anthropic account other@example.com".to_string()
+        ),
+        "{written:?}"
+    );
+}
+
+#[test]
 fn service_run_logs_a_source_that_fails() {
     let outside = Outside::new("service-logs");
     outside.runner.answers("gh", Err("gh: no token"));

@@ -1,5 +1,8 @@
 use super::SessionJournalFactGatherer;
-use environment::{EnvironmentFact, FactIdentity, FactValue, FileReader, SourceFailure, Subject};
+use environment::{
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FileReader, Inspection,
+    SourceFailure, Subject,
+};
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -18,6 +21,26 @@ impl FileReader for ReaderFake {
     fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
         assert_eq!(file, Path::new("/journal/omp-01a2.jsonl"));
         Ok(self.content.borrow().as_bytes()[offset as usize..].to_vec())
+    }
+}
+
+#[derive(Default)]
+struct Record {
+    facts: RefCell<Vec<EnvironmentFact>>,
+}
+
+impl Record {
+    fn save(&self, facts: &[EnvironmentFact]) {
+        *self.facts.borrow_mut() = facts.to_vec();
+    }
+}
+
+impl EnvironmentInspector for Record {
+    fn inspect(&self) -> Inspection {
+        Inspection {
+            facts: self.facts.borrow().clone(),
+            failures: vec![],
+        }
     }
 }
 
@@ -43,10 +66,16 @@ fn gather_returns_the_facts_its_journal_reported_since_the_last_gather() {
     let reader = ReaderFake {
         content: RefCell::new(report(1, "session_start")),
     };
-    let sut =
-        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/omp-01a2.jsonl"), &now);
+    let saved = Record::default();
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
 
     let (first, failures) = sut.gather();
+    saved.save(&first);
     let (second, _) = sut.gather();
 
     let keys: Vec<&str> = first
@@ -66,9 +95,14 @@ fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
     let reader = ReaderFake {
         content: RefCell::new(report(1, "session_start")),
     };
-    let sut =
-        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/omp-01a2.jsonl"), &now);
-    sut.gather();
+    let saved = Record::default();
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
+    saved.save(&sut.gather().0);
     reader
         .content
         .borrow_mut()
@@ -91,8 +125,13 @@ fn gather_saves_a_line_it_cannot_read_on_the_session_its_journal_is_named_for() 
     let reader = ReaderFake {
         content: RefCell::new("{\"version\":1,\"sequ\n".to_string()),
     };
-    let sut =
-        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/omp-01a2.jsonl"), &now);
+    let saved = Record::default();
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
 
     let (facts, failures) = sut.gather();
 
@@ -118,7 +157,9 @@ fn gather_of_a_file_not_named_for_a_session_fails_naming_it_and_reads_nothing() 
     let reader = ReaderFake {
         content: RefCell::new(report(1, "session_start")),
     };
-    let sut = SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/notes.txt"), &now);
+    let saved = Record::default();
+    let sut =
+        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/notes.txt"), &saved, &now);
 
     let (facts, failures) = sut.gather();
 
@@ -138,8 +179,13 @@ fn gather_ends_with_where_it_stopped_reading_and_the_last_report_it_read() {
     let reader = ReaderFake {
         content: RefCell::new(first.clone() + "{\"version\":1,\"sequ"),
     };
-    let sut =
-        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/omp-01a2.jsonl"), &now);
+    let saved = Record::default();
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
 
     let (facts, _) = sut.gather();
 
@@ -160,5 +206,46 @@ fn gather_ends_with_where_it_stopped_reading_and_the_last_report_it_read() {
             observed: now(),
             since: None,
         })
+    );
+}
+
+#[test]
+fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
+    let first = report(1, "session_start");
+    let reader = ReaderFake {
+        content: RefCell::new(first.clone() + &report(3, "agent_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([
+            ("bytes".to_string(), FactValue::Number(first.len() as f64)),
+            ("report".to_string(), FactValue::Number(1.0)),
+        ])),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
+
+    let (facts, _) = sut.gather();
+
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        vec!["journal.hole", "agent.state", "journal.read_position"]
     );
 }

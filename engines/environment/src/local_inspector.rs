@@ -92,10 +92,15 @@ impl EnvironmentMemory for LocalEnvironmentInspector<'_> {
         identity: &FactIdentity,
     ) -> Result<Option<EnvironmentFact>, InspectionFailure> {
         let now = (self.current_time)();
-        Ok(self
+        let newest = self
             .store
             .retrieve_newest(identity)
-            .unwrap_or_default()
+            .map_err(|failure| InspectionFailure {
+                identity: None,
+                kind: failure.kind,
+                message: failure.message,
+            })?;
+        Ok(newest
             .filter(|saved| self.policy.allows(saved.observed, now))
             .map(held))
     }

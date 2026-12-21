@@ -24,6 +24,21 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
         let reported: Vec<_> = saved
             .iter()
             .filter(|fact| fact.identity.key == "session.process")
+            .filter(|fact| {
+                let text_of = |key: &str| {
+                    saved.iter().find_map(|other| match &other.value {
+                        FactValue::Text(text)
+                            if other.identity.subject == fact.identity.subject
+                                && other.identity.key == key =>
+                        {
+                            Some(text.as_str())
+                        }
+                        _ => None,
+                    })
+                };
+                text_of("session.state") == Some("live")
+                    && text_of("session.process_state") != Some("gone")
+            })
             .filter_map(|fact| {
                 let FactValue::Pieces(pieces) = &fact.value else {
                     return None;

@@ -13,6 +13,7 @@ mod file_change_trigger;
 mod history_flags;
 mod interval_trigger;
 mod local_file_reader;
+mod omp_usage_fact_gatherer;
 mod printable;
 #[cfg(test)]
 mod private_pasteboard;

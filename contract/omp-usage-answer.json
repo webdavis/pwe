@@ -1,0 +1,94 @@
+{
+  "generatedAt": 1765670500000,
+  "reports": [
+    {
+      "provider": "anthropic",
+      "fetchedAt": 1765670460000,
+      "limits": [
+        {
+          "id": "anthropic:5h",
+          "label": "Claude 5 Hour",
+          "scope": { "provider": "anthropic", "windowId": "5h", "shared": true },
+          "window": { "id": "5h", "label": "5 Hour", "durationMs": 18000000, "resetsAt": 1765677600000 },
+          "amount": { "used": 42, "limit": 100, "remaining": 58, "usedFraction": 0.42, "remainingFraction": 0.58, "unit": "percent" },
+          "status": "ok"
+        },
+        {
+          "id": "anthropic:7d",
+          "label": "Claude 7 Day",
+          "scope": { "provider": "anthropic", "windowId": "7d", "shared": true },
+          "window": { "id": "7d", "label": "7 Day", "durationMs": 604800000, "resetsAt": 1766030400000 },
+          "amount": { "used": 77, "limit": 100, "remaining": 23, "usedFraction": 0.77, "remainingFraction": 0.23, "unit": "percent" },
+          "status": "warning"
+        },
+        {
+          "id": "anthropic:7d:fable",
+          "label": "Claude 7 Day (Fable)",
+          "scope": { "provider": "anthropic", "windowId": "7d", "tier": "fable" },
+          "window": { "id": "7d", "label": "7 Day", "durationMs": 604800000 },
+          "amount": { "used": 5.5, "limit": 100, "remaining": 94.5, "usedFraction": 0.055, "remainingFraction": 0.945, "unit": "percent" },
+          "status": "ok"
+        }
+      ],
+      "metadata": {
+        "accountId": "acct-0001",
+        "email": "me@example.com",
+        "orgId": "org-0001",
+        "orgName": "Example Org",
+        "subscriptionPlan": "Max 20x",
+        "fastMode": false,
+        "spendOnly": false,
+        "headersUpdatedAt": 1765670460000,
+        "credentialId": 1
+      },
+      "resetCredits": { "availableCount": 0, "redeemableCount": 0, "eligible": false, "reason": "not_at_wall", "credits": [] },
+      "policy": { "priority": 10, "reservePct": 10, "reserveSource": "global", "state": "eligible", "remainingPct": 23 }
+    },
+    {
+      "provider": "openai-codex",
+      "fetchedAt": 1765670460001,
+      "limits": [
+        {
+          "id": "openai-codex:primary",
+          "label": "5 hours",
+          "scope": { "provider": "openai-codex", "windowId": "5h", "shared": true },
+          "window": { "id": "5h", "label": "5 hours", "durationMs": 18000000, "resetsAt": 1765674000000 },
+          "amount": { "used": 31, "limit": 100, "remaining": 69, "usedFraction": 0.31, "remainingFraction": 0.69, "unit": "percent" },
+          "status": "ok"
+        }
+      ],
+      "metadata": {
+        "planType": "pro",
+        "allowed": true,
+        "limitReached": false,
+        "email": "me@example.com",
+        "accountId": "acct-0002",
+        "orgId": "org-0002",
+        "orgName": "Example Org",
+        "credentialId": 2
+      }
+    }
+  ],
+  "accountsWithoutUsage": [
+    {
+      "provider": "anthropic",
+      "type": "oauth",
+      "email": "other@example.com",
+      "accountId": "acct-0003",
+      "orgId": "org-0003",
+      "orgName": "Example Org",
+      "authorizedAt": 1765000000000,
+      "expires": 1796536000000,
+      "policy": { "priority": 0, "reservePct": 10, "reserveSource": "global", "state": "unknown" }
+    }
+  ],
+  "disabledCredentials": [],
+  "capacity": {
+    "anthropic": [
+      { "window": "5h", "durationMs": 18000000, "accounts": 1, "usedAccounts": 0.42, "remainingAccounts": 0.58 }
+    ],
+    "openai-codex": [
+      { "window": "5h", "durationMs": 18000000, "accounts": 1, "usedAccounts": 0.31, "remainingAccounts": 0.69 }
+    ]
+  }
+}

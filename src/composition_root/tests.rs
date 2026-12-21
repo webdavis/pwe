@@ -1,4 +1,4 @@
-use super::CompositionRoot;
+use super::{CompositionRoot, GITHUB_ASKED_EVERY};
 use crate::app_kit_clipboard_reader::AppKitClipboardReader;
 use crate::command::Answer;
 use crate::private_pasteboard::PrivatePasteboard;
@@ -112,7 +112,7 @@ struct Outside {
     firings: usize,
     cannot_watch: bool,
     clock: Arc<Mutex<SystemTime>>,
-    interval_moves_clock: Duration,
+    interval_moves_clock: Option<(Duration, Duration)>,
 }
 
 impl Outside {
@@ -134,7 +134,7 @@ impl Outside {
             firings: 0,
             cannot_watch: false,
             clock: Arc::new(Mutex::new(now())),
-            interval_moves_clock: Duration::ZERO,
+            interval_moves_clock: None,
         }
     }
 
@@ -156,11 +156,14 @@ impl Outside {
                     moves_clock: Duration::ZERO,
                 }))
             },
-            interval_trigger: &|_| {
+            interval_trigger: &|interval| {
                 Box::new(TriggerThatFires {
                     left: Mutex::new(self.firings),
                     clock: self.clock.clone(),
-                    moves_clock: self.interval_moves_clock,
+                    moves_clock: match self.interval_moves_clock {
+                        Some((moving, by)) if moving == interval => by,
+                        _ => Duration::ZERO,
+                    },
                 })
             },
             pwe: None,
@@ -505,7 +508,8 @@ fn service_run_saves_the_process_it_runs_in() {
 fn service_run_saves_its_process_again_each_round_so_it_is_still_shown_after_a_day() {
     let mut outside = Outside::new("service-process-each-round");
     outside.firings = 1;
-    outside.interval_moves_clock = Duration::from_secs(2 * 24 * 60 * 60);
+    outside.interval_moves_clock =
+        Some((GITHUB_ASKED_EVERY, Duration::from_secs(2 * 24 * 60 * 60)));
     outside.runner.answers(
         "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
         Ok("Fri Dec 18 07:30:51 2026\n"),
@@ -515,6 +519,80 @@ fn service_run_saves_its_process_again_each_round_so_it_is_still_shown_after_a_d
     let listed = outside.run(&["env", "list", "--output", "json"]).output;
 
     assert!(listed.contains(r#""key":"service.process""#), "{listed}");
+}
+
+const OMP_USAGE: &str = concat!(
+    r#"{"generatedAt":1765670500000,"reports":[{"provider":"anthropic","#,
+    r#""fetchedAt":1765670460000,"limits":[{"id":"anthropic:5h","#,
+    r#""scope":{"provider":"anthropic","windowId":"5h","shared":true},"#,
+    r#""window":{"id":"5h","label":"5 Hour"},"#,
+    r#""amount":{"used":42,"limit":100,"usedFraction":0.42,"unit":"percent"},"status":"ok"}],"#,
+    r#""metadata":{"email":"me@example.com","credentialId":1}}],"#,
+    r#""accountsWithoutUsage":[],"disabledCredentials":[]}"#
+);
+
+#[test]
+fn service_run_saves_the_usage_omp_reports_for_env_list_to_show() {
+    let outside = Outside::new("service-usage");
+    outside.runner.answers("omp usage --json", Ok(OMP_USAGE));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"anthropic","account":"me@example.com"},"#,
+            r#""key":"quota.5h","value":{"used_percent":42},"#,
+            r#""since_ms":1765670460000,"observed_ms":1765670460000}"#
+        )),
+        "{listed}"
+    );
+}
+
+#[test]
+fn statusbar_shows_the_usage_the_service_read_from_omp() {
+    let outside = Outside::new("statusbar-usage-from-omp");
+    outside.runner.answers("omp usage --json", Ok(OMP_USAGE));
+
+    outside.run(&["service", "run"]);
+    let row = plain(&outside.run(&["statusbar"]).output);
+
+    assert!(row.contains("Claude 5h ━━╸━━━ 42%"), "{row}");
+}
+
+#[test]
+fn service_run_logs_that_omp_could_not_say_the_usage() {
+    let outside = Outside::new("service-usage-fails");
+    outside
+        .runner
+        .answers("omp usage --json", Err("omp: auth broker request failed"));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(&"omp: auth broker request failed".to_string()),
+        "{written:?}"
+    );
+}
+
+#[test]
+fn service_run_logs_an_account_omp_has_no_usage_for() {
+    let outside = Outside::new("service-usage-missing");
+    outside.runner.answers(
+        "omp usage --json",
+        Ok(include_str!("../../contract/omp-usage-answer.json")),
+    );
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(
+            &"omp usage --json: no usage for the anthropic account other@example.com".to_string()
+        ),
+        "{written:?}"
+    );
 }
 
 #[test]

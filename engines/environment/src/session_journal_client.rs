@@ -24,7 +24,11 @@ impl<'a> SessionJournalEnvironmentClient<'a> {
 impl EnvironmentClient for SessionJournalEnvironmentClient<'_> {
     fn fetch(&self) -> Result<String, SourceFailure> {
         let added = self.reader.read_from(&self.file, self.read.get())?;
-        self.read.set(self.read.get() + added.len() as u64);
-        Ok(String::from_utf8_lossy(&added).into_owned())
+        let whole = added
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |end| end + 1);
+        self.read.set(self.read.get() + whole as u64);
+        Ok(String::from_utf8_lossy(&added[..whole]).into_owned())
     }
 }

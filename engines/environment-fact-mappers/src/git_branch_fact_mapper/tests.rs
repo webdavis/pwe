@@ -32,6 +32,7 @@ fn map_reads_the_branch_git_printed_as_a_fact_about_its_subject() {
                 },
                 value: FactValue::Text("feat/environment".to_string()),
                 observed: now(),
+                since: None,
             }],
             failures: vec![],
         }

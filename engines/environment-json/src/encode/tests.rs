@@ -16,6 +16,7 @@ fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
         },
         value: FactValue::Text(value.to_string()),
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
+        since: None,
     }
 }
 

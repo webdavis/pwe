@@ -49,6 +49,7 @@ fn mapped(text: &str, observed: SystemTime) -> Inspection {
             identity: answer(),
             value: FactValue::Text(text.to_string()),
             observed,
+            since: None,
         }],
         failures: vec![InspectionFailure {
             identity: None,

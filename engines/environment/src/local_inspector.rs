@@ -85,8 +85,11 @@ fn changes(saved: Vec<SavedFact>, facts: &[EnvironmentFact]) -> Vec<FactChange> 
 
 impl EnvironmentRecord for LocalEnvironmentInspector<'_> {
     fn save(&self, facts: &[EnvironmentFact]) -> Result<(), SaveFailure> {
-        let _ = self.store.insert(&|saved| changes(saved, facts));
-        Ok(())
+        self.store
+            .insert(&|saved| changes(saved, facts))
+            .map_err(|failure| SaveFailure {
+                message: failure.message,
+            })
     }
 }
 

@@ -246,11 +246,11 @@ impl CompositionRoot<'_> {
                     self.current_time,
                 );
                 let name = file.file_name().unwrap_or_default().to_string_lossy();
-                match HarnessEventEnvironmentFactMapper::session_of(&name) {
-                    Some(subject) => Box::new(FactGathererStatusDecorator {
+                match HarnessEventEnvironmentFactMapper::of_journal(&name) {
+                    Some(mapper) => Box::new(FactGathererStatusDecorator {
                         gatherer,
                         status: FactIdentity {
-                            subject,
+                            subject: mapper.session(),
                             key: "journal.status".to_string(),
                         },
                         current_time: self.current_time,

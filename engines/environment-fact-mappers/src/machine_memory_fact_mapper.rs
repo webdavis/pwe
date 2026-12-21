@@ -3,7 +3,7 @@ mod tests;
 
 use crate::machine;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, Inspection,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, InspectionFailure,
 };
 use std::time::SystemTime;
 
@@ -30,8 +30,12 @@ impl EnvironmentFactMapper for MachineMemoryEnvironmentFactMapper {
         Some(machine::identity(KEY))
     }
 
-    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
-        machine::inspection(KEY, pieces(answer), observed, "memory_pressure")
+    fn map(
+        &self,
+        answer: &str,
+        observed: SystemTime,
+    ) -> Result<Vec<environment::EnvironmentFact>, InspectionFailure> {
+        machine::fact_or_failure(KEY, pieces(answer), observed, "memory_pressure")
     }
 }
 

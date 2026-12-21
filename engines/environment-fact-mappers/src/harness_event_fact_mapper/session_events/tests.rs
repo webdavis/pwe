@@ -1,12 +1,14 @@
 use crate::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
-fn map(lines: &str) -> Inspection {
-    HarnessEventEnvironmentFactMapper::default().map(lines, SystemTime::UNIX_EPOCH)
+fn map(lines: &str) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+    HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl")
+        .unwrap()
+        .map(lines, SystemTime::UNIX_EPOCH)
 }
 
 fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
@@ -66,14 +68,11 @@ fn a_session_that_started_is_live_with_an_idle_agent_in_its_folder_when_the_harn
 
     assert_eq!(
         inspection,
-        Inspection {
-            facts: vec![
-                fact("01a2", "session.state", text("live"), 5_000),
-                fact("01a2", "agent.state", text("idle"), 5_000),
-                fact("01a2", "agent.folder", text("/work"), 5_000),
-            ],
-            failures: vec![],
-        }
+        Ok(vec![
+            fact("01a2", "session.state", text("live"), 5_000),
+            fact("01a2", "agent.state", text("idle"), 5_000),
+            fact("01a2", "agent.folder", text("/work"), 5_000),
+        ])
     );
 }
 
@@ -87,7 +86,7 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
     ));
 
     assert_eq!(
-        inspection.facts[3..],
+        inspection.unwrap()[3..],
         [
             fact("01b7", "agent.name", text("EnvFixes"), 5_000),
             fact("01b7", "agent.parent", text("01a2"), 5_000),
@@ -102,12 +101,12 @@ fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at
         + &line(3, 8_000, "01a2", r#""event":"session_shutdown""#);
 
     assert_eq!(
-        map(&lines).facts,
-        vec![
+        map(&lines),
+        Ok(vec![
             fact("01a2", "agent.state", text("working"), 6_000),
             fact("01a2", "agent.state", text("done"), 7_000),
             fact("01a2", "session.state", text("ended"), 8_000),
-        ]
+        ])
     );
 }
 
@@ -136,8 +135,8 @@ fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
     );
 
     assert_eq!(
-        map(&lines).facts,
-        vec![
+        map(&lines),
+        Ok(vec![
             fact(
                 "01a2",
                 "agent.tool_call",
@@ -167,7 +166,7 @@ fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
                 pieces(&[("call", "toolu_2"), ("state", "failed"), ("tool", "read")]),
                 6_700
             ),
-        ]
+        ])
     );
 }
 
@@ -176,17 +175,7 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
     let inspection = map(include_str!("../../../../../contract/omp-events.jsonl"));
 
     assert_eq!(
-        format!(
-            "{}\n",
-            environment_json::encode(
-                &inspection.facts,
-                &inspection
-                    .failures
-                    .into_iter()
-                    .map(|failure| Box::new(failure) as Box<dyn std::error::Error>)
-                    .collect::<Vec<_>>()
-            )
-        ),
+        format!("{}\n", environment_json::encode(&inspection.unwrap(), &[])),
         include_str!("../../../../../contract/omp-events-facts.json")
     );
 }
@@ -206,8 +195,8 @@ fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wa
     );
 
     assert_eq!(
-        map(&lines).facts,
-        vec![
+        map(&lines),
+        Ok(vec![
             fact("01a2", "agent.state", text("blocked"), 6_000),
             fact(
                 "01a2",
@@ -226,7 +215,7 @@ fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wa
                 pieces(&[("reason", "plan_review")]),
                 6_100
             ),
-        ]
+        ])
     );
 }
 
@@ -245,7 +234,7 @@ fn an_agent_is_working_again_when_its_wait_on_the_user_ends() {
     );
 
     assert_eq!(
-        map(&lines).facts[2..],
+        map(&lines).unwrap()[2..],
         [fact("01a2", "agent.state", text("working"), 6_500)]
     );
 }
@@ -260,11 +249,11 @@ fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
     ));
 
     assert_eq!(
-        inspection.facts,
-        vec![
+        inspection,
+        Ok(vec![
             fact("01a2", "agent.state", text("error"), 7_000),
             fact("01a2", "agent.error", text("529 overloaded"), 7_000),
-        ]
+        ])
     );
 }
 
@@ -278,8 +267,8 @@ fn an_agent_whose_run_was_aborted_is_idle() {
     ));
 
     assert_eq!(
-        inspection.facts,
-        vec![fact("01a2", "agent.state", text("idle"), 7_000)]
+        inspection,
+        Ok(vec![fact("01a2", "agent.state", text("idle"), 7_000)])
     );
 }
 
@@ -296,8 +285,8 @@ fn an_agent_end_without_an_outcome_it_knows_is_an_unusable_report_naming_its_out
     let inspection = map(&lines);
 
     assert_eq!(
-        inspection.facts,
-        vec![
+        inspection,
+        Ok(vec![
             unusable(
                 "unknown_outcome",
                 "unknown outcome \"\" of agent_end",
@@ -308,7 +297,6 @@ fn an_agent_end_without_an_outcome_it_knows_is_an_unusable_report_naming_its_out
                 "unknown outcome \"paused\" of agent_end",
                 7_100
             ),
-        ]
+        ])
     );
-    assert_eq!(inspection.failures, vec![]);
 }

@@ -34,7 +34,7 @@ pub use failure::{FailureKind, SourceFailure};
 pub use file_reader::FileReader;
 pub use history::EnvironmentHistory;
 pub use infrastructure::SQLiteFactStore;
-pub use inspector::{EnvironmentInspector, Inspection, InspectionFailure};
+pub use inspector::{EnvironmentInspector, InspectionFailure};
 pub use local_inspector::LocalEnvironmentInspector;
 pub use memory::EnvironmentMemory;
 pub use milliseconds::{from_milliseconds, to_milliseconds};

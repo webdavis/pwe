@@ -1,16 +1,16 @@
 use crate::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use environment::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, InspectionFailure,
+    Subject,
 };
 use std::time::SystemTime;
 
 struct InspectorStub {
-    inspection: Inspection,
+    inspection: Result<Vec<EnvironmentFact>, InspectionFailure>,
 }
 
 impl EnvironmentInspector for InspectorStub {
-    fn inspect(&self) -> Inspection {
+    fn inspect(&self) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         self.inspection.clone()
     }
 }
@@ -37,26 +37,31 @@ fn failure(message: &str) -> InspectionFailure {
     }
 }
 
-#[test]
-fn gather_returns_the_facts_its_inspector_found_and_each_of_its_failures_as_an_error() {
-    let inspector = InspectorStub {
-        inspection: Inspection {
-            facts: vec![branch()],
-            failures: vec![failure("disk full"), failure("no network")],
-        },
-    };
+fn gather(
+    inspection: Result<Vec<EnvironmentFact>, InspectionFailure>,
+) -> (Vec<EnvironmentFact>, Vec<String>) {
+    let inspector = InspectorStub { inspection };
     let sut = EnvironmentInspectorFactGathererAdapter {
         inspector: &inspector,
     };
 
     let (facts, failures) = sut.gather();
 
-    assert_eq!(facts, vec![branch()]);
+    (
+        facts,
+        failures.iter().map(|failure| failure.to_string()).collect(),
+    )
+}
+
+#[test]
+fn gather_returns_the_facts_its_inspector_found_and_no_error() {
+    assert_eq!(gather(Ok(vec![branch()])), (vec![branch()], vec![]));
+}
+
+#[test]
+fn gather_returns_the_failure_of_its_inspector_as_an_error() {
     assert_eq!(
-        failures
-            .iter()
-            .map(|failure| failure.to_string())
-            .collect::<Vec<_>>(),
-        vec!["disk full", "no network"]
+        gather(Err(failure("disk full"))),
+        (vec![], vec!["disk full".to_string()])
     );
 }

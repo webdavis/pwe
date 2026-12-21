@@ -132,13 +132,12 @@ fn inspect_returns_each_saved_fact_as_observed_when_it_was_last_seen() {
     let inspection = sut.inspect();
 
     assert_eq!(
-        inspection.facts,
-        vec![
+        inspection,
+        Ok(vec![
             held_since(at(1), fact("git.branch", 950)),
             held_since(at(1), fact("git.head", 990))
-        ]
+        ])
     );
-    assert_eq!(inspection.failures, vec![]);
 }
 
 #[test]
@@ -150,7 +149,7 @@ fn inspect_returns_each_saved_fact_with_when_its_value_began() {
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.facts[0].since, Some(at(1)));
+    assert_eq!(inspection.map(|facts| facts[0].since), Ok(Some(at(1))));
 }
 
 #[test]
@@ -163,8 +162,8 @@ fn inspect_leaves_out_a_saved_fact_older_than_its_policy_allows() {
     let inspection = sut.inspect();
 
     assert_eq!(
-        inspection.facts,
-        vec![held_since(at(1), fact("just.fresh", 900))]
+        inspection,
+        Ok(vec![held_since(at(1), fact("just.fresh", 900))])
     );
 }
 
@@ -180,14 +179,13 @@ fn inspect_reports_a_store_it_could_not_read_as_a_failure_that_names_no_fact() {
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
-        vec![InspectionFailure {
+        inspection,
+        Err(InspectionFailure {
             identity: None,
             kind: FailureKind::Unreadable,
             message: "saved facts: disk gone".to_string(),
-        }]
+        })
     );
 }
 
@@ -370,7 +368,7 @@ fn a_pull_request_github_stopped_listing_is_left_out_while_one_it_lists_again_st
 
     let inspection = sut.inspect();
 
-    assert_eq!(inspection.facts, vec![held_since(first, open(25, second))]);
+    assert_eq!(inspection, Ok(vec![held_since(first, open(25, second))]));
 }
 
 struct BetweenSpy {

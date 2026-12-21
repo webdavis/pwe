@@ -1,7 +1,5 @@
 use super::GitBranchEnvironmentFactMapper;
-use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
-};
+use environment::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Subject};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -24,24 +22,21 @@ fn map_reads_the_branch_git_printed_as_a_fact_about_its_subject() {
 
     assert_eq!(
         inspection,
-        Inspection {
-            facts: vec![EnvironmentFact {
-                identity: FactIdentity {
-                    subject: folder(),
-                    key: "git.branch".to_string(),
-                },
-                value: FactValue::Text("feat/environment".to_string()),
-                observed: now(),
-                since: None,
-            }],
-            failures: vec![],
-        }
+        Ok(vec![EnvironmentFact {
+            identity: FactIdentity {
+                subject: folder(),
+                key: "git.branch".to_string(),
+            },
+            value: FactValue::Text("feat/environment".to_string()),
+            observed: now(),
+            since: None,
+        }])
     );
 }
 
 #[test]
 fn map_reads_no_branch_when_git_printed_none() {
-    assert_eq!(make_sut().map("\n", now()), Inspection::default());
+    assert_eq!(make_sut().map("\n", now()), Ok(vec![]));
 }
 
 #[test]

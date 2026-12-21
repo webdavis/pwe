@@ -1,12 +1,14 @@
 use crate::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
-fn map(lines: &str) -> Inspection {
-    HarnessEventEnvironmentFactMapper::default().map(lines, SystemTime::UNIX_EPOCH)
+fn map(lines: &str) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+    HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl")
+        .unwrap()
+        .map(lines, SystemTime::UNIX_EPOCH)
 }
 
 fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
@@ -91,26 +93,23 @@ fn a_usage_report_is_the_plan_and_each_window_of_an_account_with_a_provider() {
 
     assert_eq!(
         inspection,
-        Inspection {
-            facts: vec![
-                account_fact("quota.plan", text("Max 20x"), 7_000),
-                account_fact(
-                    "quota.5h",
-                    numbers(&[
-                        ("used_percent", 42.0),
-                        ("duration_ms", 18_000_000.0),
-                        ("resets_at_ms", 9_000.0),
-                    ]),
-                    7_000
-                ),
-                account_fact(
-                    "quota.7d.fable",
-                    numbers(&[("used_percent", 5.5), ("duration_ms", 604_800_000.0)]),
-                    7_000
-                ),
-            ],
-            failures: vec![],
-        }
+        Ok(vec![
+            account_fact("quota.plan", text("Max 20x"), 7_000),
+            account_fact(
+                "quota.5h",
+                numbers(&[
+                    ("used_percent", 42.0),
+                    ("duration_ms", 18_000_000.0),
+                    ("resets_at_ms", 9_000.0),
+                ]),
+                7_000
+            ),
+            account_fact(
+                "quota.7d.fable",
+                numbers(&[("used_percent", 5.5), ("duration_ms", 604_800_000.0)]),
+                7_000
+            ),
+        ])
     );
 }
 
@@ -124,13 +123,13 @@ fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
     ));
 
     assert_eq!(
-        inspection.facts,
-        vec![fact(
+        inspection,
+        Ok(vec![fact(
             "01a2",
             "agent.account",
             pieces(&[("account", "me@example.com"), ("provider", "anthropic")]),
             7_000
-        )]
+        )])
     );
 }
 
@@ -145,15 +144,14 @@ fn a_usage_report_it_cannot_read_is_an_unusable_usage_report() {
         let inspection = map(&line(1, 7_000, "01a2", rest));
 
         assert_eq!(
-            inspection.facts,
-            vec![unusable(
+            inspection,
+            Ok(vec![unusable(
                 "unreadable_usage",
                 "unreadable usage report",
                 7_000
-            )],
+            )]),
             "{rest}"
         );
-        assert_eq!(inspection.failures, vec![], "{rest}");
     }
 }
 
@@ -164,17 +162,7 @@ fn the_saved_example_usage_reports_map_to_the_saved_example_facts() {
     ));
 
     assert_eq!(
-        format!(
-            "{}\n",
-            environment_json::encode(
-                &inspection.facts,
-                &inspection
-                    .failures
-                    .into_iter()
-                    .map(|failure| Box::new(failure) as Box<dyn std::error::Error>)
-                    .collect::<Vec<_>>()
-            )
-        ),
+        format!("{}\n", environment_json::encode(&inspection.unwrap(), &[])),
         include_str!("../../../../../contract/omp-usage-facts.json")
     );
 }
@@ -189,11 +177,11 @@ fn a_usage_report_the_harness_could_not_make_is_an_unusable_usage_report() {
     ));
 
     assert_eq!(
-        inspection.facts,
-        vec![unusable(
+        inspection,
+        Ok(vec![unusable(
             "report_failed",
             r#"omp session 01a2 could not report "usage": "no account""#,
             7_000
-        )]
+        )])
     );
 }

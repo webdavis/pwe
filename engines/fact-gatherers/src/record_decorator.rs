@@ -12,8 +12,10 @@ pub struct FactGathererRecordDecorator<'a> {
 
 impl FactGatherer for FactGathererRecordDecorator<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        let (facts, failures) = self.gatherer.gather();
-        let _ = self.record.save(&facts);
+        let (facts, mut failures) = self.gatherer.gather();
+        if let Err(failure) = self.record.save(&facts) {
+            failures.push(Box::new(failure));
+        }
         (facts, failures)
     }
 }

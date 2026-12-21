@@ -2,6 +2,7 @@ local actions
 local queued
 local sent
 local foreground
+local kind
 
 rex = {
   action = function(action)
@@ -22,6 +23,13 @@ rex = {
       queued[#queued + 1] = { name = name, arguments = arguments }
     end,
   },
+  exec = function(argv, options)
+    local asked = table.concat(argv, " ")
+    if asked ~= "/Users/me/.cargo/bin/pwe clipboard get kind" or options.timeout ~= 2 then
+      return nil, "not run: " .. asked
+    end
+    return { ok = true, code = 0, stdout = kind .. "\n", stderr = "" }
+  end,
 }
 
 local function load_paste()
@@ -29,6 +37,7 @@ local function load_paste()
   queued = {}
   sent = {}
   foreground = nil
+  kind = nil
   assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
 end
 
@@ -45,5 +54,17 @@ paste()
 
 expect("the paste outside omp asks Rex for its own paste", queued[1] and queued[1].name, "pane.paste")
 expect("the paste outside omp asks Rex for nothing more", #queued + #sent, 1)
+
+load_paste()
+foreground = "omp"
+kind = "text"
+
+paste()
+
+local key = sent[1] and sent[1].arguments.parts[1].key
+expect("the paste in omp of text presses ctrl+shift+v", key, "ctrl+shift+v")
+expect("the key goes to the terminal the paste was pressed in", sent[1].arguments.block_id, "block:pressed")
+expect("the key goes to a terminal", sent[1].creator .. " " .. sent[1].method, "com.superlogical.terminal input")
+expect("the paste in omp asks Rex for nothing more", #queued + #sent, 1)
 
 print("rex paste: ok")

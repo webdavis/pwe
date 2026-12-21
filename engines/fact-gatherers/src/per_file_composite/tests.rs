@@ -1,5 +1,7 @@
 use crate::{FactGatherer, FactGathererPerFileComposite};
-use environment::{EnvironmentFact, FactIdentity, FactValue, FileReader, SourceFailure, Subject};
+use environment::{
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, FileReader, SourceFailure, Subject,
+};
 use std::cell::RefCell;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -141,4 +143,25 @@ fn gather_drops_the_gatherer_of_a_file_that_is_gone() {
             PathBuf::from("/journal/a.jsonl")
         ]
     );
+}
+
+#[test]
+fn gather_fails_with_why_its_folder_could_not_be_listed() {
+    let reader = ReaderStub {
+        names: RefCell::new(Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "/journal: permission denied".to_string(),
+        })),
+    };
+    let start = |file: &Path| -> Box<dyn FactGatherer> {
+        Box::new(GathererStub {
+            file: file.to_path_buf(),
+        })
+    };
+    let sut = FactGathererPerFileComposite::new(&reader, Some(PathBuf::from("/journal")), &start);
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![]);
+    assert_eq!(messages(&failures), vec!["/journal: permission denied"]);
 }

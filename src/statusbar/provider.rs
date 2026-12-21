@@ -14,9 +14,9 @@ const RESET: &str = "";
 const BETWEEN_WINDOWS: Field = Vec::new();
 
 pub struct Provider {
-    id: &'static str,
-    name: &'static str,
-    colour: Colour,
+    pub id: &'static str,
+    pub name: &'static str,
+    pub colour: Colour,
 }
 
 pub const CLAUDE: Provider = Provider {
@@ -31,11 +31,7 @@ pub const CODEX: Provider = Provider {
     colour: colours::CODEX,
 };
 
-pub fn provider_badge(
-    facts: &[EnvironmentFact],
-    provider: &Provider,
-    now: SystemTime,
-) -> Option<Badge> {
+pub fn account<'a>(facts: &'a [EnvironmentFact], provider: &Provider) -> Option<&'a Subject> {
     let reported = |fact: &&EnvironmentFact| {
         fact.identity.key.starts_with("quota.")
             && matches!(
@@ -43,12 +39,22 @@ pub fn provider_badge(
                 Subject::Account { provider: id, .. } if id == provider.id
             )
     };
-    let account = &facts
-        .iter()
-        .filter(reported)
-        .max_by_key(|fact| fact.observed)?
-        .identity
-        .subject;
+    Some(
+        &facts
+            .iter()
+            .filter(reported)
+            .max_by_key(|fact| fact.observed)?
+            .identity
+            .subject,
+    )
+}
+
+pub fn provider_badge(
+    facts: &[EnvironmentFact],
+    provider: &Provider,
+    now: SystemTime,
+) -> Option<Badge> {
+    let account = account(facts, provider)?;
     let mut fields = vec![label(provider.name, provider.colour)];
     for window in WINDOWS {
         let key = format!("quota.{window}");

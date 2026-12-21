@@ -38,6 +38,7 @@ fn gather(facts: Vec<EnvironmentFact>) -> (Vec<EnvironmentFact>, Vec<String>) {
     let (facts, failures) = ServiceWarningFactGatherer {
         gatherer: &gatherer,
         current_time: &now,
+        warns_about_refresh: true,
     }
     .gather();
     (

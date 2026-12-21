@@ -164,6 +164,7 @@ impl CompositionRoot<'_> {
         let listed_agents = ServiceWarningFactGatherer {
             gatherer: &listed_agents,
             current_time,
+            warns_about_refresh: true,
         };
         let list = || {
             let (facts, failures) = listed_agents.gather();
@@ -274,6 +275,7 @@ impl CompositionRoot<'_> {
         let listed = ServiceWarningFactGatherer {
             gatherer: &listed,
             current_time,
+            warns_about_refresh: true,
         };
         let (github_client, github_mapper) =
             GitHubPullRequestEnvironmentFactMapper::with_client(runner);
@@ -318,6 +320,7 @@ impl CompositionRoot<'_> {
         let listed_fetching_remote = ServiceWarningFactGatherer {
             gatherer: &listed_fetching_remote,
             current_time,
+            warns_about_refresh: false,
         };
         let env = EnvCommand {
             list: &listed,

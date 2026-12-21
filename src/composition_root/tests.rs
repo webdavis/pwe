@@ -418,6 +418,39 @@ fn env_list_fetch_remote_shows_each_fact_once() {
 }
 
 #[test]
+fn env_list_fetch_remote_says_only_that_github_failed_when_it_fails() {
+    let outside = Outside::new("env-fetch-remote-github-fails");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  777 Fri Dec 18 07:30:51 2026    \n"),
+    );
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(12 * 60);
+    outside.runner.answers("gh", Err("gh: no network"));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+
+    assert!(
+        fetched.error.contains("gh: no network"),
+        "{}",
+        fetched.error
+    );
+    assert!(
+        !fetched
+            .error
+            .lines()
+            .any(|line| line.starts_with("pwe: pull requests")),
+        "{}",
+        fetched.error
+    );
+}
+
+#[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");
     let journal = outside

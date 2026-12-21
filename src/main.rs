@@ -33,6 +33,7 @@ mod stderr_failure_log;
 mod time_argument;
 mod without_ended_sessions_fact_gatherer;
 
+use app_kit_clipboard_reader::AppKitClipboardReader;
 use composition_root::CompositionRoot;
 use file_change_trigger::FileChangeTrigger;
 use interval_trigger::IntervalTrigger;
@@ -47,6 +48,7 @@ fn main() -> ExitCode {
     let answer = CompositionRoot {
         runner: &ProcessCommandRunner,
         reader: &LocalFileReader,
+        clipboard: &AppKitClipboardReader,
         current_time: &SystemTime::now,
         log: &StderrFailureLog,
         file_change_trigger: &|folder| Ok(Box::new(FileChangeTrigger::watching(folder)?)),

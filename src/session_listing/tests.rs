@@ -214,7 +214,7 @@ fn a_session_heard_from_too_long_ago_is_unknown_since_it_was_last_heard_from() {
     );
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown(""), last_heard)
+        (unknown("not heard from in too long"), last_heard)
     );
 }
 

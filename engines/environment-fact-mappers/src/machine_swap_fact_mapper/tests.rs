@@ -61,3 +61,18 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_swap_of_this_machine() {
         );
     }
 }
+
+#[test]
+fn a_swap_answer_with_nothing_after_its_total_cannot_be_read() {
+    let inspection =
+        MachineSwapEnvironmentFactMapper.map("used = 1.00M  total = ", SystemTime::UNIX_EPOCH);
+
+    assert_eq!(
+        inspection,
+        Err(InspectionFailure {
+            identity: Some(swap()),
+            kind: FailureKind::Unreadable,
+            message: "sysctl vm.swapusage: unreadable answer".to_string(),
+        })
+    );
+}

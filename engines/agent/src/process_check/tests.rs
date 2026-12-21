@@ -1,0 +1,23 @@
+use crate::{Process, Session, needs_process_check};
+use std::time::{Duration, SystemTime};
+
+fn session() -> Session {
+    Session {
+        harness: "omp".to_string(),
+        session: "01a2".to_string(),
+        folder: None,
+        name: None,
+        parent: None,
+        ended: false,
+        said: None,
+        missed: vec![],
+        cut_off: None,
+        heard: SystemTime::UNIX_EPOCH + Duration::from_secs(100),
+        process: Process::Running,
+    }
+}
+
+#[test]
+fn a_session_that_has_not_ended_and_reported_its_process_needs_a_process_check() {
+    assert!(needs_process_check(&session()));
+}

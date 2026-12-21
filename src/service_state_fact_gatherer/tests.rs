@@ -5,6 +5,7 @@ use environment::{
 };
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 struct RunnerSpy {
@@ -75,4 +76,45 @@ fn a_service_that_never_saved_its_process_has_never_started_and_nothing_is_run()
     assert_eq!(facts, [service_state("never_started")]);
     assert!(failures.is_empty());
     assert!(runner.ran.borrow().is_empty());
+}
+
+#[test]
+fn a_service_that_saved_its_process_is_checked_against_the_process_listing() {
+    let runner = runner();
+    let saved = MemoryStub {
+        recalled: Ok(Some(EnvironmentFact {
+            identity: machine("service.process"),
+            value: FactValue::Pieces(BTreeMap::from([
+                ("pid".to_string(), FactValue::Number(777.0)),
+                (
+                    "started".to_string(),
+                    FactValue::Text("Fri Dec 18 07:30:51 2026".to_string()),
+                ),
+            ])),
+            observed: SystemTime::UNIX_EPOCH,
+            since: Some(SystemTime::UNIX_EPOCH),
+        })),
+    };
+
+    let (facts, failures) = ServiceStateFactGatherer {
+        saved: &saved,
+        runner: &runner,
+        current_time: &now,
+    }
+    .gather();
+
+    assert_eq!(facts, [service_state("running")]);
+    assert!(failures.is_empty());
+    assert_eq!(
+        *runner.ran.borrow(),
+        [[
+            "/usr/bin/env",
+            "LC_ALL=C",
+            "TZ=UTC",
+            "/bin/ps",
+            "-A",
+            "-o",
+            "pid=,lstart="
+        ]]
+    );
 }

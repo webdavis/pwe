@@ -9,13 +9,11 @@ use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironment
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::path::PathBuf;
 use std::time::SystemTime;
 
 pub struct SessionJournalFactGatherer<'a> {
     client: SessionJournalEnvironmentClient<'a>,
-    mapper: Option<HarnessEventEnvironmentFactMapper>,
-    file: PathBuf,
+    mapper: HarnessEventEnvironmentFactMapper,
     saved: &'a dyn EnvironmentMemory,
     current_time: &'a dyn Fn() -> SystemTime,
 }
@@ -23,15 +21,13 @@ pub struct SessionJournalFactGatherer<'a> {
 impl<'a> SessionJournalFactGatherer<'a> {
     pub fn new(
         client: SessionJournalEnvironmentClient<'a>,
-        mapper: Option<HarnessEventEnvironmentFactMapper>,
-        file: PathBuf,
+        mapper: HarnessEventEnvironmentFactMapper,
         saved: &'a dyn EnvironmentMemory,
         current_time: &'a dyn Fn() -> SystemTime,
     ) -> Self {
         Self {
             client,
             mapper,
-            file,
             saved,
             current_time,
         }
@@ -40,10 +36,7 @@ impl<'a> SessionJournalFactGatherer<'a> {
 
 impl FactGatherer for SessionJournalFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        let Some(mapper) = &self.mapper else {
-            let failure = format!("{}: not named for a session", self.file.display());
-            return (vec![], vec![failure.into()]);
-        };
+        let mapper = &self.mapper;
         let session = mapper.session();
         let position = match self.saved.recall(&FactIdentity {
             subject: session.clone(),

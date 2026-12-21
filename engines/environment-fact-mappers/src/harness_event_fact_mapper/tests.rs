@@ -491,8 +491,15 @@ fn told_no_report_was_read_it_forgets_the_last_one() {
 }
 
 #[test]
-fn a_file_not_named_for_a_session_has_no_mapper() {
-    assert!(HarnessEventEnvironmentFactMapper::of_journal("notes.txt").is_none());
+fn a_file_not_named_for_a_session_has_no_mapper_and_is_a_failure_naming_it() {
+    let failure = HarnessEventEnvironmentFactMapper::of_journal("/journal/notes.txt")
+        .err()
+        .map(|failure| failure.to_string());
+
+    assert_eq!(
+        failure.as_deref(),
+        Some("/journal/notes.txt: not named for a session")
+    );
 }
 
 #[test]

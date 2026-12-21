@@ -79,15 +79,9 @@ fn journal<'a>(
     saved: &'a Record,
 ) -> SessionJournalFactGatherer<'a> {
     let file = PathBuf::from(file);
-    let name = file
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
     SessionJournalFactGatherer::new(
         SessionJournalEnvironmentClient::new(reader, file.clone()),
-        HarnessEventEnvironmentFactMapper::of_journal(&name),
-        file,
+        HarnessEventEnvironmentFactMapper::of_journal(&file).unwrap(),
         saved,
         &now,
     )
@@ -167,26 +161,6 @@ fn gather_saves_a_line_it_cannot_read_on_the_session_its_journal_is_named_for() 
         )
     );
     assert!(failures.is_empty());
-}
-
-#[test]
-fn gather_of_a_file_not_named_for_a_session_fails_naming_it_and_reads_nothing() {
-    let reader = ReaderFake {
-        content: RefCell::new(report(1, "session_start")),
-    };
-    let saved = Record::default();
-    let sut = journal(&reader, "/journal/notes.txt", &saved);
-
-    let (facts, failures) = sut.gather();
-
-    assert_eq!(facts, vec![]);
-    assert_eq!(
-        failures
-            .iter()
-            .map(|failure| failure.to_string())
-            .collect::<Vec<_>>(),
-        vec!["/journal/notes.txt: not named for a session"]
-    );
 }
 
 #[test]

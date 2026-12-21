@@ -537,24 +537,15 @@ fn journal_gatherer<'a>(
     current_time: &'a dyn Fn() -> SystemTime,
     file: &Path,
 ) -> Result<Box<dyn FactGatherer + 'a>, Box<dyn Error>> {
-    let name = file.file_name().unwrap_or_default().to_string_lossy();
-    let mapper = HarnessEventEnvironmentFactMapper::of_journal(&name);
-    let status = mapper
-        .as_ref()
-        .map(HarnessEventEnvironmentFactMapper::journal_status);
-    let gatherer = SessionJournalFactGatherer::new(
-        SessionJournalEnvironmentClient::new(reader, file.to_path_buf()),
-        mapper,
-        file.to_path_buf(),
-        saved,
-        current_time,
-    );
-    Ok(match status {
-        Some(status) => Box::new(FactGathererStatusDecorator {
-            gatherer,
-            status,
+    let mapper = HarnessEventEnvironmentFactMapper::of_journal(file)?;
+    Ok(Box::new(FactGathererStatusDecorator {
+        status: mapper.journal_status(),
+        gatherer: SessionJournalFactGatherer::new(
+            SessionJournalEnvironmentClient::new(reader, file.to_path_buf()),
+            mapper,
+            saved,
             current_time,
-        }),
-        None => Box::new(gatherer),
-    })
+        ),
+        current_time,
+    }))
 }

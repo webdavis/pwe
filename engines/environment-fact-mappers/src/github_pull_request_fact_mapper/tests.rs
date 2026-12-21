@@ -257,3 +257,37 @@ fn pull_requests_beyond_what_one_answer_holds_are_reported_as_lost_beside_those_
         ]
     );
 }
+
+fn page(mine: Option<(u64, Vec<Value>)>, reviewing: Option<(u64, Vec<Value>)>) -> String {
+    let list = |(counted, nodes): (u64, Vec<Value>)| json!({"issueCount": counted, "nodes": nodes});
+    let mut data = serde_json::Map::new();
+    if let Some(mine) = mine {
+        data.insert("mine".to_string(), list(mine));
+    }
+    if let Some(reviewing) = reviewing {
+        data.insert("reviewing".to_string(), list(reviewing));
+    }
+    json!({"data": data}).to_string()
+}
+
+#[test]
+fn map_reads_the_pull_requests_on_every_page_of_an_answer() {
+    let pages = [
+        page(
+            Some((2, vec![pull_request(25)])),
+            Some((1, vec![pull_request(7)])),
+        ),
+        page(Some((2, vec![pull_request(26)])), None),
+    ]
+    .join("\n");
+
+    let inspection = mapped(&pages);
+
+    let read = |number: u64| {
+        inspection
+            .facts
+            .contains(&fact(&lantern(number), "pull_request.state", "open"))
+    };
+    assert_eq!(inspection.failures, vec![]);
+    assert!(read(25) && read(26) && read(7), "{:?}", inspection.facts);
+}

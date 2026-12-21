@@ -22,10 +22,32 @@ impl CommandRunner for RunnerSpy {
     }
 }
 
-fn runner(setting: &str, rex: &str) -> RunnerSpy {
+fn settings(held: &str) -> String {
+    format!(
+        concat!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+            "<plist version=\"1.0\">\n",
+            "<dict>\n",
+            "\t<key>rex.window.width</key>\n",
+            "\t<integer>800</integer>\n",
+            "{}",
+            "</dict>\n",
+            "</plist>\n"
+        ),
+        held
+    )
+}
+
+fn naming(value: &str) -> String {
+    settings(&format!(
+        "\t<key>rex.agents.names-sessions</key>\n\t{value}\n"
+    ))
+}
+
+fn runner(value: &str, rex: &str) -> RunnerSpy {
     RunnerSpy {
         runs: RefCell::new(vec![]),
-        setting: Ok(setting.to_string()),
+        setting: Ok(naming(value)),
         rex: Ok(rex.to_string()),
     }
 }
@@ -40,7 +62,7 @@ fn make_sut(runner: &RunnerSpy) -> RexSessionStart<'_> {
 
 #[test]
 fn asks_rex_for_the_agents_text_with_session_naming_on() {
-    let runner = runner("1\n", "You are in Rex.\n");
+    let runner = runner("<true/>", "You are in Rex.\n");
     let sut = make_sut(&runner);
 
     let text = sut.text("omp");
@@ -49,12 +71,7 @@ fn asks_rex_for_the_agents_text_with_session_naming_on() {
     assert_eq!(
         *runner.runs.borrow(),
         vec![
-            vec![
-                "defaults",
-                "read",
-                "com.superlogical.rex",
-                "rex.agents.names-sessions"
-            ],
+            vec!["defaults", "export", "com.superlogical.rex", "-"],
             vec![
                 "rex",
                 "__internal",
@@ -73,7 +90,7 @@ fn rex_run(runner: &RunnerSpy) -> Vec<String> {
 
 #[test]
 fn asks_rex_with_session_naming_off_when_the_rex_app_has_it_off() {
-    let runner = runner("0\n", "You are in Rex.\n");
+    let runner = runner("<false/>", "You are in Rex.\n");
     let sut = make_sut(&runner);
 
     let _ = sut.text("omp");
@@ -86,13 +103,7 @@ fn asks_rex_with_session_naming_off_when_the_rex_app_has_it_off() {
 
 #[test]
 fn leaves_session_naming_to_rex_when_the_rex_app_setting_cannot_be_read() {
-    for setting in [
-        Err(SourceFailure {
-            kind: FailureKind::Refused,
-            message: "defaults: does not exist".to_string(),
-        }),
-        Ok("maybe\n".to_string()),
-    ] {
+    for setting in [Ok(settings("")), Ok(naming("<string>maybe</string>"))] {
         let runner = RunnerSpy {
             setting,
             ..runner("", "You are in Rex.\n")
@@ -110,8 +121,35 @@ fn leaves_session_naming_to_rex_when_the_rex_app_setting_cannot_be_read() {
 }
 
 #[test]
+fn a_rex_app_setting_defaults_cannot_read_is_a_failure_saying_why_and_runs_no_rex() {
+    let runner = RunnerSpy {
+        setting: Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "defaults: No such file or directory (os error 2)".to_string(),
+        }),
+        ..runner("", "You are in Rex.\n")
+    };
+    let sut = make_sut(&runner);
+
+    let text = sut.text("omp");
+
+    assert_eq!(
+        text,
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: concat!(
+                "the Rex app's session naming setting cannot be read: ",
+                "defaults: No such file or directory (os error 2)"
+            )
+            .to_string(),
+        })
+    );
+    assert_eq!(runner.runs.borrow().len(), 1);
+}
+
+#[test]
 fn runs_the_rex_in_rex_bin_dir() {
-    let runner = runner("1\n", "You are in Rex.\n");
+    let runner = runner("<true/>", "You are in Rex.\n");
     let sut = RexSessionStart {
         bin_dir: Some(OsStr::new("/Applications/Rex/bin")),
         ..make_sut(&runner)
@@ -127,7 +165,7 @@ fn runs_the_rex_in_rex_bin_dir() {
 fn fails_unavailable_without_running_rex_when_rex_bin_dir_is_not_text() {
     use std::os::unix::ffi::OsStrExt;
 
-    let runner = runner("1\n", "You are in Rex.\n");
+    let runner = runner("<true/>", "You are in Rex.\n");
     let sut = RexSessionStart {
         bin_dir: Some(OsStr::from_bytes(b"/Rex/\xffbin")),
         ..make_sut(&runner)
@@ -143,7 +181,7 @@ fn fails_unavailable_without_running_rex_when_rex_bin_dir_is_not_text() {
 #[test]
 fn outside_rex_gives_no_text_and_runs_nothing() {
     for block in [None, Some(OsStr::new(""))] {
-        let runner = runner("1\n", "You are in Rex.\n");
+        let runner = runner("<true/>", "You are in Rex.\n");
         let sut = RexSessionStart {
             block,
             ..make_sut(&runner)
@@ -164,7 +202,7 @@ fn rex_that_fails_gives_its_failure() {
     };
     let runner = RunnerSpy {
         rex: Err(refused.clone()),
-        ..runner("1\n", "")
+        ..runner("<true/>", "")
     };
     let sut = make_sut(&runner);
 
@@ -173,7 +211,7 @@ fn rex_that_fails_gives_its_failure() {
 
 #[test]
 fn rex_that_prints_nothing_but_blanks_is_unreadable() {
-    let runner = runner("1\n", " \n\t\n");
+    let runner = runner("<true/>", " \n\t\n");
     let sut = make_sut(&runner);
 
     let failure = sut.text("omp").unwrap_err();

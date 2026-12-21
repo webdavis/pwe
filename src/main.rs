@@ -25,6 +25,7 @@ mod process_command_conversation;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
+mod rex_session_naming;
 mod rex_session_start;
 mod service_command;
 mod service_state_fact_gatherer;

@@ -36,17 +36,17 @@ use std::time::{Duration, SystemTime};
 const JOURNAL_READ_AT_MOST: Duration = Duration::from_secs(1);
 const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(15);
 
-pub type StartFileChangeTrigger =
-    dyn Fn(Option<&Path>, Duration) -> Box<dyn InspectionTrigger> + Sync;
-pub type StartIntervalTrigger = dyn Fn(Duration) -> Box<dyn InspectionTrigger> + Sync;
+pub type StartFileChangeTrigger<'a> =
+    dyn Fn(Option<&Path>, Duration) -> Box<dyn InspectionTrigger> + Sync + 'a;
+pub type StartIntervalTrigger<'a> = dyn Fn(Duration) -> Box<dyn InspectionTrigger> + Sync + 'a;
 
 pub struct CompositionRoot<'a> {
     pub runner: &'a (dyn CommandRunner + Sync),
     pub reader: &'a (dyn FileReader + Sync),
     pub current_time: &'a (dyn Fn() -> SystemTime + Sync),
     pub log: &'a (dyn InspectionFailureLog + Sync),
-    pub file_change_trigger: &'a StartFileChangeTrigger,
-    pub interval_trigger: &'a StartIntervalTrigger,
+    pub file_change_trigger: &'a StartFileChangeTrigger<'a>,
+    pub interval_trigger: &'a StartIntervalTrigger<'a>,
     pub pwe: Option<PathBuf>,
     pub home: Option<PathBuf>,
     pub folder: String,

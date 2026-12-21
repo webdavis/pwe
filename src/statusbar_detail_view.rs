@@ -4,7 +4,8 @@ mod tests;
 use crate::agent_view::{age, shown_folder, state_detail};
 use crate::printable::printable;
 use crate::statusbar::badge::foreground;
-use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, SECONDARY, UNAVAILABLE};
+use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, RAM, SECONDARY, UNAVAILABLE};
+use crate::statusbar::machine::{amount, machine};
 use crate::statusbar::pieces::number;
 use crate::statusbar::provider::{CLAUDE, CODEX, Provider, account};
 use crate::statusbar::states::{is_stale, usage_mark, wait_mark};
@@ -27,6 +28,7 @@ pub fn statusbar_detail_view(
     lines.extend(waiting(agents, now, home));
     lines.extend(done(agents, now, home));
     lines.extend(providers(facts, now));
+    lines.extend(this_machine(facts));
     lines.join("\n")
 }
 
@@ -108,13 +110,49 @@ fn window(quota: &EnvironmentFact, used: f64, now: SystemTime) -> String {
         let read = format!("stale, last read {} ago", age(now, quota.observed));
         return item(&percent, UNAVAILABLE, &name, &read);
     }
-    item(
-        &percent,
-        usage_mark(used).map_or(FIGURE, |mark| mark.colour),
+    percent_item(
+        used,
         &name,
         &resets_at
             .map(|resets_at| format!("resets in {}", age(resets_at, now)))
             .unwrap_or_default(),
+    )
+}
+
+fn this_machine(facts: &[EnvironmentFact]) -> Vec<String> {
+    let share = |name: &str, key: &str| {
+        let fact = machine(facts, key)?;
+        let used = number(fact, "used_bytes")?;
+        let total = number(fact, "total_bytes")?;
+        let words = format!("{} of {} used", amount(used), amount(total));
+        Some(percent_item(used / total * 100.0, name, &words))
+    };
+    let load = || {
+        let load = machine(facts, "machine.load")?;
+        let one_minute = number(load, "one_minute")?;
+        let cores = number(load, "cores")?;
+        let words = format!("{one_minute} on {cores} cores");
+        Some(percent_item(one_minute / cores * 100.0, "load", &words))
+    };
+    section(
+        paint("Machine", RAM),
+        [
+            share("memory", "machine.memory"),
+            share("swap", "machine.swap"),
+            share("disk", "machine.storage"),
+            load(),
+        ]
+        .into_iter()
+        .flatten(),
+    )
+}
+
+fn percent_item(percent: f64, name: &str, words: &str) -> String {
+    item(
+        &format!("{}%", percent.round()),
+        usage_mark(percent).map_or(FIGURE, |mark| mark.colour),
+        name,
+        words,
     )
 }
 

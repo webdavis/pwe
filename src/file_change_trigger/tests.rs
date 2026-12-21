@@ -79,3 +79,12 @@ fn a_folder_it_cannot_make_is_a_failure_that_names_the_folder() {
         "{failure:?}"
     );
 }
+
+#[test]
+fn no_folder_to_watch_is_a_failure() {
+    let failure = FileChangeTrigger::watching(None)
+        .err()
+        .map(|failure| failure.to_string());
+
+    assert_eq!(failure.as_deref(), Some("no folder to watch"));
+}

@@ -87,7 +87,11 @@ impl FactStore for SQLiteFactStore {
 
     fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
         let connection = self.connection()?;
-        let transaction = connection.unchecked_transaction().map_err(complaint)?;
+        let transaction = rusqlite::Transaction::new_unchecked(
+            connection,
+            rusqlite::TransactionBehavior::Immediate,
+        )
+        .map_err(complaint)?;
         for change in &changes(newest(&transaction)?) {
             match change {
                 FactChange::Began(fact) => {

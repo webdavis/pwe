@@ -177,3 +177,23 @@ fn insert_decides_its_changes_from_the_newest_saved_facts() {
         vec![saved("git.branch", "feat", 2_000, 2_000)]
     );
 }
+
+#[test]
+fn no_other_program_can_save_while_insert_decides_its_changes() {
+    let folder = std::env::temp_dir().join(format!("pwe-one-writer-{}", std::process::id()));
+    let path = folder.join("environment.sqlite");
+    let sut = SQLiteFactStore::at(Some(path.clone()));
+    let _ = inserting(&sut, &[]);
+    let other = Connection::open(&path).expect("a second connection");
+    let _ = other.busy_timeout(Duration::ZERO);
+    let refused = RefCell::new(None);
+
+    let inserted = sut.insert(&|_| {
+        refused.replace(Some(other.execute_batch("BEGIN IMMEDIATE").is_err()));
+        vec![]
+    });
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(refused.into_inner(), Some(true));
+}

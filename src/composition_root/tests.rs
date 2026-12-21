@@ -350,6 +350,28 @@ fn env_list_fetch_remote_asks_github_itself_and_saves_what_it_got() {
 }
 
 #[test]
+fn env_list_fetch_remote_shows_no_old_pull_requests_when_github_fails() {
+    let outside = Outside::new("env-fetch-remote-fails");
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+    outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+    outside.runner.answers("gh", Err("gh: no network"));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+
+    assert!(
+        !fetched.output.contains(PULL_REQUEST_TITLE),
+        "{}",
+        fetched.output
+    );
+    assert!(
+        fetched.error.contains("gh: no network"),
+        "{}",
+        fetched.error
+    );
+    assert_eq!(fetched.exit_code, 1);
+}
+
+#[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");
     let journal = outside

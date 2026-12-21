@@ -18,11 +18,11 @@ The environment core and the agent core do not use each other.
 
 - `EnvironmentFact` is one thing that is true about the environment: its identity, its value, and when it was observed.
 - `FactValue` is text, a number, or named pieces that are each a value, such as the bytes of memory used and in all. pwe reports the plain numbers; how to show them is the choice of whatever shows them.
-- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, this machine, or one session of a harness. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
+- `FactIdentity` says which fact it is: the subject it is about, and its key. A `Subject` is a folder, this machine, one session of a harness, or an account with an AI provider. A subagent is a session of its own, with facts that name it and the session that started it. In JSON a subject names its `type` and then the parts that type has, so a reader that meets a type it does not know can tell that it does not know it.
 - `<EnvironmentInspector>` answers with facts. `inspect()` is its only method and returns an `Inspection`: the facts, and each failure that kept a fact from being read. A failure carries the identity of the fact it could not read, so a reader can show that fact as unknown instead of showing nothing. A failure that is about no one fact, such as saved facts that could not be read, carries only its message. Everything that wants facts asks one, and never learns where they came from.
 - `<EnvironmentClient>` reaches one outside source. `fetch()` returns that source's raw answer; what to ask is fixed when the client is built.
 - `<EnvironmentFactMapper>` is one question, such as the current git branch, in one file: what to ask, `names()`, the one fact it answers with if there is one, and `map()`, from the raw answer to an `Inspection`. Nothing else learns the shape of a tool's output.
-- `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `HTTPEnvironmentClient` makes one request through `<HTTPClient>`. `JournalEnvironmentClient` reads every journal in a folder through `<FileReader>` and returns the whole lines it has not returned before. A line still being written waits for the next fetch. When one journal cannot be read, the fetch fails and names it, and no line of the others is passed over.
+- `CommandEnvironmentClient` runs one command through `<CommandRunner>`. `JournalEnvironmentClient` reads every journal in a folder through `<FileReader>` and returns the whole lines it has not returned before. A line still being written waits for the next fetch. When one journal cannot be read, the fetch fails and names it, and no line of the others is passed over.
 - `encode()` is a plain function from an `Inspection` to JSON, and `encode_history()` from saved facts to JSON. `encode_value()` and `decode_value()` write and read one value, which is how the store keeps it.
 - `SavedFact` is a value a fact held: its identity, the value, since when, and when it was last observed.
 - `<FactStore>` keeps saved facts. `retrieve()` returns the newest for each identity. `insert()` takes changes: a value that began, or a saved value observed again. `<FactHistory>` returns the saved facts since a given time.
@@ -41,7 +41,7 @@ Six inspectors implement `<EnvironmentInspector>`:
 
 The last four hold other inspectors, so `main.rs` decides when each source is used by how it nests them. A source is asked first and the saved copy is only the fallback.
 
-The core reads the time only through `<Clock>`, and reaches the machine only through `<CommandRunner>`, `<HTTPClient>` and `<FileReader>`.
+The core reads the time only through `<Clock>`, and reaches the machine only through `<CommandRunner>` and `<FileReader>`.
 
 ## Machine facts
 
@@ -58,7 +58,7 @@ The commands are macOS's. On another system each is reported as a failure that n
 
 ## The program
 
-- **Machine**: `ProcessCommandRunner`, `SystemHTTPClient`, `LocalFileReader`, `SystemClock`, `IntervalPause` and `StderrWatchLog` implement the core's machine traits. They hold no rules.
+- **Machine**: `ProcessCommandRunner`, `LocalFileReader`, `SystemClock`, `IntervalPause` and `StderrWatchLog` implement the core's machine traits. They hold no rules.
 - **Store**: `SQLiteFactStore` implements `<FactStore>` and `<FactHistory>` over one table, in `~/.local/state/pwe/environment.sqlite`. It opens the file the first time it is asked, so a command that reads no facts makes no file. It holds no rules: what counts as a change is decided by `SavingEnvironmentInspector`.
 - **Command line**: `EnvCommand` implements `<Command>`. It holds one `<EnvironmentInspector>` for `pwe env list` and one `<FactHistory>` for `pwe env history`, which prints every value each fact has held, oldest first. JSON is printed only when asked for with `--output json`; the listing for a person is not built, so `pwe env list` or `pwe env history` alone is a usage failure that names the flag.
 - **`main.rs`**: builds the real types and hands them to each other.
@@ -74,6 +74,8 @@ An agent program is the only thing that knows what its agents are doing, so it s
 1. A small piece of pwe runs inside the harness: an extension for omp, hooks for Claude Code and Codex.
 2. On each event, such as a turn starting or a tool call ending, it appends one line of JSON to a journal file. Each session has its own journal. Each line carries the format's version, a running number, the time, the harness, the session and the harness's own name for the event. The time never repeats within a journal, so two events are never taken for one.
 3. `JournalEnvironmentClient` reads the new lines. The harness's fact mapper maps each line, on its own, to the facts it establishes, each with the time the harness observed it. `OmpEventFactMapper` reads `agent.state` (`idle`, `working`, `ended`), `agent.folder`, `agent.name`, `agent.parent` and `agent.tool_call` (the call, its tool, its command and whether it is running, finished or failed). A line it cannot read, an event it does not know and a gap in the running numbers are each reported.
+
+   A `usage` event is what the harness knows of an account's limits. It becomes facts about `Subject::Account`: `quota.plan`, and for each window `quota.<window>` or `quota.<window>.<tier>` with `used_percent`, `duration_ms` and, where known, `resets_at_ms`. When the session uses that account, it also becomes the session's `agent.account`. The harness asks the provider with its own sign-in, so pwe holds no credential and makes no request.
 4. `SavingEnvironmentInspector` saves them.
 
 The newest saved fact for a key is what is true now. The earlier ones are the history.
@@ -99,6 +101,7 @@ pwe and a tool share two formats, and nothing else: the fact, as JSON, and the j
 
 | Idea | Why |
 | --- | --- |
+| pwe asking an AI provider for usage itself | It would have to read the harness's saved sign-in and call the provider as the harness. The harness already does both, so it reports what it learns. The cost: usage is only as fresh as the last harness session. |
 | Working out afterwards which agent made a git change, from git's logs and the harness's session files | It guesses. Over 15 days it named the wrong session for 287 of 2,169 changes it called certain. |
 | A confidence label on each fact | A fact reported by the thing that acted needs none. |
 | Reading a harness's session files | They are written for the harness, change without notice, and are read after the fact. |

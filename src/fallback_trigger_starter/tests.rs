@@ -47,3 +47,23 @@ fn start_returns_the_primary_trigger_when_it_starts_and_starts_no_other() {
     assert_eq!(fallbacks.get(), 0);
     assert_eq!(log.written.into_inner(), Vec::<String>::new());
 }
+
+#[test]
+fn start_logs_why_the_primary_trigger_could_not_start_and_returns_the_fallback() {
+    let log = LogSpy {
+        written: RefCell::new(vec![]),
+    };
+    let sut = FallbackTriggerStarter {
+        primary: &|| Err("cannot watch /journal: no such folder".into()),
+        fallback: &|| Box::new(TriggerStub { fires: false }),
+        log: &log,
+    };
+
+    let trigger = sut.start();
+
+    assert!(!trigger.fired());
+    assert_eq!(
+        log.written.into_inner(),
+        vec!["cannot watch /journal: no such folder"]
+    );
+}

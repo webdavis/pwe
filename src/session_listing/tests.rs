@@ -295,3 +295,35 @@ fn the_error_of_an_earlier_run_is_not_the_error_of_this_one() {
     );
     assert_eq!(agents[0].state, State::Error { message: None });
 }
+
+fn with_numbers(fact: SavedFact, pieces: &[(&str, f64)]) -> SavedFact {
+    SavedFact {
+        value: FactValue::Pieces(
+            pieces
+                .iter()
+                .map(|(name, number)| (name.to_string(), FactValue::Number(*number)))
+                .collect(),
+        ),
+        ..fact
+    }
+}
+
+#[test]
+fn reports_missed_after_the_last_said_state_make_the_agent_unknown_with_the_reason() {
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+            with_numbers(
+                saved("01a2", "journal.hole", "", ago(10)),
+                &[("first", 3.0), ("last", 4.0), ("revealed_ms", 5.0)],
+            ),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (unknown("reports 3 to 4 were not received"), ago(10))
+    );
+}

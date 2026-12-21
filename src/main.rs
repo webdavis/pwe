@@ -1,6 +1,7 @@
 mod agent_command;
 mod agent_view;
 mod command;
+mod composition_root;
 mod env_command;
 mod printable;
 mod process_command_runner;
@@ -9,65 +10,21 @@ mod rex_config;
 mod sqlite_fact_store;
 mod system_clock;
 
-use agent_command::AgentCommand;
-use command::Commands;
-use env_command::EnvCommand;
-use environment::{
-    CommandEnvironmentClient, CompositeEnvironmentInspector, ExternalEnvironmentInspector,
-    SavingEnvironmentInspector, Subject, git_branch_fact_mapper,
-};
+use composition_root::CompositionRoot;
 use process_command_runner::ProcessCommandRunner;
-use rex_command::RexCommand;
-use rex_config::EmbeddedRexConfig;
-use sqlite_fact_store::SQLiteFactStore;
 use std::process::ExitCode;
-use std::time::SystemTime;
 use system_clock::SystemClock;
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let pwe = std::env::current_exe().ok();
-    let home = std::env::home_dir();
-    let rex = RexCommand {
-        config: &EmbeddedRexConfig,
-        pwe: pwe.as_deref(),
-    };
-    let list = || agent::list(&[], &[], SystemTime::now());
-    let agents = AgentCommand {
-        list: &list,
-        home: home.as_deref(),
-    };
-    let runner = ProcessCommandRunner;
-    let clock = SystemClock;
-    let branch_client = CommandEnvironmentClient {
-        runner: &runner,
-        command: git_branch_fact_mapper::COMMAND,
-    };
-    let branch = ExternalEnvironmentInspector {
-        client: &branch_client,
-        subject: Subject::Folder {
-            path: std::env::current_dir()
-                .map(|folder| folder.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-        },
-        key: git_branch_fact_mapper::KEY,
-        map: git_branch_fact_mapper::map,
-        clock: &clock,
-    };
-    let environment = CompositeEnvironmentInspector {
-        inspectors: &[&branch],
-    };
-    let facts = SQLiteFactStore::at(
-        home.as_deref()
-            .map(|home| home.join(".local/state/pwe/environment.sqlite")),
-    );
-    let saving = SavingEnvironmentInspector {
-        inner: &environment,
-        store: &facts,
-    };
-    let env = EnvCommand { inspector: &saving };
-    let answer = Commands {
-        nouns: &[&rex, &agents, &env],
+    let answer = CompositionRoot {
+        runner: &ProcessCommandRunner,
+        clock: &SystemClock,
+        pwe: std::env::current_exe().ok(),
+        home: std::env::home_dir(),
+        folder: std::env::current_dir()
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .unwrap_or_default(),
     }
     .run(&arguments);
     print!("{}", answer.output);

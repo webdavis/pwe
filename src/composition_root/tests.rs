@@ -1,0 +1,128 @@
+use super::CompositionRoot;
+use crate::command::Answer;
+use environment::{Clock, CommandRunner};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
+
+struct RunnerStub {
+    answers: Mutex<HashMap<&'static str, Result<String, String>>>,
+}
+
+impl RunnerStub {
+    fn answers(&self, program: &'static str, answer: Result<&str, &str>) {
+        let answer = answer.map(str::to_string).map_err(str::to_string);
+        self.answers.lock().unwrap().insert(program, answer);
+    }
+}
+
+impl CommandRunner for RunnerStub {
+    fn run(&self, words: &[&str]) -> Result<String, String> {
+        self.answers
+            .lock()
+            .unwrap()
+            .get(words[0])
+            .cloned()
+            .unwrap_or_else(|| Err(format!("{}: not installed", words[0])))
+    }
+}
+
+struct ClockStub;
+
+impl Clock for ClockStub {
+    fn now(&self) -> SystemTime {
+        now()
+    }
+}
+
+struct Outside {
+    runner: RunnerStub,
+    state: Option<PathBuf>,
+}
+
+impl Outside {
+    fn new(test: &str) -> Self {
+        let state = std::env::temp_dir().join(format!("pwe-{}-{test}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&state);
+        Self {
+            runner: RunnerStub {
+                answers: Mutex::new(HashMap::new()),
+            },
+            state: Some(state),
+        }
+    }
+
+    fn run(&self, words: &[&str]) -> Answer {
+        let arguments: Vec<String> = words.iter().map(|word| word.to_string()).collect();
+        CompositionRoot {
+            runner: &self.runner,
+            clock: &ClockStub,
+            pwe: None,
+            home: self.state.clone(),
+            folder: "/work".to_string(),
+        }
+        .run(&arguments)
+    }
+}
+
+impl Drop for Outside {
+    fn drop(&mut self) {
+        if let Some(state) = &self.state {
+            let _ = std::fs::remove_dir_all(state);
+        }
+    }
+}
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_765_670_500)
+}
+
+const BRANCH_MAIN: &str = concat!(
+    r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"main","#,
+    r#""observed_ms":1765670500000}"#
+);
+
+#[test]
+fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
+    let mut outside = Outside::new("list-cannot-save");
+    outside.state = None;
+    outside.runner.answers("git", Ok("main\n"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(listed.output.contains(BRANCH_MAIN), "{}", listed.output);
+    assert!(
+        listed
+            .error
+            .contains("pwe: git.branch: not saved: saved facts: no folder to keep them in\n"),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}
+
+#[test]
+fn rex_get_config_prints_the_config_rex_loads() {
+    let outside = Outside::new("rex-config");
+
+    let config = outside.run(&["rex", "get", "config"]);
+
+    assert!(
+        config
+            .output
+            .ends_with(include_str!("../../rex/config.lua")),
+        "{}",
+        config.output
+    );
+    assert_eq!(config.exit_code, 0);
+}
+
+#[test]
+fn agent_list_lists_no_agents_when_nothing_has_reported() {
+    let outside = Outside::new("agents-none");
+
+    let listed = outside.run(&["agent", "list"]);
+
+    assert_eq!(listed, Answer::success(String::new()));
+}

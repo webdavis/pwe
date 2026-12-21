@@ -38,3 +38,16 @@ fn the_kept_process_of_the_service_is_checked_under_its_process_state() {
         ))
     );
 }
+
+#[test]
+fn a_kept_process_that_cannot_be_understood_gives_nothing_to_check() {
+    for value in [
+        FactValue::Text("777".to_string()),
+        FactValue::Pieces(BTreeMap::from([(
+            "pid".to_string(),
+            FactValue::Number(777.0),
+        )])),
+    ] {
+        assert_eq!(process_to_check(&kept(value)), None);
+    }
+}

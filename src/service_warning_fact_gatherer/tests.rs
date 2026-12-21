@@ -92,3 +92,17 @@ fn pull_requests_not_refreshed_in_five_minutes_while_the_service_runs_are_a_fail
         assert_eq!(gather(facts).1, ["git.branch: not a repository", failure],);
     }
 }
+
+#[test]
+fn nothing_is_added_while_the_service_runs_and_pull_requests_were_refreshed_in_five_minutes() {
+    let facts = vec![
+        machine("service.state", "running", now()),
+        machine(
+            "github.refreshed",
+            "ok",
+            now() - Duration::from_secs(5 * 60),
+        ),
+    ];
+
+    assert_eq!(gather(facts).1, ["git.branch: not a repository"]);
+}

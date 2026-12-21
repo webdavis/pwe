@@ -468,3 +468,19 @@ fn a_hole_reported_without_its_pieces_leaves_the_state_known() {
     ]);
     assert_eq!(agents[0].state, State::Working);
 }
+
+#[test]
+fn a_state_reported_as_pieces_is_a_state_pwe_does_not_know() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        with_pieces(
+            saved("01a2", "agent.state", "", ago(30)),
+            &[("state", "idle")],
+        ),
+    ]);
+    assert_eq!(
+        agents[0].state,
+        unknown("reported a state pwe does not know: ")
+    );
+}

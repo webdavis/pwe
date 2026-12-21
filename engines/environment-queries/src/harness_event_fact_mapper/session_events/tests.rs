@@ -1,6 +1,7 @@
 use crate::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -85,7 +86,7 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
 #[test]
 fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at_shutdown() {
     let lines = line(2, 6_000, "01a2", r#""event":"agent_start""#)
-        + &line(3, 7_000, "01a2", r#""event":"agent_end""#)
+        + &line(3, 7_000, "01a2", r#""event":"agent_end","outcome":"done""#)
         + &line(4, 8_000, "01a2", r#""event":"session_shutdown""#);
 
     assert_eq!(
@@ -165,5 +166,127 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
     assert_eq!(
         format!("{}\n", environment_json::encode(&inspection)),
         include_str!("../../../../../contract/omp-events-facts.json")
+    );
+}
+
+#[test]
+fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wait_began() {
+    let lines = line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_2","tool":"bash""#,
+    ) + &line(
+        3,
+        6_100,
+        "01a2",
+        r#""event":"user_wait_start","reason":"plan_review""#,
+    );
+
+    assert_eq!(
+        map(&lines).facts,
+        vec![
+            fact("01a2", "agent.state", text("blocked"), 6_000),
+            fact(
+                "01a2",
+                "agent.wait",
+                pieces(&[
+                    ("call", "toolu_2"),
+                    ("reason", "approval"),
+                    ("tool", "bash")
+                ]),
+                6_000
+            ),
+            fact("01a2", "agent.state", text("blocked"), 6_100),
+            fact(
+                "01a2",
+                "agent.wait",
+                pieces(&[("reason", "plan_review")]),
+                6_100
+            ),
+        ]
+    );
+}
+
+#[test]
+fn an_agent_is_working_again_when_its_wait_on_the_user_ends() {
+    let lines = line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"question","call":"toolu_3","tool":"ask""#,
+    ) + &line(
+        3,
+        6_500,
+        "01a2",
+        r#""event":"user_wait_end","reason":"question","call":"toolu_3","tool":"ask""#,
+    );
+
+    assert_eq!(
+        map(&lines).facts[2..],
+        [fact("01a2", "agent.state", text("working"), 6_500)]
+    );
+}
+
+#[test]
+fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
+    let inspection = map(&line(
+        3,
+        7_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"error","error":"529 overloaded""#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            fact("01a2", "agent.state", text("error"), 7_000),
+            fact("01a2", "agent.error", text("529 overloaded"), 7_000),
+        ]
+    );
+}
+
+#[test]
+fn an_agent_whose_run_was_aborted_is_idle() {
+    let inspection = map(&line(
+        3,
+        7_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"aborted""#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![fact("01a2", "agent.state", text("idle"), 7_000)]
+    );
+}
+
+#[test]
+fn an_agent_end_without_an_outcome_it_knows_is_reported_by_its_outcome() {
+    let lines = line(3, 7_000, "01a2", r#""event":"agent_end""#)
+        + &line(
+            4,
+            7_100,
+            "01a2",
+            r#""event":"agent_end","outcome":"paused""#,
+        );
+
+    let inspection = map(&lines);
+
+    assert_eq!(inspection.facts, vec![]);
+    assert_eq!(
+        inspection.failures,
+        vec![
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "journal: unknown outcome \"\" of agent_end".to_string(),
+            },
+            InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "journal: unknown outcome \"paused\" of agent_end".to_string(),
+            },
+        ]
     );
 }

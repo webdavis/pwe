@@ -13,6 +13,20 @@ pub fn agent_view(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Str
     table(&rows)
 }
 
+pub fn agent_history_view(story: &[Agent], now: SystemTime) -> String {
+    let rows: Vec<[String; 3]> = story
+        .iter()
+        .map(|entry| {
+            [
+                state_word(&entry.state).to_string(),
+                age(now, entry.since),
+                printable(&state_detail(&entry.state).unwrap_or_default()),
+            ]
+        })
+        .collect();
+    table(&rows)
+}
+
 fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS] {
     [
         state_word(&agent.state).to_string(),

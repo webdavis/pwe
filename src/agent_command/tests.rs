@@ -1,8 +1,8 @@
 use super::AgentCommand;
-use crate::command::Command;
+use crate::command::{Answer, Command};
 use agent::{Agent, State};
 use std::path::PathBuf;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 fn one_agent() -> (Vec<Agent>, Vec<String>) {
     (
@@ -27,6 +27,7 @@ fn epoch() -> SystemTime {
 fn listing<'a>(list: &'a dyn Fn() -> (Vec<Agent>, Vec<String>)) -> AgentCommand<'a> {
     AgentCommand {
         list,
+        history: &|_, _, _| (vec![], vec![]),
         current_time: &epoch,
         home: None,
     }
@@ -100,4 +101,63 @@ fn control_characters_in_a_failure_are_not_printed() {
     let agents = listing(&list);
     let answer = agents.run(&["list"]).unwrap();
     assert_eq!(answer.error, "pwe: codex: bad ]0;titlefile\n");
+}
+
+fn two_hours_in() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(7_200)
+}
+
+fn entry(state: State, second: u64) -> Agent {
+    Agent::new(
+        "omp".to_string(),
+        "01a2".to_string(),
+        state,
+        SystemTime::UNIX_EPOCH + Duration::from_secs(second),
+    )
+}
+
+#[test]
+fn history_shows_each_state_of_the_session_oldest_first_with_its_age_and_detail() {
+    let history = |session: &str, _: SystemTime, _: SystemTime| {
+        let told = match session {
+            "01a2" => vec![
+                entry(State::Working, 0),
+                entry(
+                    State::Blocked {
+                        reason: Some("approval".to_string()),
+                        tool: Some("bash".to_string()),
+                    },
+                    7_110,
+                ),
+                entry(
+                    State::Unknown {
+                        reason: "reports 3 to 4 were not received".to_string(),
+                    },
+                    7_170,
+                ),
+            ],
+            _ => vec![],
+        };
+        (told, vec![])
+    };
+    let agents = AgentCommand {
+        list: &one_agent,
+        history: &history,
+        current_time: &two_hours_in,
+        home: None,
+    };
+
+    let answer = agents.run(&["history", "01a2"]).unwrap();
+
+    assert_eq!(
+        answer,
+        Answer::success(
+            concat!(
+                "working  2h\n",
+                "blocked  1m   waits for approval of bash\n",
+                "unknown  30s  reports 3 to 4 were not received\n"
+            )
+            .to_string()
+        )
+    );
 }

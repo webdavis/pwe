@@ -150,6 +150,7 @@ impl CompositionRoot<'_> {
         };
         let agents = AgentCommand {
             list: &list,
+            history: &|_, _, _| (vec![], vec![]),
             current_time,
             home,
         };

@@ -100,7 +100,7 @@ load_paste()
 foreground = "omp"
 process_failure = "block_not_found: no such block"
 
-paste()
+local learned, unknown = pcall(paste)
 
 expect(
   "the paste that cannot learn what runs in the pane asks Rex for its own paste",
@@ -108,6 +108,8 @@ expect(
   "pane.paste"
 )
 expect("the paste that cannot learn what runs in the pane asks Rex for nothing more", #queued + #sent, 1)
+expect("the paste that cannot learn what runs in the pane raises", learned, false)
+expect("the raised failure is what Rex said", unknown, "block_not_found: no such block")
 
 load_paste()
 foreground = "omp"

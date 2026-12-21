@@ -1,7 +1,7 @@
 use super::MachineMemoryEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::SystemTime;
@@ -68,6 +68,7 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_memory_of_this_machine()
             facts: vec![],
             failures: vec![InspectionFailure {
                 identity: Some(memory()),
+                kind: FailureKind::Unreadable,
                 message: "memory_pressure: unreadable answer".to_string(),
             }],
         }

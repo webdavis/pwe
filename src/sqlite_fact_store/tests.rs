@@ -1,6 +1,7 @@
 use super::{SQLiteFactStore, prepared};
 use environment::{
-    EnvironmentFact, FactChange, FactIdentity, FactStore, FactValue, SavedFact, Subject,
+    EnvironmentFact, FactChange, FactIdentity, FactStore, FactValue, FailureKind, SavedFact,
+    SourceFailure, Subject,
 };
 use rusqlite::Connection;
 use std::cell::{OnceCell, RefCell};
@@ -125,9 +126,12 @@ fn only_the_newest_saved_fact_of_each_identity_is_retrieved() {
 }
 
 #[test]
-fn a_store_with_nowhere_to_keep_facts_says_so_each_time_it_is_asked() {
+fn a_store_with_nowhere_to_keep_facts_is_unavailable_each_time_it_is_asked() {
     let sut = SQLiteFactStore::at(None);
-    let nowhere = "saved facts: no folder to keep them in".to_string();
+    let nowhere = SourceFailure {
+        kind: FailureKind::Unavailable,
+        message: "saved facts: no folder to keep them in".to_string(),
+    };
 
     assert_eq!(sut.retrieve(), Err(nowhere.clone()));
     assert_eq!(
@@ -152,7 +156,7 @@ fn facts_kept_in_a_folder_that_did_not_exist_are_there_for_the_next_store() {
     assert_eq!(retrieved, Ok(vec![saved("git.branch", "main", 7, 7)]));
 }
 
-fn inserting(sut: &SQLiteFactStore, changes: &[FactChange]) -> Result<(), String> {
+fn inserting(sut: &SQLiteFactStore, changes: &[FactChange]) -> Result<(), SourceFailure> {
     sut.insert(&|_| changes.to_vec())
 }
 
@@ -223,6 +227,20 @@ fn the_history_since_a_time_is_every_saved_fact_last_observed_from_then_on_oldes
             saved("git.branch", "feat", 6_000, 6_000),
         ])
     );
+}
+
+#[test]
+fn a_saved_fact_that_cannot_be_understood_is_unreadable() {
+    let sut = make_sut();
+    let _ = sut.connection().unwrap().execute(
+        "INSERT INTO saved_facts (subject, key, value, since_ms, observed_ms)
+         VALUES ('{\"type\":\"nowhere\"}', 'git.branch', '\"main\"', 1, 1)",
+        [],
+    );
+
+    let failure = sut.retrieve().unwrap_err();
+
+    assert_eq!(failure.kind, FailureKind::Unreadable);
 }
 
 #[test]

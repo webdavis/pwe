@@ -1,3 +1,5 @@
+use crate::SourceFailure;
+
 pub trait CommandRunner {
-    fn run(&self, words: &[&str]) -> Result<String, String>;
+    fn run(&self, words: &[&str]) -> Result<String, SourceFailure>;
 }

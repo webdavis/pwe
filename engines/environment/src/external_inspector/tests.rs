@@ -1,18 +1,18 @@
 use super::ExternalEnvironmentInspector;
 use crate::{
     Clock, EnvironmentClient, EnvironmentFact, EnvironmentFactMapper, EnvironmentInspector,
-    FactIdentity, FactValue, Inspection, InspectionFailure, Subject,
+    FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure, SourceFailure, Subject,
 };
 use std::cell::Cell;
 use std::time::{Duration, SystemTime};
 
 struct ClientSpy {
     fetches: Cell<u32>,
-    answer: Result<String, String>,
+    answer: Result<String, SourceFailure>,
 }
 
 impl EnvironmentClient for ClientSpy {
-    fn fetch(&self) -> Result<String, String> {
+    fn fetch(&self) -> Result<String, SourceFailure> {
         self.fetches.set(self.fetches.get() + 1);
         self.answer.clone()
     }
@@ -60,6 +60,7 @@ fn mapped(text: &str, observed: SystemTime) -> Inspection {
         }],
         failures: vec![InspectionFailure {
             identity: None,
+            kind: FailureKind::Unreadable,
             message: format!("half of {text} was unreadable"),
         }],
     }
@@ -101,10 +102,13 @@ fn inspect_returns_what_its_mapper_maps_from_the_answer_and_the_time() {
 }
 
 #[test]
-fn inspect_reports_a_failure_of_its_client_with_the_fact_its_mapper_names() {
+fn inspect_reports_a_failure_of_its_client_with_its_kind_and_the_fact_its_mapper_names() {
     let client = ClientSpy {
         fetches: Cell::new(0),
-        answer: Err("git: not found".to_string()),
+        answer: Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "git: not found".to_string(),
+        }),
     };
     let sut = make_sut(&client);
 
@@ -115,6 +119,7 @@ fn inspect_reports_a_failure_of_its_client_with_the_fact_its_mapper_names() {
         inspection.failures,
         vec![InspectionFailure {
             identity: Some(answer()),
+            kind: FailureKind::Unavailable,
             message: "git: not found".to_string(),
         }]
     );

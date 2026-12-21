@@ -1,7 +1,7 @@
 use super::CompositeEnvironmentInspector;
 use crate::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, Inspection, InspectionFailure,
-    Subject,
+    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, Inspection,
+    InspectionFailure, Subject,
 };
 use std::time::SystemTime;
 
@@ -45,6 +45,7 @@ fn failure(message: &str) -> InspectionFailure {
             },
             key: "git.branch".to_string(),
         }),
+        kind: FailureKind::Refused,
         message: message.to_string(),
     }
 }

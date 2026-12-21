@@ -1,3 +1,5 @@
+use crate::SourceFailure;
+
 pub trait EnvironmentClient {
-    fn fetch(&self) -> Result<String, String>;
+    fn fetch(&self) -> Result<String, SourceFailure>;
 }

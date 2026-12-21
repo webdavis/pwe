@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{CommandRunner, EnvironmentClient};
+use crate::{CommandRunner, EnvironmentClient, SourceFailure};
 
 pub struct CommandEnvironmentClient<'a> {
     pub runner: &'a dyn CommandRunner,
@@ -9,7 +9,7 @@ pub struct CommandEnvironmentClient<'a> {
 }
 
 impl EnvironmentClient for CommandEnvironmentClient<'_> {
-    fn fetch(&self) -> Result<String, String> {
+    fn fetch(&self) -> Result<String, SourceFailure> {
         self.runner.run(self.command)
     }
 }

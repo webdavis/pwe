@@ -75,32 +75,51 @@ describe("decodeInspection", () => {
     ]);
   });
 
-  test("decodes a failure naming the fact that could not be read", () => {
-    const text = answer([], [{ subject: folder, key: "git.branch", message: "git: not a repository" }]);
+  test("decodes a failure naming the fact that could not be read and its kind", () => {
+    const text = answer(
+      [],
+      [{ subject: folder, key: "git.branch", kind: "refused", message: "git: not a repository" }],
+    );
 
     const inspection = decodeInspection(text);
 
     expect(inspection.failures).toEqual([
-      { subject: { type: "folder", path: "/work" }, key: "git.branch", message: "git: not a repository" },
+      {
+        subject: { type: "folder", path: "/work" },
+        key: "git.branch",
+        kind: "refused",
+        message: "git: not a repository",
+      },
     ]);
   });
 
   test("decodes a failure about no one fact as its message alone", () => {
-    const text = answer([], [{ message: "saved facts: disk full" }]);
+    const text = answer([], [{ kind: "unavailable", message: "saved facts: disk full" }]);
 
     const inspection = decodeInspection(text);
 
-    expect(inspection.failures).toEqual([{ message: "saved facts: disk full" }]);
+    expect(inspection.failures).toEqual([{ kind: "unavailable", message: "saved facts: disk full" }]);
   });
 
-  test("refuses an answer of another version with one failure saying so", () => {
+  test("decodes a failure without a kind, or with one it does not know, as of unknown kind", () => {
+    const text = answer([], [{ message: "no kind" }, { kind: "melted", message: "strange kind" }]);
+
+    const inspection = decodeInspection(text);
+
+    expect(inspection.failures).toEqual([
+      { kind: "unknown", message: "no kind" },
+      { kind: "unknown", message: "strange kind" },
+    ]);
+  });
+
+  test("refuses an answer of another version with one unreadable failure saying so", () => {
     const text = JSON.stringify({ version: 2, facts: [{ anything: true }], failures: [] });
 
     const inspection = decodeInspection(text);
 
     expect(inspection).toEqual({
       facts: [],
-      failures: [{ message: "pwe answered in version 2; only version 1 is read" }],
+      failures: [{ kind: "unreadable", message: "pwe answered in version 2; only version 1 is read" }],
     });
   });
 

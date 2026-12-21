@@ -39,7 +39,11 @@ fn session_of(
     now: SystemTime,
 ) -> Option<Session> {
     let ended = text_of(facts, "session.state")? == "ended";
-    let heard = facts.iter().map(|fact| fact.observed).max()?;
+    let heard = facts
+        .iter()
+        .filter(|fact| !fact.identity.key.starts_with("journal."))
+        .map(|fact| fact.observed)
+        .max()?;
     let mut missed = vec![];
     let said = find(facts, "agent.state").and_then(|fact| match known_state(fact, facts) {
         Some(state) => Some(Said {

@@ -327,3 +327,29 @@ fn reports_missed_after_the_last_said_state_make_the_agent_unknown_with_the_reas
         (unknown("reports 3 to 4 were not received"), ago(10))
     );
 }
+
+#[test]
+fn a_report_that_could_not_be_used_makes_the_agent_unknown_with_the_reason() {
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", ago(60)),
+            saved("01a2", "agent.state", "working", ago(30)),
+            with_pieces(
+                saved("01a2", "journal.unusable_report", "", ago(10)),
+                &[
+                    ("kind", "unknown_event"),
+                    ("detail", "an event named retry"),
+                ],
+            ),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (
+            unknown("a report could not be used: an event named retry"),
+            ago(10)
+        )
+    );
+}

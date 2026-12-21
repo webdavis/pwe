@@ -482,3 +482,31 @@ fn agent_list_shows_an_agent_as_unknown_with_the_reason_after_reports_went_missi
         "{listed}"
     );
 }
+
+#[test]
+fn agent_list_leaves_out_a_session_whose_harness_process_is_gone() {
+    let outside = Outside::new("agent-process-gone");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let reports = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01a2.jsonl"), Ok(reports.into()));
+    outside.runner.answers(
+        "/usr/bin/env",
+        Ok("  361 Thu Apr  1 07:48:40 1976    \n 4343 Fri Dec 18 07:30:51 2026    \n"),
+    );
+
+    outside.run(&["service", "run"]);
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["agent", "list"]).output;
+
+    assert!(!listed.contains("01a2"), "{listed}");
+}

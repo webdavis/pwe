@@ -49,3 +49,17 @@ fn fetch_returns_the_lines_of_its_journal() {
 
     assert_eq!(sut.fetch(), Ok("one\ntwo\n".to_string()));
 }
+
+#[test]
+fn fetch_returns_only_the_lines_added_since_the_last_fetch() {
+    let reader = ReaderFake::holding("one\n");
+    let sut = make_sut(&reader);
+    let first = sut.fetch();
+    reader.write("one\ntwo\n");
+
+    let second = sut.fetch();
+
+    assert_eq!(first, Ok("one\n".to_string()));
+    assert_eq!(second, Ok("two\n".to_string()));
+    assert_eq!(sut.fetch(), Ok(String::new()));
+}

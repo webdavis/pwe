@@ -396,3 +396,24 @@ fn a_journal_that_cannot_be_read_makes_the_agent_unknown_since_it_could_not_be_r
         )
     );
 }
+
+#[test]
+fn journal_bookkeeping_read_again_by_the_clock_is_not_hearing_from_the_session() {
+    let last_heard = now() - policy().max_age - Duration::from_secs(1);
+    let (agents, _) = session_listing(
+        Ok(vec![
+            saved("01a2", "session.state", "live", last_heard),
+            saved("01a2", "agent.state", "working", last_heard),
+            observed_at(
+                saved("01a2", "journal.read_position", "", last_heard),
+                ago(1),
+            ),
+        ]),
+        policy(),
+        now(),
+    );
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (unknown("not heard from in too long"), last_heard)
+    );
+}

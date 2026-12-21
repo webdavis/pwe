@@ -5,10 +5,14 @@ local open_answer
 local open_failure
 local handlers
 local close_failure
+local bindings
 
 rex = {
   action = function(action)
     actions[action.name] = action
+  end,
+  bind = function(key, target)
+    bindings[key] = target
   end,
   on = function(event, handler)
     handlers[event] = handler
@@ -39,6 +43,7 @@ local function load_with(options)
   open_answer = { layer_id = "layer:peek", block_ids = { "block:peek" } }
   closed = {}
   handlers = {}
+  bindings = {}
   open_failure = nil
   close_failure = nil
   assert(loadfile("rex/peek.lua"))(options, "/Users/me/.cargo/bin/pwe")
@@ -108,5 +113,16 @@ close_failure = "not_found: no such layer"
 raised, failure = pcall(peek)
 expect("a failure to close the peek is raised", raised, false)
 expect("the raised close failure is Rex's own words", failure, "not_found: no such layer")
+
+load_with({ send_after = "ctrl+d" })
+expect("the prefix then i runs the peek", bindings["ctrl+d>i"], "pwe_peek")
+load_with({})
+local prefixed = 0
+for key in pairs(bindings) do
+  if key:find(">", 1, true) then
+    prefixed = prefixed + 1
+  end
+end
+expect("without a prefix no prefixed key is bound", prefixed, 0)
 
 print("rex peek: ok")

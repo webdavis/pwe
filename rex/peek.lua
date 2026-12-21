@@ -1,4 +1,4 @@
-local _, pwe = ...
+local options, pwe = ...
 local detail = '"$0" statusbar --detail --width "$(tput cols)"; read -rsn1'
 local open
 
@@ -34,3 +34,7 @@ rex.on("block_closed", function(_, event)
 end)
 
 rex.action({ name = "pwe_peek", title = "pwe: Peek", run = peek })
+
+if options.send_after then
+  rex.bind(options.send_after .. ">i", "pwe_peek")
+end

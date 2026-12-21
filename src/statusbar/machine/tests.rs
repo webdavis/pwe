@@ -63,3 +63,16 @@ fn swap_under_a_gigabyte_reads_in_megabytes() {
 
     assert_eq!(shown.as_deref(), Some(" Swap 300M "));
 }
+
+#[test]
+fn an_unknown_swap_reads_a_muted_question_mark() {
+    let painted = swap(&[]).map(|badge| badge.paint());
+
+    assert!(
+        painted
+            .as_deref()
+            .is_some_and(|painted| plain(painted) == " Swap ? "
+                && painted.contains("\u{1b}[38;2;171;186;208m?")),
+        "{painted:?}"
+    );
+}

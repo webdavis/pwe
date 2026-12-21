@@ -56,3 +56,18 @@ fn settings_without_the_session_naming_setting_say_it_is_not_set() {
 fn a_rex_app_that_never_saved_its_settings_has_no_session_naming_setting() {
     assert_eq!(session_naming(&settings("<dict/>")), Ok(None));
 }
+
+#[test]
+fn a_setting_held_as_anything_but_yes_or_no_is_a_failure_naming_what_it_held() {
+    assert_eq!(
+        session_naming(&naming("<string>maybe</string>")),
+        Err(SourceFailure {
+            kind: FailureKind::Unreadable,
+            message: concat!(
+                "the Rex app's session naming setting is neither yes nor no: ",
+                "<string>maybe</string>"
+            )
+            .to_string(),
+        })
+    );
+}

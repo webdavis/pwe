@@ -25,8 +25,15 @@ pub fn session_naming(settings: &str) -> Result<Option<bool>, SourceFailure> {
         return Ok(None);
     };
     let held = held.trim_start();
-    Ok(FORMS
+    FORMS
         .into_iter()
         .find(|(form, _)| held.starts_with(form))
-        .map(|(_, naming)| naming))
+        .map(|(_, naming)| Some(naming))
+        .ok_or_else(|| SourceFailure {
+            kind: FailureKind::Unreadable,
+            message: format!(
+                "the Rex app's session naming setting is neither yes nor no: {}",
+                held.lines().next().unwrap_or_default().trim_end()
+            ),
+        })
 }

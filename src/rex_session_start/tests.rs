@@ -102,22 +102,20 @@ fn asks_rex_with_session_naming_off_when_the_rex_app_has_it_off() {
 }
 
 #[test]
-fn leaves_session_naming_to_rex_when_the_rex_app_setting_cannot_be_read() {
-    for setting in [Ok(settings("")), Ok(naming("<string>maybe</string>"))] {
-        let runner = RunnerSpy {
-            setting,
-            ..runner("", "You are in Rex.\n")
-        };
-        let sut = make_sut(&runner);
+fn leaves_session_naming_to_rex_when_the_rex_app_has_no_setting() {
+    let runner = RunnerSpy {
+        setting: Ok(settings("")),
+        ..runner("", "You are in Rex.\n")
+    };
+    let sut = make_sut(&runner);
 
-        let text = sut.text("omp");
+    let text = sut.text("omp");
 
-        assert_eq!(text, Ok("You are in Rex.\n".to_string()));
-        assert_eq!(
-            rex_run(&runner),
-            vec!["rex", "__internal", "session-start", "--agent", "omp"]
-        );
-    }
+    assert_eq!(text, Ok("You are in Rex.\n".to_string()));
+    assert_eq!(
+        rex_run(&runner),
+        vec!["rex", "__internal", "session-start", "--agent", "omp"]
+    );
 }
 
 #[test]

@@ -76,3 +76,22 @@ fn a_swap_answer_with_nothing_after_its_total_cannot_be_read() {
         })
     );
 }
+
+#[test]
+fn map_reads_swap_printed_in_kilobytes_and_in_gigabytes() {
+    let inspection = MachineSwapEnvironmentFactMapper.map(
+        "total = 2.00G  used = 512.00K  free = 1.50G  (encrypted)\n",
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(
+        inspection.map(|facts| facts[0].value.clone()),
+        Ok(FactValue::Pieces(BTreeMap::from([
+            (
+                "total_bytes".to_string(),
+                FactValue::Number(2_147_483_648.0)
+            ),
+            ("used_bytes".to_string(), FactValue::Number(524_288.0)),
+        ])))
+    );
+}

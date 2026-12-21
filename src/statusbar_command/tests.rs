@@ -49,3 +49,19 @@ fn statusbar_prints_one_row_196_columns_wide() {
         Some((format!(" {}  Swap ? \n", "─".repeat(184)), 0))
     );
 }
+
+#[test]
+fn statusbar_width_sets_the_rows_width() {
+    let gatherer = GathererStub { failing: vec![] };
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &no_agents,
+        current_time: &now,
+    };
+
+    let output = command
+        .run(&["--width", "40"])
+        .map(|answer| plain(&answer.output));
+
+    assert_eq!(output, Some(format!(" {}  Swap ? \n", "─".repeat(28))));
+}

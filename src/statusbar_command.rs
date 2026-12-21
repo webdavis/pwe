@@ -37,6 +37,7 @@ impl Command for StatusbarCommand<'_> {
     fn run(&self, words: &[&str]) -> Option<Answer> {
         let width = match words {
             [] => GRID,
+            ["--width", columns] => columns.parse().ok()?,
             _ => return None,
         };
         let (facts, _) = self.list.gather();

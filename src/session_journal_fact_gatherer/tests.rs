@@ -105,3 +105,22 @@ fn gather_saves_a_line_it_cannot_read_on_the_session_its_journal_is_named_for() 
     );
     assert!(failures.is_empty());
 }
+
+#[test]
+fn gather_of_a_file_not_named_for_a_session_fails_naming_it_and_reads_nothing() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let sut = SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/notes.txt"), &now);
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![]);
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["/journal/notes.txt: not named for a session"]
+    );
+}

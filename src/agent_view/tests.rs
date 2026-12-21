@@ -1,5 +1,5 @@
 use super::{agent_history_view, agent_view};
-use agent::{Agent, State};
+use agent::{Agent, State, UnknownReason};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -151,7 +151,7 @@ fn an_agent_whose_state_pwe_cannot_tell_shows_why() {
         "omp",
         "/a",
         State::Unknown {
-            reason: "reports 3 to 4 were not received".to_string(),
+            reason: UnknownReason::ReportsMissing { first: 3, last: 4 },
         },
         ago(3 * 60 * 60),
     );

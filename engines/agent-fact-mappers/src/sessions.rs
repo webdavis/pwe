@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{CutOff, Missed, Process, Said, Session, State};
+use agent::{CutOff, Missed, Process, Said, Session, State, UnknownReason};
 use environment::{EnvironmentFact, FactValue, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -43,10 +43,9 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
         None => {
             missed.push(Missed {
                 at: fact.observed,
-                reason: format!(
-                    "reported a state pwe does not know: {}",
-                    text(fact).unwrap_or_default()
-                ),
+                reason: UnknownReason::StateNotKnown {
+                    word: text(fact).unwrap_or_default().to_string(),
+                },
             });
             None
         }
@@ -57,11 +56,7 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
     {
         missed.push(Missed {
             at: hole.observed,
-            reason: if first == last {
-                format!("report {first} was not received")
-            } else {
-                format!("reports {first} to {last} were not received")
-            },
+            reason: UnknownReason::ReportsMissing { first, last },
         });
     }
     if let Some(unusable) = find(facts, "journal.unusable_report")
@@ -69,17 +64,16 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
     {
         missed.push(Missed {
             at: unusable.observed,
-            reason: format!("a report could not be used: {detail}"),
+            reason: UnknownReason::ReportUnusable { detail },
         });
     }
     let cut_off = find(facts, "journal.status")
         .filter(|_| piece_of(facts, "journal.status", "state").as_deref() == Some("unreadable"))
         .map(|status| CutOff {
             since: since(status),
-            reason: format!(
-                "its journal cannot be read: {}",
-                piece_of(facts, "journal.status", "reason").unwrap_or_default()
-            ),
+            reason: UnknownReason::JournalUnreadable {
+                detail: piece_of(facts, "journal.status", "reason").unwrap_or_default(),
+            },
         });
     Some(Session {
         harness: harness.to_string(),

@@ -15,8 +15,19 @@ pub enum State {
     },
     Ended,
     Unknown {
-        reason: String,
+        reason: UnknownReason,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UnknownReason {
+    NothingSaid,
+    ProcessUnreported,
+    ProcessUnreadable,
+    StateNotKnown { word: String },
+    ReportsMissing { first: u64, last: u64 },
+    ReportUnusable { detail: String },
+    JournalUnreadable { detail: String },
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::unknown_reason::unknown_reason;
 use agent::{Agent, State};
 use environment::{FactValue, to_milliseconds};
 use environment_json::encode_value;
@@ -68,7 +69,7 @@ fn encode_agent(agent: &Agent) -> String {
 
 fn details(state: &State) -> (Option<String>, Option<String>, Option<String>) {
     match state {
-        State::Unknown { reason } => (Some(text(reason)), None, None),
+        State::Unknown { reason } => (Some(text(&unknown_reason(reason))), None, None),
         State::Blocked { reason, tool } => (
             None,
             Some(object(&[

@@ -1,6 +1,6 @@
 use super::AgentCommand;
 use crate::command::{Answer, Command};
-use agent::{Agent, State};
+use agent::{Agent, State, UnknownReason};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -132,7 +132,7 @@ fn history_shows_each_state_of_the_session_oldest_first_with_its_age_and_detail(
                 ),
                 entry(
                     State::Unknown {
-                        reason: "reports 3 to 4 were not received".to_string(),
+                        reason: UnknownReason::ReportsMissing { first: 3, last: 4 },
                     },
                     7_170,
                 ),

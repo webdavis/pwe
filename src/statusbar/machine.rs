@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::badge::{Badge, badge, figure, label, meter_line};
+use super::badge::{Badge, badge, figure, label, meter_line, muted};
 use super::colours::{FIGURE, RAM, SWAP};
 use super::pieces::number;
 use environment::{EnvironmentFact, Subject};
@@ -28,10 +28,10 @@ pub fn ram(facts: &[EnvironmentFact]) -> Option<Badge> {
 }
 
 pub fn swap(facts: &[EnvironmentFact]) -> Option<Badge> {
-    let used = number(machine(facts, "machine.swap")?, "used_bytes")?;
+    let used = machine(facts, "machine.swap").and_then(|swap| number(swap, "used_bytes"));
     Some(badge(vec![
         label("Swap", SWAP),
-        figure(&amount(used), FIGURE),
+        used.map_or_else(|| muted("?"), |used| figure(&amount(used), FIGURE)),
     ]))
 }
 

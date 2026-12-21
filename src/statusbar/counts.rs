@@ -4,7 +4,7 @@ mod tests;
 use super::badge::{Badge, badge, figure, label, secondary};
 use super::colours::{DONE, FIGURE, NEEDS_YOU, SECONDARY};
 use super::states::wait_mark;
-use crate::agent_view::age;
+use crate::age::age;
 use agent::{Agent, State};
 use std::time::SystemTime;
 

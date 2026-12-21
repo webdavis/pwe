@@ -5,7 +5,7 @@ use super::badge::{Badge, Field, badge, label, muted, secondary, usage};
 use super::colours::{self, Colour};
 use super::pieces::number;
 use super::states::is_stale;
-use crate::agent_view::age;
+use crate::age::age;
 use environment::{EnvironmentFact, Subject, from_milliseconds};
 use std::time::SystemTime;
 

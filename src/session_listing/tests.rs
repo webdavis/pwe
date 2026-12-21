@@ -181,7 +181,10 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() 
     );
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown(""), ago(5))
+        (
+            unknown("reported a state pwe does not know: retrying"),
+            ago(5)
+        )
     );
 }
 

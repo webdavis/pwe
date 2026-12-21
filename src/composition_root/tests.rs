@@ -316,6 +316,39 @@ fn env_list_says_when_pull_requests_were_not_refreshed() {
     assert_eq!(listed.exit_code, 1);
 }
 
+const ONE_PULL_REQUEST: &str = concat!(
+    r#"{"data":{"mine":{"issueCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"#,
+    r#""repository":{"nameWithOwner":"example-owner/lantern"},"number":7,"#,
+    r#""title":"Add a lamp to the porch","#,
+    r#""url":"https://github.com/example-owner/lantern/pull/7","#,
+    r#""state":"OPEN","isDraft":false,"reviewDecision":null,"mergeStateStatus":"CLEAN","#,
+    r#""commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]},"#,
+    r#""reviewing":{"issueCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]}}}"#
+);
+
+const PULL_REQUEST_TITLE: &str = r#""key":"pull_request.title","value":"Add a lamp to the porch""#;
+
+#[test]
+fn env_list_fetch_remote_asks_github_itself_and_saves_what_it_got() {
+    let outside = Outside::new("env-fetch-remote");
+    outside.runner.answers("gh", Ok(ONE_PULL_REQUEST));
+
+    let fetched = outside.run(&["env", "list", "--fetch-remote", "--output", "json"]);
+    outside.runner.answers("gh", Err("gh: no network"));
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        fetched.output.contains(PULL_REQUEST_TITLE),
+        "{}",
+        fetched.output
+    );
+    assert!(
+        listed.output.contains(PULL_REQUEST_TITLE),
+        "{}",
+        listed.output
+    );
+}
+
 #[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");

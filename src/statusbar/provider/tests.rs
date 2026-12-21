@@ -114,3 +114,20 @@ fn a_window_whose_reset_has_passed_reads_stale() {
 
     assert_eq!(shown.as_deref(), Some(" Claude 5h stale 11m "));
 }
+
+#[test]
+fn a_window_used_at_80_percent_or_more_is_marked_as_a_warning() {
+    let facts = [quota("me@example.com", "5h", 85.0, HOUR)];
+
+    let painted = provider_badge(&facts, &CLAUDE, now()).map(|badge| badge.paint());
+
+    assert!(
+        painted
+            .as_deref()
+            .is_some_and(|painted| painted.contains(concat!(
+                "\u{1b}[38;2;255;190;103m━━━━━\u{1b}[38;2;89;108;134m━ ",
+                "\u{1b}[38;2;255;190;103m\u{1b}[1m85%!\u{1b}[22m"
+            ))),
+        "{painted:?}"
+    );
+}

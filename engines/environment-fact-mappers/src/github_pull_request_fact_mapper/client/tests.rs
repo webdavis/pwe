@@ -103,3 +103,15 @@ fn fetch_fails_when_a_later_page_cannot_be_fetched() {
 
     assert_eq!(fetched, Err(rate_limited));
 }
+
+#[test]
+fn fetch_stops_at_the_ten_pages_github_will_search_however_many_more_it_claims() {
+    let more = json!({"data": {"mine": list(Some("again"))}});
+    let runner = answering(vec![Ok(more.to_string()); 12]);
+    let sut = GitHubPullRequestClient { runner: &runner };
+
+    let fetched = sut.fetch();
+
+    assert_eq!(fetched, Ok(vec![more.to_string(); 10].join("\n")));
+    assert_eq!(runner.asked.into_inner().len(), 10);
+}

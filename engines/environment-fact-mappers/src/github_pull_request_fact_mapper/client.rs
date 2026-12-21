@@ -12,6 +12,8 @@ const LISTS: [(&str, &str); 2] = [
     ),
 ];
 
+const PAGES_GITHUB_SEARCHES: usize = 10;
+
 const PULL: &str = concat!(
     " fragment pull on PullRequest {",
     " repository { nameWithOwner } number title url state isDraft reviewDecision mergeStateStatus",
@@ -33,7 +35,7 @@ impl EnvironmentClient for GitHubPullRequestClient<'_> {
             })
             .collect();
         let mut pages = vec![];
-        while !unread.is_empty() {
+        while !unread.is_empty() && pages.len() < PAGES_GITHUB_SEARCHES {
             let answer = self
                 .runner
                 .run(&["gh", "api", "graphql", "-f", &query(&unread)])?;

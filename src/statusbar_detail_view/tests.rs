@@ -253,3 +253,23 @@ fn the_longest_free_text_of_a_detail_line_is_cut_first_and_the_words_before_the_
         ["Needs you", "   3m  /srv/one-long-f…  waits for appr…"]
     );
 }
+
+#[test]
+fn a_providers_account_too_wide_for_the_width_is_cut_in_its_heading() {
+    let mut window = quota(
+        "quota.5h",
+        &[("used_percent", 54.0), ("resets_at_ms", resets_in(2))],
+        1,
+    );
+    window.identity.subject = Subject::Account {
+        provider: "anthropic".to_string(),
+        account: "a-very-long-account-name@example.com".to_string(),
+    };
+
+    let shown = statusbar_detail_view(&[window], &[], now(), 30, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        ["Claude  a-very-long-account-n…", "  54%  5h  resets in 2h"]
+    );
+}

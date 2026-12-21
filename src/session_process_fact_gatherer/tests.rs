@@ -181,3 +181,34 @@ fn a_failure_to_read_the_saved_facts_is_its_one_failure_and_runs_nothing() {
     );
     assert!(runner.ran.borrow().is_empty());
 }
+
+#[test]
+fn a_reported_process_it_cannot_understand_is_a_failure_naming_its_session_and_the_others_are_checked()
+ {
+    let runner = runner();
+    let saved = [
+        live_with_process("01a2", 4242.0, "Fri Dec 18 07:30:51 2026"),
+        vec![
+            fact("01b7", "session.state", text("live")),
+            fact("01b7", "session.process", text("4242")),
+        ],
+    ]
+    .concat();
+    let saved = move || -> Result<Vec<EnvironmentFact>, InspectionFailure> { Ok(saved.clone()) };
+
+    let (facts, failures) = SessionProcessFactGatherer {
+        saved: &saved,
+        runner: &runner,
+        current_time: &now,
+    }
+    .gather();
+
+    assert_eq!(facts, [process_state("01a2", "running")]);
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        ["session.process: omp session 01b7: unreadable value"]
+    );
+}

@@ -50,13 +50,16 @@ fn the_processes_to_check_are_those_of_the_sessions_that_need_a_check_under_thei
 
     assert_eq!(
         processes_to_check(&facts),
-        [(
-            FactIdentity {
-                subject: session("01a2"),
-                key: "session.process_state".to_string(),
-            },
-            4242,
-            "Fri Dec 18 07:30:51 2026".to_string()
-        )]
+        (
+            vec![(
+                FactIdentity {
+                    subject: session("01a2"),
+                    key: "session.process_state".to_string(),
+                },
+                4242,
+                "Fri Dec 18 07:30:51 2026".to_string()
+            )],
+            vec![]
+        )
     );
 }

@@ -22,9 +22,13 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
             Ok(saved) => saved,
             Err(failure) => return (vec![], vec![Box::new(failure)]),
         };
-        let reported = processes_to_check(&saved);
+        let (reported, unreadable) = processes_to_check(&saved);
+        let mut failures: Vec<Box<dyn Error>> = unreadable
+            .into_iter()
+            .map(|failure| Box::new(failure) as Box<dyn Error>)
+            .collect();
         if reported.is_empty() {
-            return (vec![], vec![]);
+            return (vec![], failures);
         }
         let (client, mapper) =
             SessionProcessEnvironmentFactMapper::with_client(self.runner, reported);
@@ -33,9 +37,11 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
             mapper: &mapper,
             current_time: self.current_time,
         };
-        EnvironmentInspectorFactGathererAdapter {
+        let (facts, checked) = EnvironmentInspectorFactGathererAdapter {
             inspector: &inspector,
         }
-        .gather()
+        .gather();
+        failures.extend(checked);
+        (facts, failures)
     }
 }

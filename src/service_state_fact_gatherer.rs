@@ -3,7 +3,7 @@ mod tests;
 
 use environment::{
     CommandRunner, EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity,
-    FactValue, Subject,
+    FactValue, FailureKind, InspectionFailure, Subject,
 };
 use environment_fact_mappers::service_process_fact_mapper::ServiceProcessEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
@@ -26,7 +26,7 @@ impl FactGatherer for ServiceStateFactGatherer<'_> {
             Ok(saved) => saved,
             Err(failure) => return (vec![], vec![Box::new(failure)]),
         };
-        let Some((pid, started)) = saved.and_then(pid_and_start) else {
+        let Some(saved) = saved else {
             return (
                 vec![EnvironmentFact {
                     identity: FactIdentity {
@@ -39,6 +39,14 @@ impl FactGatherer for ServiceStateFactGatherer<'_> {
                 }],
                 vec![],
             );
+        };
+        let Some((pid, started)) = pid_and_start(saved) else {
+            let failure = InspectionFailure {
+                identity: Some(process),
+                kind: FailureKind::Unreadable,
+                message: "unreadable value".to_string(),
+            };
+            return (vec![], vec![Box::new(failure)]);
         };
         let (client, mapper) =
             ServiceProcessEnvironmentFactMapper::with_client(self.runner, pid, started);

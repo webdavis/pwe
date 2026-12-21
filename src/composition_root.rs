@@ -71,7 +71,7 @@ pub struct CompositionRoot<'a> {
     pub log: &'a (dyn FailureLog + Sync),
     pub file_change_trigger: &'a StartFileChangeTrigger<'a>,
     pub interval_trigger: &'a StartIntervalTrigger<'a>,
-    pub pwe: Option<PathBuf>,
+    pub pwe: std::io::Result<PathBuf>,
     pub home: Option<PathBuf>,
     pub folder: String,
     pub xdg_state_home: Option<OsString>,
@@ -498,7 +498,7 @@ impl CompositionRoot<'_> {
         };
         let rex = RexCommand {
             config: &EmbeddedRexConfig,
-            pwe: self.pwe.as_deref(),
+            pwe: self.pwe.as_deref().ok(),
             session_start: &session_start,
         };
         Commands {

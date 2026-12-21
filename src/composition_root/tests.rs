@@ -204,7 +204,7 @@ impl Outside {
                     },
                 })
             },
-            pwe: None,
+            pwe: Err(std::io::Error::other("where pwe is installed is not known")),
             home: None,
             folder: "/work".to_string(),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
@@ -819,7 +819,7 @@ fn rex_get_config_prints_the_config_rex_loads() {
     let outside = Outside::new("rex-config");
 
     let root = CompositionRoot {
-        pwe: Some(PathBuf::from("/opt/pwe/pwe")),
+        pwe: Ok(PathBuf::from("/opt/pwe/pwe")),
         ..outside.root()
     };
 
@@ -911,7 +911,7 @@ impl Outside {
                     moves_clock: Duration::ZERO,
                 })
             },
-            pwe: None,
+            pwe: Err(std::io::Error::other("where pwe is installed is not known")),
             home: None,
             folder: "/work".to_string(),
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
@@ -928,7 +928,7 @@ impl Outside {
 fn service_get_launch_agent_runs_this_pwe_and_logs_in_the_home_folder() {
     let outside = Outside::new("launch-agent");
     let root = CompositionRoot {
-        pwe: Some(PathBuf::from("/opt/pwe/pwe")),
+        pwe: Ok(PathBuf::from("/opt/pwe/pwe")),
         home: Some(PathBuf::from("/Users/me")),
         ..outside.root()
     };

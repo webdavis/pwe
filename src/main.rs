@@ -62,7 +62,7 @@ fn main() -> ExitCode {
         log: &StderrFailureLog,
         file_change_trigger: &|folder| Ok(Box::new(FileChangeTrigger::watching(folder)?)),
         interval_trigger: &|interval| Box::new(IntervalTrigger { interval }),
-        pwe: std::env::current_exe().ok(),
+        pwe: std::env::current_exe(),
         home: std::env::home_dir(),
         folder: std::env::current_dir()
             .map(|folder| folder.to_string_lossy().into_owned())

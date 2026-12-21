@@ -47,7 +47,7 @@ fn inspect(inspection: Inspection) -> Inspection {
     let inner = InspectorStub { inspection };
     let sut = ScopedEnvironmentInspector {
         inner: &inner,
-        scope: |subject| matches!(subject, Subject::Session { .. }),
+        scope: &|identity| matches!(identity.subject, Subject::Session { .. }),
     };
 
     sut.inspect()
@@ -84,4 +84,27 @@ fn inspect_drops_a_failure_that_names_a_fact_outside_its_scope() {
         inspection.failures,
         vec![failure(Some(session())), failure(None)]
     );
+}
+
+#[test]
+fn inspect_returns_only_the_fact_its_scope_names() {
+    let named = session();
+    let other = FactIdentity {
+        key: "agent.folder".to_string(),
+        ..session()
+    };
+    let inner = InspectorStub {
+        inspection: Inspection {
+            facts: vec![fact(other), fact(session())],
+            failures: vec![],
+        },
+    };
+    let sut = ScopedEnvironmentInspector {
+        inner: &inner,
+        scope: &|identity| *identity == named,
+    };
+
+    let inspection = sut.inspect();
+
+    assert_eq!(inspection.facts, vec![fact(session())]);
 }

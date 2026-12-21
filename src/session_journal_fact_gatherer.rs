@@ -2,30 +2,33 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FactValue,
-    SessionJournalEnvironmentClient,
+    EnvironmentFact, EnvironmentMemory, FactIdentity, FactValue, SessionJournalEnvironmentClient,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
-use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
+use fact_gatherers::FactGatherer;
 use std::collections::BTreeMap;
 use std::error::Error;
+use std::rc::Rc;
 use std::time::SystemTime;
 
-pub struct SessionJournalFactGatherer<'a> {
-    client: SessionJournalEnvironmentClient<'a>,
-    mapper: HarnessEventEnvironmentFactMapper,
+pub struct SessionJournalFactGatherer<'a, G: FactGatherer> {
+    journal: G,
+    client: Rc<SessionJournalEnvironmentClient<'a>>,
+    mapper: Rc<HarnessEventEnvironmentFactMapper>,
     saved: &'a dyn EnvironmentMemory,
     current_time: &'a dyn Fn() -> SystemTime,
 }
 
-impl<'a> SessionJournalFactGatherer<'a> {
+impl<'a, G: FactGatherer> SessionJournalFactGatherer<'a, G> {
     pub fn new(
-        client: SessionJournalEnvironmentClient<'a>,
-        mapper: HarnessEventEnvironmentFactMapper,
+        journal: G,
+        client: Rc<SessionJournalEnvironmentClient<'a>>,
+        mapper: Rc<HarnessEventEnvironmentFactMapper>,
         saved: &'a dyn EnvironmentMemory,
         current_time: &'a dyn Fn() -> SystemTime,
     ) -> Self {
         Self {
+            journal,
             client,
             mapper,
             saved,
@@ -34,7 +37,7 @@ impl<'a> SessionJournalFactGatherer<'a> {
     }
 }
 
-impl FactGatherer for SessionJournalFactGatherer<'_> {
+impl<G: FactGatherer> FactGatherer for SessionJournalFactGatherer<'_, G> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
         let mapper = &self.mapper;
         let session = mapper.session();
@@ -54,15 +57,7 @@ impl FactGatherer for SessionJournalFactGatherer<'_> {
         };
         self.client.resume_at(piece("bytes").unwrap_or(0));
         mapper.continue_after(piece("report"));
-        let inspector = ExternalEnvironmentInspector {
-            client: &self.client,
-            mapper,
-            current_time: self.current_time,
-        };
-        let (mut facts, failures) = EnvironmentInspectorFactGathererAdapter {
-            inspector: &inspector,
-        }
-        .gather();
+        let (mut facts, failures) = self.journal.gather();
         if failures.is_empty() {
             let mut position = BTreeMap::from([(
                 "bytes".to_string(),

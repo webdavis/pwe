@@ -51,6 +51,7 @@ use service::{EnvironmentMonitor, Trigger};
 use std::error::Error;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
 const JOURNAL_READ_EVERY: Duration = Duration::from_secs(1);
@@ -537,15 +538,21 @@ fn journal_gatherer<'a>(
     current_time: &'a dyn Fn() -> SystemTime,
     file: &Path,
 ) -> Result<Box<dyn FactGatherer + 'a>, Box<dyn Error>> {
-    let mapper = HarnessEventEnvironmentFactMapper::of_journal(file)?;
+    let mapper = Rc::new(HarnessEventEnvironmentFactMapper::of_journal(file)?);
+    let client = Rc::new(SessionJournalEnvironmentClient::new(
+        reader,
+        file.to_path_buf(),
+    ));
+    let journal = EnvironmentInspectorFactGathererAdapter {
+        inspector: ExternalEnvironmentInspector {
+            client: client.clone(),
+            mapper: mapper.clone(),
+            current_time,
+        },
+    };
     Ok(Box::new(FactGathererStatusDecorator {
         status: mapper.journal_status(),
-        gatherer: SessionJournalFactGatherer::new(
-            SessionJournalEnvironmentClient::new(reader, file.to_path_buf()),
-            mapper,
-            saved,
-            current_time,
-        ),
+        gatherer: SessionJournalFactGatherer::new(journal, client, mapper, saved, current_time),
         current_time,
     }))
 }

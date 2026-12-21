@@ -1,13 +1,15 @@
 use super::SessionJournalFactGatherer;
 use environment::{
-    EnvironmentFact, EnvironmentMemory, FactIdentity, FactValue, FailureKind, FileReader,
-    InspectionFailure, SessionJournalEnvironmentClient, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FactValue,
+    FailureKind, FileReader, InspectionFailure, SessionJournalEnvironmentClient, SourceFailure,
+    Subject,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
-use fact_gatherers::FactGatherer;
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::SystemTime;
 
 struct ReaderFake {
@@ -73,18 +75,18 @@ fn now() -> SystemTime {
     SystemTime::UNIX_EPOCH
 }
 
-fn journal<'a>(
-    reader: &'a ReaderFake,
-    file: &str,
-    saved: &'a Record,
-) -> SessionJournalFactGatherer<'a> {
+fn journal<'a>(reader: &'a ReaderFake, file: &str, saved: &'a Record) -> impl FactGatherer + 'a {
     let file = PathBuf::from(file);
-    SessionJournalFactGatherer::new(
-        SessionJournalEnvironmentClient::new(reader, file.clone()),
-        HarnessEventEnvironmentFactMapper::of_journal(&file).unwrap(),
-        saved,
-        &now,
-    )
+    let client = Rc::new(SessionJournalEnvironmentClient::new(reader, file.clone()));
+    let mapper = Rc::new(HarnessEventEnvironmentFactMapper::of_journal(&file).unwrap());
+    let journal = EnvironmentInspectorFactGathererAdapter {
+        inspector: ExternalEnvironmentInspector {
+            client: client.clone(),
+            mapper: mapper.clone(),
+            current_time: &now,
+        },
+    };
+    SessionJournalFactGatherer::new(journal, client, mapper, saved, &now)
 }
 
 #[test]

@@ -49,7 +49,7 @@ fn session_of(
         }),
         None => {
             missed.push(Missed {
-                at: heard,
+                at: fact.observed,
                 reason: format!(
                     "reported a state pwe does not know: {}",
                     text(fact).unwrap_or_default()

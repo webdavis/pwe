@@ -169,7 +169,7 @@ fn a_session_whose_folder_was_not_reported_is_listed_without_one() {
 }
 
 #[test]
-fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() {
+fn a_state_pwe_does_not_know_is_unknown_since_the_report_that_said_it() {
     let (agents, _) = session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
@@ -183,7 +183,7 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() 
         (agents[0].state.clone(), agents[0].since),
         (
             unknown("reported a state pwe does not know: retrying"),
-            ago(5)
+            ago(20)
         )
     );
 }

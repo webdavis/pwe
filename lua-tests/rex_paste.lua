@@ -1,4 +1,5 @@
 local actions
+local bound
 local queued
 local sent
 local foreground
@@ -13,7 +14,9 @@ rex = {
   action = function(action)
     actions[action.name] = action
   end,
-  bind = function() end,
+  bind = function(key, target)
+    bound[key] = target
+  end,
   block = {
     call = function(creator, method, arguments)
       if method == "process" then
@@ -52,8 +55,9 @@ rex = {
   end,
 }
 
-local function load_paste()
+local function load_paste(options)
   actions = {}
+  bound = {}
   queued = {}
   sent = {}
   foreground = nil
@@ -63,7 +67,7 @@ local function load_paste()
   kind_failure = nil
   timed_out = nil
   silent_exit_code = nil
-  assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
+  assert(loadfile("rex/paste.lua"))(options or {}, "/Users/me/.cargo/bin/pwe")
 end
 
 local function paste()
@@ -190,5 +194,11 @@ expect(
   silence,
   "pwe clipboard get kind exited with code 3 and printed no reason"
 )
+
+load_paste()
+
+local keys_bound = next(bound)
+
+expect("the paste binds no key unless the config names one", keys_bound, nil)
 
 print("rex paste: ok")

@@ -42,26 +42,21 @@ fn agent(
         return None;
     }
     let heard = facts.iter().map(|fact| fact.observed).max()?;
-    let mut agent = Agent::new(harness.to_string(), session.to_string(), unknown(""), heard);
-    match find(facts, "agent.state") {
-        None => agent.state = unknown("no report has said its state"),
-        Some(fact) => {
-            if policy.allows(heard, now) {
-                match known_state(fact, facts) {
-                    Some(state) => {
-                        agent.state = state;
-                        agent.since = fact.since;
-                    }
-                    None => {
-                        agent.state = unknown(&format!(
-                            "reported a state pwe does not know: {}",
-                            text(fact).unwrap_or_default()
-                        ))
-                    }
-                }
-            }
-        }
-    }
+    let (state, since) = match find(facts, "agent.state") {
+        _ if !policy.allows(heard, now) => (unknown("not heard from in too long"), heard),
+        None => (unknown("no report has said its state"), heard),
+        Some(fact) => match known_state(fact, facts) {
+            Some(state) => (state, fact.since),
+            None => (
+                unknown(&format!(
+                    "reported a state pwe does not know: {}",
+                    text(fact).unwrap_or_default()
+                )),
+                heard,
+            ),
+        },
+    };
+    let mut agent = Agent::new(harness.to_string(), session.to_string(), state, since);
     agent.folder = text_of(facts, "agent.folder").map(PathBuf::from);
     agent.name = text_of(facts, "agent.name").map(str::to_string);
     agent.parent = text_of(facts, "agent.parent").map(str::to_string);

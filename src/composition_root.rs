@@ -12,10 +12,10 @@ use crate::session_listing::session_listing;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, CompositeEnvironmentInspector, EnvironmentInspector, EnvironmentWatch,
+    CommandRunner, CompositeEnvironmentInspector, EnvironmentInspector,
     ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
-    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
-    ScopedEnvironmentInspector, Subject, WatchLog,
+    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, ScopedEnvironmentInspector,
+    Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -26,6 +26,7 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
+use service::{EnvironmentWatch, Pause, WatchLog};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};

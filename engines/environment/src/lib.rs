@@ -18,7 +18,6 @@ mod milliseconds;
 mod saved_fact;
 mod scoped_inspector;
 mod subject;
-mod watch;
 
 pub use client::EnvironmentClient;
 pub use command_client::CommandEnvironmentClient;
@@ -40,4 +39,3 @@ pub use milliseconds::{from_milliseconds, to_milliseconds};
 pub use saved_fact::{FactChange, SavedFact};
 pub use scoped_inspector::ScopedEnvironmentInspector;
 pub use subject::Subject;
-pub use watch::{EnvironmentWatch, Pause, WatchLog};

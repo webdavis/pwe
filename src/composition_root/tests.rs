@@ -1,8 +1,7 @@
 use super::CompositionRoot;
 use crate::command::Answer;
-use environment::{
-    CommandRunner, FailureKind, FileReader, InspectionFailure, Pause, SourceFailure, WatchLog,
-};
+use environment::{CommandRunner, FailureKind, FileReader, InspectionFailure, SourceFailure};
+use service::{Pause, WatchLog};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

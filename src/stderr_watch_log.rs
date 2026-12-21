@@ -1,5 +1,6 @@
 use crate::failure_line::failure_line;
-use environment::{InspectionFailure, WatchLog};
+use environment::InspectionFailure;
+use service::WatchLog;
 
 pub struct StderrWatchLog;
 

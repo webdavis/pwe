@@ -3,6 +3,7 @@ mod tests;
 
 use environment::{
     EnvironmentFact, ExternalEnvironmentInspector, FileReader, SessionJournalEnvironmentClient,
+    Subject,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
@@ -13,6 +14,8 @@ use std::time::SystemTime;
 pub struct SessionJournalFactGatherer<'a> {
     client: SessionJournalEnvironmentClient<'a>,
     mapper: HarnessEventEnvironmentFactMapper,
+    file: PathBuf,
+    session: Option<Subject>,
     current_time: &'a dyn Fn() -> SystemTime,
 }
 
@@ -27,8 +30,10 @@ impl<'a> SessionJournalFactGatherer<'a> {
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
         Self {
-            client: SessionJournalEnvironmentClient::new(reader, file),
+            client: SessionJournalEnvironmentClient::new(reader, file.clone()),
             mapper: HarnessEventEnvironmentFactMapper::of_journal(&name),
+            session: HarnessEventEnvironmentFactMapper::session_of(&name),
+            file,
             current_time,
         }
     }
@@ -36,6 +41,10 @@ impl<'a> SessionJournalFactGatherer<'a> {
 
 impl FactGatherer for SessionJournalFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
+        if self.session.is_none() {
+            let failure = format!("{}: not named for a session", self.file.display());
+            return (vec![], vec![failure.into()]);
+        }
         let inspector = ExternalEnvironmentInspector {
             client: &self.client,
             mapper: &self.mapper,

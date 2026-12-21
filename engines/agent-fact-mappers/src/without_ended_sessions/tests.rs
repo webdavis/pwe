@@ -76,3 +76,15 @@ fn the_facts_of_a_session_that_reported_its_end_are_left_out() {
     assert_eq!(sessions_in(&kept), ["01b7"]);
     assert!(kept.contains(&branch), "{kept:?}");
 }
+
+#[test]
+fn the_facts_of_a_session_whose_process_is_gone_are_left_out() {
+    let kept = without_ended_sessions(vec![
+        said("01a2", "session.state", "live", at(10)),
+        process("01a2", at(10)),
+        said("01a2", "agent.state", "working", at(15)),
+        said("01a2", "session.process_state", "gone", at(20)),
+    ]);
+
+    assert_eq!(kept, []);
+}

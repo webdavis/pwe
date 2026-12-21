@@ -97,11 +97,13 @@ fn provider_lines(
         .filter_map(|fact| Some((fact, number(fact, "used_percent")?)))
         .collect();
     windows.sort_by(|(one, _), (other, _)| one.identity.key.cmp(&other.identity.key));
+    let room = width.saturating_sub(cells(provider.name) + 2);
+    let [name] = fit([&printable(name)], room);
     section(
         format!(
             "{}  {}",
             paint(provider.name, provider.colour),
-            paint(&printable(name), SECONDARY)
+            paint(&name, SECONDARY)
         ),
         windows
             .into_iter()

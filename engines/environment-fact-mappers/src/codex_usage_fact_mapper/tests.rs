@@ -127,3 +127,13 @@ fn a_window_shorter_than_half_an_hour_is_named_one_hour_as_omp_names_it() {
 
     assert_eq!(keys(facts), vec!["quota.1h".to_string()]);
 }
+
+#[test]
+fn the_secondary_window_from_codex_is_a_quota_too() {
+    let facts = mapped(&answer(chatgpt(), window(31, 300), window(77, 10_080)));
+
+    assert_eq!(
+        keys(facts),
+        vec!["quota.5h".to_string(), "quota.7d".to_string()]
+    );
+}

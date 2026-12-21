@@ -68,22 +68,38 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
         provider: PROVIDER.to_string(),
         account: result(1)?.pointer("/account/email")?.as_str()?.to_string(),
     };
-    let primary = result(2)?.pointer("/rateLimits/primary")?;
-    let minutes = primary.get("windowDurationMins")?.as_u64()?;
+    let limits = result(2)?.get("rateLimits")?;
+    ["primary", "secondary"]
+        .iter()
+        .filter_map(|place| limits.get(place).filter(|window| !window.is_null()))
+        .map(|window| {
+            let (key, value) = quota(window)?;
+            Some(EnvironmentFact {
+                identity: FactIdentity {
+                    subject: subject.clone(),
+                    key,
+                },
+                value,
+                observed,
+                since: None,
+            })
+        })
+        .collect()
+}
+
+fn quota(window: &Value) -> Option<(String, FactValue)> {
+    let minutes = window.get("windowDurationMins")?.as_u64()?;
     let name = if minutes >= 1_440 {
         format!("{}d", (minutes + 720) / 1_440)
     } else {
         format!("{}h", ((minutes + 30) / 60).max(1))
     };
-    Some(vec![EnvironmentFact {
-        identity: FactIdentity {
-            subject,
-            key: format!("quota.{name}"),
-        },
-        value: FactValue::Pieces(BTreeMap::from([
+    Some((
+        format!("quota.{name}"),
+        FactValue::Pieces(BTreeMap::from([
             (
                 "used_percent".to_string(),
-                FactValue::Number(primary.get("usedPercent")?.as_f64()?),
+                FactValue::Number(window.get("usedPercent")?.as_f64()?),
             ),
             (
                 "duration_ms".to_string(),
@@ -91,10 +107,8 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
             ),
             (
                 "resets_at_ms".to_string(),
-                FactValue::Number((primary.get("resetsAt")?.as_u64()? * 1_000) as f64),
+                FactValue::Number((window.get("resetsAt")?.as_u64()? * 1_000) as f64),
             ),
         ])),
-        observed,
-        since: None,
-    }])
+    ))
 }

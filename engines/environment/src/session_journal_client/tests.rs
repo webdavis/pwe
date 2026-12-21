@@ -76,3 +76,23 @@ fn fetch_leaves_a_line_still_being_written_for_the_next_fetch() {
     assert_eq!(first, Ok("one\n".to_string()));
     assert_eq!(second, Ok("two\n".to_string()));
 }
+
+#[test]
+fn fetch_that_fails_names_its_journal_and_loses_no_line() {
+    let reader = ReaderFake::holding("one\n");
+    *reader.content.borrow_mut() = Err("permission denied".to_string());
+    let sut = make_sut(&reader);
+    let failed = sut.fetch();
+    reader.write("one\n");
+
+    let recovered = sut.fetch();
+
+    assert_eq!(
+        failed,
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "/journal/omp-01a2.jsonl: permission denied".to_string()
+        })
+    );
+    assert_eq!(recovered, Ok("one\n".to_string()));
+}

@@ -249,3 +249,23 @@ fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
         vec!["journal.hole", "agent.state", "journal.read_position"]
     );
 }
+
+#[test]
+fn gather_reads_again_what_was_not_saved() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = Record::default();
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
+
+    let (first, _) = sut.gather();
+    let (second, _) = sut.gather();
+
+    assert_eq!(first.len(), 3);
+    assert_eq!(second, first);
+}

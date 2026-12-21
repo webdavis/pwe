@@ -51,11 +51,29 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
         let mut inspection = Inspection::default();
         let mut numbered = self.numbered.borrow_mut();
         let mut waits = self.waits.borrow_mut();
-        for line in answer.lines().filter(|line| !line.trim().is_empty()) {
-            let Some(event) = Event::read(line) else {
+        let lines: Vec<(&str, Option<Event>)> = answer
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+            .map(|line| (line, Event::read(line)))
+            .collect();
+        for (place, (line, event)) in lines.iter().enumerate() {
+            let Some(event) = event else {
                 let detail = format!("unreadable line: {line}");
-                match (&self.journal, self.last_report.get()) {
-                    (Some(subject), Some(before)) => inspection.facts.push(EnvironmentFact {
+                let just_after_the_last = self
+                    .last_report
+                    .get()
+                    .map(|before| before + Duration::from_millis(1));
+                let just_before_the_next = || {
+                    let next = lines[place..]
+                        .iter()
+                        .find_map(|(_, event)| event.as_ref())?;
+                    next.observed.checked_sub(Duration::from_millis(1))
+                };
+                match (
+                    &self.journal,
+                    just_after_the_last.or_else(just_before_the_next),
+                ) {
+                    (Some(subject), Some(observed)) => inspection.facts.push(EnvironmentFact {
                         identity: FactIdentity {
                             subject: subject.clone(),
                             key: "journal.unusable_report".to_string(),
@@ -66,7 +84,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                             about_usage: false,
                         }
                         .value(),
-                        observed: before + Duration::from_millis(1),
+                        observed,
                         since: None,
                     }),
                     _ => inspection.failures.push(InspectionFailure {
@@ -93,7 +111,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
             match event.facts() {
                 Ok(facts) => {
                     inspection.facts.extend(facts);
-                    inspection.facts.extend(waits.follow(&event));
+                    inspection.facts.extend(waits.follow(event));
                 }
                 Err(unusable) => inspection.facts.push(event.unusable(unusable)),
             }

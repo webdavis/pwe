@@ -415,3 +415,25 @@ fn a_line_it_cannot_read_is_an_unusable_report_on_its_journals_session_just_afte
     );
     assert_eq!(inspection.failures, vec![]);
 }
+
+#[test]
+fn a_line_it_cannot_read_before_any_report_is_placed_just_before_the_report_after_it() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    let lines =
+        "{\"version\":1,\"sequ\n".to_string() + &line(1, 6_000, "01a2", r#""event":"agent_start""#);
+
+    let inspection = sut.map(&lines, SystemTime::UNIX_EPOCH);
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            unusable(
+                "01a2",
+                "unreadable_line",
+                r#"unreadable line: {"version":1,"sequ"#,
+                5_999
+            ),
+            fact("01a2", "agent.state", text("working"), 6_000),
+        ]
+    );
+}

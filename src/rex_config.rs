@@ -3,7 +3,7 @@ mod tests;
 
 pub trait RexConfig {
     fn loader(&self, pwe: &str) -> String;
-    fn config(&self) -> String;
+    fn config(&self, pwe: &str) -> String;
 }
 
 pub struct EmbeddedRexConfig;
@@ -17,15 +17,17 @@ impl RexConfig for EmbeddedRexConfig {
         )
     }
 
-    fn config(&self) -> String {
+    fn config(&self, pwe: &str) -> String {
         format!(
-            "local sources = {{ watch = {}, record = {}, front = {}, navigate = {}, last_pane = {}, watcher = {} }}\n{}",
+            "local sources = {{ watch = {}, record = {}, front = {}, navigate = {}, last_pane = {}, watcher = {}, peek = {} }}\nlocal pwe = {}\n{}",
             lua_string(include_str!("../rex/watch.lua")),
             lua_string(include_str!("../rex/record.lua")),
             lua_string(include_str!("../rex/front.lua")),
             lua_string(include_str!("../rex/navigate.lua")),
             lua_string(include_str!("../rex/last_pane.lua")),
             lua_string(include_str!("../rex/watcher.lua")),
+            lua_string(include_str!("../rex/peek.lua")),
+            lua_string(pwe),
             include_str!("../rex/config.lua")
         )
     }

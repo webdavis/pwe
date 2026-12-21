@@ -57,7 +57,7 @@ fn detail(agent: &Agent) -> String {
     parts.join(", ")
 }
 
-fn state_detail(state: &State) -> Option<String> {
+pub fn state_detail(state: &State) -> Option<String> {
     match state {
         State::Unknown { reason } => Some(reason.clone()),
         State::Blocked {
@@ -116,7 +116,7 @@ pub fn age(now: SystemTime, since: SystemTime) -> String {
     }
 }
 
-fn shown_folder(folder: &Path, home: Option<&Path>) -> String {
+pub fn shown_folder(folder: &Path, home: Option<&Path>) -> String {
     match home.and_then(|home| folder.strip_prefix(home).ok()) {
         Some(inside) if inside.as_os_str().is_empty() => "~".to_string(),
         Some(inside) => format!("~/{}", inside.display()),

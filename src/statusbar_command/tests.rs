@@ -1,10 +1,11 @@
 use super::StatusbarCommand;
 use crate::command::Command;
 use crate::statusbar::plain::plain;
-use agent::Agent;
+use agent::{Agent, State};
 use environment::EnvironmentFact;
 use fact_gatherers::FactGatherer;
 use std::error::Error;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 struct GathererStub {
@@ -38,6 +39,7 @@ fn statusbar_prints_one_row_196_columns_wide() {
         list: &gatherer,
         agents: &no_agents,
         current_time: &now,
+        home: None,
     };
 
     let answer = command
@@ -57,6 +59,7 @@ fn statusbar_width_sets_the_rows_width() {
         list: &gatherer,
         agents: &no_agents,
         current_time: &now,
+        home: None,
     };
 
     let output = command
@@ -76,6 +79,7 @@ fn statusbar_says_nothing_about_failed_sources_and_exits_0() {
         list: &gatherer,
         agents: &agents_failing,
         current_time: &now,
+        home: None,
     };
 
     let answer = command
@@ -83,4 +87,55 @@ fn statusbar_says_nothing_about_failed_sources_and_exits_0() {
         .map(|answer| (answer.error, answer.exit_code));
 
     assert_eq!(answer, Some((String::new(), 0)));
+}
+
+#[test]
+fn statusbar_detail_prints_the_row_first() {
+    let gatherer = GathererStub { failing: vec![] };
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &no_agents,
+        current_time: &now,
+        home: None,
+    };
+
+    let answer = command
+        .run(&["--detail"])
+        .map(|answer| (plain(&answer.output), answer.exit_code));
+
+    assert_eq!(
+        answer,
+        Some((format!(" {}  Swap ? \n", "─".repeat(184)), 0))
+    );
+}
+
+#[test]
+fn statusbar_detail_width_sets_the_rows_width_and_the_detail_follows() {
+    let gatherer = GathererStub { failing: vec![] };
+    let one_done = || {
+        let mut agent = Agent::new(
+            "omp".to_string(),
+            "01a2".to_string(),
+            State::Done,
+            now() - Duration::from_secs(300),
+        );
+        agent.folder = Some(PathBuf::from("/Users/me/site"));
+        (vec![agent], vec![])
+    };
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &one_done,
+        current_time: &now,
+        home: Some(Path::new("/Users/me")),
+    };
+
+    let output = command
+        .run(&["--detail", "--width", "40"])
+        .map(|answer| plain(&answer.output))
+        .unwrap_or_default();
+    let lines: Vec<&str> = output.lines().collect();
+
+    assert_eq!(lines[0].chars().count(), 40, "{output}");
+    assert_eq!(lines[1..], ["Done", "   5m  ~/site  finished"], "{output}");
+    assert!(output.ends_with('\n'), "{output:?}");
 }

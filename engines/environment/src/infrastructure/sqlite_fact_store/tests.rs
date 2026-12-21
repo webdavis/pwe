@@ -246,6 +246,32 @@ fn a_saved_fact_that_cannot_be_understood_is_unreadable() {
 }
 
 #[test]
+fn the_facts_between_two_times_are_every_value_that_held_at_a_moment_between_oldest_first() {
+    let sut = make_sut();
+    let inserted = inserting(
+        &sut,
+        &[
+            began("git.branch", "old", 1_000),
+            began("git.branch", "main", 2_000),
+            continued("git.branch", 5_000),
+            began("git.branch", "feat", 6_000),
+            began("git.branch", "late", 9_000),
+        ],
+    );
+
+    let between = sut.retrieve_between(at(5_000), at(6_000));
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        between,
+        Ok(vec![
+            saved("git.branch", "main", 2_000, 5_000),
+            saved("git.branch", "feat", 6_000, 6_000),
+        ])
+    );
+}
+
+#[test]
 fn a_store_reads_and_saves_while_another_program_is_saving() {
     let folder = std::env::temp_dir().join(format!("pwe-two-programs-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);

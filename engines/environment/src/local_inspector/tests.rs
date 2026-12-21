@@ -21,6 +21,14 @@ impl FactStore for StoreStub {
     ) -> Result<(), SourceFailure> {
         Ok(())
     }
+
+    fn retrieve_between(
+        &self,
+        _since: SystemTime,
+        _until: SystemTime,
+    ) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(vec![])
+    }
 }
 
 struct StoreSpy {
@@ -42,6 +50,14 @@ impl FactStore for StoreSpy {
             .borrow_mut()
             .push(changes(self.saved.clone()?));
         self.insertion.clone()
+    }
+
+    fn retrieve_between(
+        &self,
+        _since: SystemTime,
+        _until: SystemTime,
+    ) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(vec![])
     }
 }
 
@@ -351,6 +367,14 @@ impl FactStore for StoreFake {
             }
         }
         Ok(())
+    }
+
+    fn retrieve_between(
+        &self,
+        _since: SystemTime,
+        _until: SystemTime,
+    ) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(vec![])
     }
 }
 

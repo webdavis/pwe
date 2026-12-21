@@ -41,6 +41,13 @@ const SINCE: &str = "
     ORDER BY id
 ";
 
+const BETWEEN: &str = "
+    SELECT subject, key, value, since_ms, observed_ms
+    FROM saved_facts
+    WHERE observed_ms >= ?1 AND since_ms <= ?2
+    ORDER BY id
+";
+
 const BEGIN: &str = "
     INSERT INTO saved_facts (subject, key, value, since_ms, observed_ms)
     VALUES (?1, ?2, ?3, ?4, ?4)
@@ -163,6 +170,18 @@ impl FactStore for SQLiteFactStore {
             }
         }
         transaction.commit().map_err(complaint)
+    }
+
+    fn retrieve_between(
+        &self,
+        since: SystemTime,
+        until: SystemTime,
+    ) -> Result<Vec<SavedFact>, SourceFailure> {
+        saved(
+            self.connection()?,
+            BETWEEN,
+            [to_milliseconds(since) as i64, to_milliseconds(until) as i64],
+        )
     }
 }
 

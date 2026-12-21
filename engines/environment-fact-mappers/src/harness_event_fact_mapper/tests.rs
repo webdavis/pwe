@@ -379,12 +379,16 @@ fn a_number_no_higher_than_the_last_means_the_count_began_again_at_1() {
 }
 
 #[test]
-fn an_event_it_does_not_know_is_reported_by_name() {
+fn a_report_of_an_event_it_does_not_know_is_an_unusable_report_naming_the_event() {
     let inspection = map(&line(1, 6_000, "01a2", r#""event":"mode_change""#));
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
-        vec![unreadable("journal: unknown event \"mode_change\"")]
+        inspection.facts,
+        vec![unusable(
+            "01a2",
+            "unknown_event",
+            "unknown event \"mode_change\"",
+            6_000
+        )]
     );
 }

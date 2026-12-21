@@ -3,6 +3,7 @@ mod tests;
 
 use crate::command::{Answer, Command};
 use crate::failure_line::failure_line;
+use crate::printable::printable;
 use crate::time_argument::time_argument;
 use environment::{EnvironmentHistory, EnvironmentInspector};
 use environment_json::{encode, encode_history};
@@ -57,11 +58,18 @@ impl EnvCommand<'_> {
         let now = (self.current_time)();
         let (mut since, mut until, mut json) = (SystemTime::UNIX_EPOCH, now, false);
         for flag in range.chunks(2) {
-            match flag {
-                ["--since", time] => since = time_argument(time, now)?,
-                ["--until", time] => until = time_argument(time, now)?,
-                ["--output", "json"] => json = true,
+            let (edge, time) = match flag {
+                ["--since", time] => (&mut since, time),
+                ["--until", time] => (&mut until, time),
+                ["--output", "json"] => {
+                    json = true;
+                    continue;
+                }
                 _ => return None,
+            };
+            match time_argument(time, now) {
+                Some(read) => *edge = read,
+                None => return Some(not_a_time(time)),
             }
         }
         if !json {
@@ -77,5 +85,16 @@ impl EnvCommand<'_> {
 fn no_plain_listing(verb: &str) -> Answer {
     Answer::usage_failure(format!(
         "pwe: env {verb} has no plain listing yet\nRun: pwe env {verb} --output json\n"
+    ))
+}
+
+fn not_a_time(text: &str) -> Answer {
+    Answer::usage_failure(format!(
+        concat!(
+            "pwe: env history cannot read \"{}\" as a time\n",
+            "Write an exact time like 2026-12-19T14:00:00Z, ",
+            "or how long ago like 30s, 10m, 3h, 2d or 1w\n"
+        ),
+        printable(text)
     ))
 }

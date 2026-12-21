@@ -365,3 +365,33 @@ fn history_until_a_time_asks_for_what_held_up_to_then_wherever_the_time_is_writt
         assert_eq!(answer.map(|answer| answer.exit_code), Some(0), "{words:?}");
     }
 }
+
+#[test]
+fn history_with_a_time_it_cannot_read_is_a_usage_failure_that_names_the_ways_to_write_one() {
+    for flag in ["--since", "--until"] {
+        let inspector = finding(vec![], &[]);
+        let history = history_of(Ok(vec![]));
+        let sut = EnvCommand {
+            inspector: &inspector,
+            history: &history,
+            current_time: &now,
+        };
+
+        let answer = sut
+            .run(&["history", flag, "\u{1b}[2Jsoon", "--output", "json"])
+            .unwrap();
+
+        assert_eq!(history.asked.get(), None, "{flag}");
+        assert_eq!(answer.output, "", "{flag}");
+        assert_eq!(
+            answer.error,
+            concat!(
+                "pwe: env history cannot read \"[2Jsoon\" as a time\n",
+                "Write an exact time like 2026-12-19T14:00:00Z, ",
+                "or how long ago like 30s, 10m, 3h, 2d or 1w\n"
+            ),
+            "{flag}"
+        );
+        assert_eq!(answer.exit_code, 2, "{flag}");
+    }
+}

@@ -178,3 +178,22 @@ fn the_saved_example_usage_reports_map_to_the_saved_example_facts() {
         include_str!("../../../../../contract/omp-usage-facts.json")
     );
 }
+
+#[test]
+fn a_usage_report_the_harness_could_not_make_is_an_unusable_usage_report() {
+    let inspection = map(&line(
+        1,
+        7_000,
+        "01a2",
+        r#""event":"report_failed","failed_event":"usage","error":"no account""#,
+    ));
+
+    assert_eq!(
+        inspection.facts,
+        vec![unusable(
+            "report_failed",
+            r#"omp session 01a2 could not report "usage": "no account""#,
+            7_000
+        )]
+    );
+}

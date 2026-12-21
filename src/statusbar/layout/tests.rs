@@ -48,3 +48,14 @@ fn the_row_is_painted_on_the_bar_with_the_thread_in_its_colour() {
         "{painted:?}"
     );
 }
+
+#[test]
+fn the_row_with_no_room_for_any_badge_is_the_bare_painted_bar() {
+    let left = vec![shown("A", 3)];
+    let right = vec![shown("C", 2)];
+
+    let painted = row(left, right, 0);
+
+    assert_eq!(plain(&painted), "");
+    assert!(painted.ends_with("\u{1b}[0m"), "{painted:?}");
+}

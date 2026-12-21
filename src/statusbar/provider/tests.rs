@@ -69,3 +69,20 @@ fn a_provider_badge_reads_the_account_its_quota_was_last_reported_for() {
 fn a_provider_badge_is_left_out_when_nothing_reported_its_quota() {
     assert!(provider_badge(&[], &CLAUDE, now()).is_none());
 }
+
+#[test]
+fn a_window_not_reported_for_a_quarter_of_an_hour_reads_stale_with_its_age() {
+    let mut weekly = quota("me@example.com", "7d", 37.0, 4 * DAY + HOUR);
+    weekly.observed = now() - 20 * MINUTE;
+    let facts = [
+        quota("me@example.com", "5h", 54.0, 2 * HOUR + 10 * MINUTE),
+        weekly,
+    ];
+
+    let shown = provider_badge(&facts, &CLAUDE, now()).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(
+        shown.as_deref(),
+        Some(" Claude 5h ━━━━━━ 54% 2h  7d stale 20m ")
+    );
+}

@@ -3,6 +3,7 @@ mod tests;
 
 use super::badge::{Badge, Field, badge, figure, label, meter_line, secondary};
 use super::colours::{self, Colour, FIGURE};
+use super::states::is_stale;
 use crate::agent_view::age;
 use environment::{EnvironmentFact, FactValue, Subject, from_milliseconds};
 use std::time::SystemTime;
@@ -57,6 +58,10 @@ pub fn provider_badge(
             fields.push(BETWEEN_WINDOWS);
         }
         fields.push(label(window, provider.colour));
+        if is_stale(quota.observed, now) {
+            fields.push(secondary(&format!("stale {}", age(now, quota.observed))));
+            continue;
+        }
         fields.push(meter_line(used, provider.colour));
         fields.push(figure(&format!("{}%", used.round()), FIGURE));
         if let Some(resets_at) = number(quota, "resets_at_ms") {

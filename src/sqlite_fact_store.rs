@@ -1,8 +1,8 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{FactChange, FactStore, SavedFact, Subject};
-use rusqlite::{Connection, Row, params};
+use environment::{FactChange, FactHistory, FactStore, SavedFact, Subject};
+use rusqlite::{Connection, Params, Row, params};
 use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -25,6 +25,13 @@ const NEWEST: &str = "
     SELECT subject_type, subject_path, key, value, since_ms, observed_ms
     FROM saved_facts
     WHERE id IN (SELECT MAX(id) FROM saved_facts GROUP BY subject_type, subject_path, key)
+    ORDER BY id
+";
+
+const SINCE: &str = "
+    SELECT subject_type, subject_path, key, value, since_ms, observed_ms
+    FROM saved_facts
+    WHERE observed_ms >= ?1
     ORDER BY id
 ";
 
@@ -80,9 +87,15 @@ fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, String> 
         .map_err(complaint)
 }
 
+impl FactHistory for SQLiteFactStore {
+    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, String> {
+        saved(self.connection()?, SINCE, [milliseconds(since)])
+    }
+}
+
 impl FactStore for SQLiteFactStore {
     fn retrieve(&self) -> Result<Vec<SavedFact>, String> {
-        newest(self.connection()?)
+        saved(self.connection()?, NEWEST, [])
     }
 
     fn insert(&self, changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>) -> Result<(), String> {
@@ -92,7 +105,7 @@ impl FactStore for SQLiteFactStore {
             rusqlite::TransactionBehavior::Immediate,
         )
         .map_err(complaint)?;
-        for change in &changes(newest(&transaction)?) {
+        for change in &changes(saved(&transaction, NEWEST, [])?) {
             match change {
                 FactChange::Began(fact) => {
                     let (subject_type, subject_path) = subject_columns(&fact.identity.subject);
@@ -129,9 +142,15 @@ impl FactStore for SQLiteFactStore {
     }
 }
 
-fn newest(connection: &Connection) -> Result<Vec<SavedFact>, String> {
-    let mut statement = connection.prepare(NEWEST).map_err(complaint)?;
-    let rows = statement.query_map([], columns).map_err(complaint)?;
+fn saved(
+    connection: &Connection,
+    query: &str,
+    parameters: impl Params,
+) -> Result<Vec<SavedFact>, String> {
+    let mut statement = connection.prepare(query).map_err(complaint)?;
+    let rows = statement
+        .query_map(parameters, columns)
+        .map_err(complaint)?;
     let mut saved = vec![];
     for row in rows {
         saved.push(saved_fact(row.map_err(complaint)?)?);

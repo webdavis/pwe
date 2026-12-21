@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, Inspection, InspectionFailure, Subject};
+use crate::{EnvironmentFact, Inspection, InspectionFailure, SavedFact, Subject};
 use std::time::SystemTime;
 
 pub fn encode(inspection: &Inspection) -> String {
@@ -12,6 +12,23 @@ pub fn encode(inspection: &Inspection) -> String {
         facts.join(","),
         failures.join(",")
     )
+}
+
+pub fn encode_history(history: &[SavedFact]) -> String {
+    let saved: Vec<String> = history
+        .iter()
+        .map(|saved| {
+            format!(
+                r#"{{"subject":{},"key":{},"value":{},"since_ms":{},"observed_ms":{}}}"#,
+                encode_subject(&saved.identity.subject),
+                text(&saved.identity.key),
+                text(&saved.value),
+                milliseconds(saved.since),
+                milliseconds(saved.observed)
+            )
+        })
+        .collect();
+    format!(r#"{{"version":1,"history":[{}]}}"#, saved.join(","))
 }
 
 fn encode_fact(fact: &EnvironmentFact) -> String {

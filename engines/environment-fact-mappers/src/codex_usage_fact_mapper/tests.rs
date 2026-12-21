@@ -370,3 +370,15 @@ fn codex_reports_facts_about_codex_accounts_only() {
         [true, false, false]
     );
 }
+
+#[test]
+fn the_saved_example_answer_maps_to_the_saved_example_facts() {
+    let answer = include_str!("../../../../contract/codex-app-server-answer.jsonl");
+
+    let facts = mapped(answer.trim_end()).unwrap();
+
+    assert_eq!(
+        format!("{}\n", environment_json::encode(&facts, &[])),
+        include_str!("../../../../contract/codex-app-server-answer-facts.json")
+    );
+}

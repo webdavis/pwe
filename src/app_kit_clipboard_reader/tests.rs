@@ -73,3 +73,14 @@ fn a_pasteboard_holding_utf8_text_holds_plain_text() {
         }
     );
 }
+
+#[test]
+fn a_pasteboard_holding_rtf_holds_rich_text() {
+    let pasteboard = PrivatePasteboard::holding(&["public.rtf"]);
+
+    let held = AppKitClipboardReader
+        .held(Some(&pasteboard.name()))
+        .unwrap();
+
+    assert!(held.rich_text);
+}

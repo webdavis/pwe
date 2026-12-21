@@ -21,9 +21,9 @@ export class ExtensionSpy {
     return { stdout: this.printed, stderr: "", code: 0 };
   };
 
-  emit(event: string, payload: object = {}): void {
+  async emit(event: string, payload: object = {}): Promise<void> {
     for (const handler of this.handlers.get(event) ?? [])
-      handler({ type: event, ...payload } as never, context() as never);
+      await handler({ type: event, ...payload } as never, context() as never);
   }
 
   async run(command: string): Promise<void> {

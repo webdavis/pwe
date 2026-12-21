@@ -46,11 +46,19 @@ fn agent(
     match find(facts, "agent.state") {
         None => agent.state = unknown("no report has said its state"),
         Some(fact) => {
-            if policy.allows(heard, now)
-                && let Some(state) = known_state(fact, facts)
-            {
-                agent.state = state;
-                agent.since = fact.since;
+            if policy.allows(heard, now) {
+                match known_state(fact, facts) {
+                    Some(state) => {
+                        agent.state = state;
+                        agent.since = fact.since;
+                    }
+                    None => {
+                        agent.state = unknown(&format!(
+                            "reported a state pwe does not know: {}",
+                            text(fact).unwrap_or_default()
+                        ))
+                    }
+                }
             }
         }
     }

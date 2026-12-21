@@ -32,8 +32,8 @@ use environment_fact_mappers::{
 use fact_gatherers::{
     EnvironmentInspectorFactGathererAdapter, FactGatherer, FactGathererComposite,
     FactGathererJoinComposite, FactGathererLogDecorator, FactGathererPerFileComposite,
-    FactGathererRecordDecorator, FactGathererStatusDecorator, FactGathererWithFallbackComposite,
-    FailureLog, FailureLogChangeDecorator,
+    FactGathererRecordDecorator, FactGathererRefreshedDecorator, FactGathererStatusDecorator,
+    FactGathererWithFallbackComposite, FailureLog, FailureLogChangeDecorator,
 };
 use service::{EnvironmentMonitor, Trigger};
 use std::error::Error;
@@ -140,7 +140,11 @@ impl CompositionRoot<'_> {
         let service_saved = ScopedEnvironmentInspector {
             inner: &remembered,
             scope: &|identity| {
-                identity.subject == Subject::Machine && identity.key == "service.process"
+                identity.subject == Subject::Machine
+                    && matches!(
+                        identity.key.as_str(),
+                        "service.process" | "github.refreshed"
+                    )
             },
         };
         let service_saved = EnvironmentInspectorFactGathererAdapter {
@@ -321,6 +325,14 @@ impl CompositionRoot<'_> {
                 current_time: self.current_time,
             };
             let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
+            let github = FactGathererRefreshedDecorator {
+                gatherer: &github,
+                refreshed: FactIdentity {
+                    subject: Subject::Machine,
+                    key: "github.refreshed".to_string(),
+                },
+                current_time: self.current_time,
+            };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
             let github = FactGathererRecordDecorator {
                 gatherer: &github,

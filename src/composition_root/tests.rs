@@ -281,6 +281,42 @@ fn env_list_says_when_the_background_service_has_never_run() {
 }
 
 #[test]
+fn env_list_says_when_pull_requests_were_not_refreshed() {
+    let outside = Outside::new("env-pull-requests-stale");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  777 Fri Dec 18 07:30:51 2026    \n"),
+    );
+    outside.runner.answers(
+        "gh",
+        Ok(concat!(
+            r#"{"data":{"#,
+            r#""mine":{"issueCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]},"#,
+            r#""reviewing":{"issueCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]}}}"#
+        )),
+    );
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(12 * 60);
+    outside.runner.answers("gh", Err("gh: no network"));
+    outside.run(&["service", "run"]);
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed
+            .error
+            .contains("pwe: pull requests were last refreshed 12m ago\n"),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}
+
+#[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");
     let journal = outside

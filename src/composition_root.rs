@@ -15,6 +15,7 @@ use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use crate::statusbar_command::StatusbarCommand;
+use crate::without_ended_sessions_fact_gatherer::WithoutEndedSessionsFactGatherer;
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
     EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
@@ -137,6 +138,9 @@ impl CompositionRoot<'_> {
         let session_facts = FactGathererJoinComposite {
             saved: &saved_sessions,
             fresh: &journals,
+        };
+        let session_facts = WithoutEndedSessionsFactGatherer {
+            gatherer: &session_facts,
         };
         let service_saved = ScopedEnvironmentInspector {
             inner: &remembered,

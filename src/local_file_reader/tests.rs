@@ -1,5 +1,5 @@
 use super::LocalFileReader;
-use environment::{FailureKind, FileReader};
+use environment::{FailureKind, FileReader, SourceFailure};
 use std::path::PathBuf;
 
 fn scratch(name: &str) -> PathBuf {
@@ -53,4 +53,21 @@ fn a_file_that_is_not_there_is_unavailable() {
     let _ = std::fs::remove_dir_all(&folder);
 
     assert_eq!(failure.kind, FailureKind::Unavailable);
+}
+
+#[test]
+fn a_file_shorter_than_the_offset_is_unavailable_and_says_so() {
+    let folder = scratch("shorter");
+    std::fs::write(folder.join("a.jsonl"), "one\n").unwrap();
+
+    let read = LocalFileReader.read_from(&folder.join("a.jsonl"), 8);
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(
+        read,
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "holds 4 bytes, fewer than the 8 already read".to_string()
+        })
+    );
 }

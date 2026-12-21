@@ -39,3 +39,11 @@ fn no_words_is_no_command_to_run() {
         })
     );
 }
+
+#[test]
+fn a_program_that_ran_answers_with_what_it_printed() {
+    assert_eq!(
+        ProcessCommandRunner.run(&["/bin/echo", "pwe", "ran"]),
+        Ok("pwe ran\n".to_string())
+    );
+}

@@ -201,4 +201,14 @@ local keys_bound = next(bound)
 
 expect("the paste binds no key unless the config names one", keys_bound, nil)
 
+load_paste({ paste_keys = { "cmd+v", "ctrl+d>v" } })
+
+local keys_running_the_paste = { bound["cmd+v"], bound["ctrl+d>v"] }
+
+expect(
+  "the paste runs on each key the config names for it",
+  table.concat(keys_running_the_paste, " "),
+  "pwe_paste pwe_paste"
+)
+
 print("rex paste: ok")

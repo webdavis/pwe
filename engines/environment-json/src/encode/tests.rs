@@ -232,3 +232,23 @@ fn the_saved_history_example_is_what_encode_history_writes() {
         include_str!("../../../../contract/environment-history.json")
     );
 }
+
+#[test]
+fn a_number_that_is_not_finite_is_written_as_null() {
+    let inspection = (
+        vec![EnvironmentFact {
+            value: FactValue::Number(f64::NAN),
+            ..fact("machine.load", "", 0)
+        }],
+        vec![],
+    );
+
+    assert_eq!(
+        encoded(inspection),
+        concat!(
+            r#"{"version":1,"facts":["#,
+            r#"{"subject":{"type":"folder","path":"/work"},"key":"machine.load","value":null,"observed_ms":0}"#,
+            r#"],"failures":[]}"#
+        )
+    );
+}

@@ -1,0 +1,35 @@
+#[cfg(test)]
+mod tests;
+
+use crate::{EnvironmentFactMapper, FactIdentity, Inspection, machine};
+use std::time::SystemTime;
+
+pub const COMMAND: &[&str] = &["df", "-k", "/System/Volumes/Data"];
+
+const KEY: &str = "machine.storage";
+
+pub struct MachineStorageFactMapper;
+
+impl EnvironmentFactMapper for MachineStorageFactMapper {
+    fn names(&self) -> Option<FactIdentity> {
+        Some(machine::identity(KEY))
+    }
+
+    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+        let pieces = answer.lines().nth(1).and_then(|volume| {
+            let mut columns = volume.split_whitespace().skip(1);
+            let total = kilobytes(columns.next()?)?;
+            let available = kilobytes(columns.nth(1)?)?;
+            Some(vec![
+                ("total_bytes", total),
+                ("available_bytes", available),
+                ("used_bytes", total - available),
+            ])
+        });
+        machine::inspection(KEY, pieces, observed, "df")
+    }
+}
+
+fn kilobytes(column: &str) -> Option<f64> {
+    column.parse::<f64>().ok().map(|blocks| blocks * 1_024.0)
+}

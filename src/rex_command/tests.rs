@@ -68,6 +68,16 @@ fn get_config_prints_the_config_for_where_pwe_is() {
 }
 
 #[test]
+fn get_config_without_knowing_where_pwe_is_fails_and_prints_no_config() {
+    let answer = rex(None).run(&["get", "config"]).unwrap();
+    assert_eq!(
+        (answer.output.as_str(), answer.exit_code),
+        ("", 1),
+        "{answer:?}"
+    );
+}
+
+#[test]
 fn words_rex_does_not_have_are_left_to_the_caller() {
     for words in [
         &[][..],

@@ -12,7 +12,6 @@ use std::time::SystemTime;
 
 pub struct LocalEnvironmentInspector<'a> {
     pub store: &'a dyn FactStore,
-    pub policy: FactCachePolicy,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
 
@@ -22,7 +21,9 @@ impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
         match self.store.retrieve() {
             Ok(saved) => Ok(saved
                 .into_iter()
-                .filter(|saved| self.policy.allows(saved.observed, now))
+                .filter(|saved| {
+                    FactCachePolicy::allows(&saved.identity.subject, saved.observed, now)
+                })
                 .map(held)
                 .collect()),
             Err(failure) => Err(InspectionFailure {
@@ -99,7 +100,7 @@ impl EnvironmentMemory for LocalEnvironmentInspector<'_> {
                 message: failure.message,
             })?;
         Ok(newest
-            .filter(|saved| self.policy.allows(saved.observed, now))
+            .filter(|saved| FactCachePolicy::allows(&saved.identity.subject, saved.observed, now))
             .map(held))
     }
 }

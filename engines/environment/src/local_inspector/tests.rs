@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
     EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentMemory,
-    EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue,
-    FailureKind, InspectionFailure, SaveFailure, SavedFact, SourceFailure, Subject,
+    EnvironmentRecord, FactChange, FactIdentity, FactStore, FactValue, FailureKind,
+    InspectionFailure, SaveFailure, SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -115,9 +115,6 @@ fn held_since(since: SystemTime, fact: EnvironmentFact) -> EnvironmentFact {
 fn make_sut(store: &dyn FactStore) -> LocalEnvironmentInspector<'_> {
     LocalEnvironmentInspector {
         store,
-        policy: FactCachePolicy {
-            max_age: Duration::from_secs(100),
-        },
         current_time: &|| at(1_000),
     }
 }
@@ -152,18 +149,64 @@ fn inspect_returns_each_saved_fact_with_when_its_value_began() {
     assert_eq!(inspection.map(|facts| facts[0].since), Ok(Some(at(1))));
 }
 
+fn about(subject: Subject, observed: SystemTime) -> SavedFact {
+    SavedFact {
+        identity: FactIdentity {
+            subject,
+            key: "some.key".to_string(),
+        },
+        value: FactValue::Text("value".to_string()),
+        since: at(1),
+        observed,
+    }
+}
+
+fn session() -> Subject {
+    Subject::Session {
+        harness: "omp".to_string(),
+        session: "01a2".to_string(),
+    }
+}
+
+fn folder() -> Subject {
+    Subject::Folder {
+        path: "/work".to_string(),
+    }
+}
+
+fn pull_request() -> Subject {
+    Subject::PullRequest {
+        repository: "example-owner/lantern".to_string(),
+        number: 25,
+    }
+}
+
+const TWO_DAYS: u64 = 2 * 24 * 60 * 60;
+
 #[test]
-fn inspect_leaves_out_a_saved_fact_older_than_its_policy_allows() {
+fn inspect_leaves_out_each_saved_fact_older_than_the_policy_allows_for_what_it_is_about() {
     let store = StoreStub {
-        saved: Ok(vec![saved("too.old", 899), saved("just.fresh", 900)]),
+        saved: Ok(vec![
+            about(session(), at(1)),
+            about(folder(), at(1)),
+            about(pull_request(), at(TWO_DAYS - 6 * 60)),
+        ]),
     };
-    let sut = make_sut(&store);
+    let sut = LocalEnvironmentInspector {
+        store: &store,
+        current_time: &|| at(TWO_DAYS),
+    };
 
     let inspection = sut.inspect();
 
     assert_eq!(
-        inspection,
-        Ok(vec![held_since(at(1), fact("just.fresh", 900))])
+        inspection.map(|facts| {
+            facts
+                .into_iter()
+                .map(|fact| fact.identity.subject)
+                .collect::<Vec<_>>()
+        }),
+        Ok(vec![session()])
     );
 }
 
@@ -355,14 +398,9 @@ fn open(number: u64, observed: SystemTime) -> EnvironmentFact {
 #[test]
 fn a_pull_request_github_stopped_listing_is_left_out_while_one_it_lists_again_stays() {
     let store = StoreFake::default();
-    let policy = FactCachePolicy::FIVE_MINUTES;
-    let first = at(1_000) - policy.max_age - Duration::from_secs(1);
-    let second = at(1_000) - policy.max_age + Duration::from_secs(1);
-    let sut = LocalEnvironmentInspector {
-        store: &store,
-        policy,
-        current_time: &|| at(1_000),
-    };
+    let first = at(1_000 - 5 * 60 - 1);
+    let second = at(1_000 - 5 * 60 + 1);
+    let sut = make_sut(&store);
     let _ = sut.save(&[open(25, first), open(20, first)]);
     let _ = sut.save(&[open(25, second)]);
 
@@ -509,13 +547,23 @@ fn recall_returns_the_saved_fact_of_the_identity_it_is_asked_for_with_when_it_be
 }
 
 #[test]
-fn recall_of_a_saved_fact_older_than_its_policy_allows_is_nothing() {
+fn recall_leaves_out_a_saved_fact_older_than_the_policy_allows_for_what_it_is_about() {
+    let old_session = about(session(), at(1));
+    let old_folder = about(folder(), at(1));
     let store = StoreStub {
-        saved: Ok(vec![saved("git.branch", 800)]),
+        saved: Ok(vec![old_session.clone(), old_folder.clone()]),
     };
-    let sut = make_sut(&store);
+    let sut = LocalEnvironmentInspector {
+        store: &store,
+        current_time: &|| at(TWO_DAYS),
+    };
 
-    assert_eq!(sut.recall(&identity("git.branch")), Ok(None));
+    assert_eq!(
+        sut.recall(&old_session.identity)
+            .map(|fact| fact.map(|fact| fact.identity.subject)),
+        Ok(Some(session()))
+    );
+    assert_eq!(sut.recall(&old_folder.identity), Ok(None));
 }
 
 #[test]

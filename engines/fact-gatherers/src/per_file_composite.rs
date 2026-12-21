@@ -38,8 +38,10 @@ impl FactGatherer for FactGathererPerFileComposite<'_> {
         let Some(folder) = &self.folder else {
             return (all_facts, all_failures);
         };
+        let names = self.reader.entries(folder).unwrap_or_default();
         let mut started = self.started.borrow_mut();
-        for name in self.reader.entries(folder).unwrap_or_default() {
+        started.retain(|name, _| names.contains(name));
+        for name in names {
             let gatherer = started
                 .entry(name)
                 .or_insert_with_key(|name| (self.start)(&folder.join(name)));

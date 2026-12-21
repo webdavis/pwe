@@ -273,3 +273,22 @@ fn a_providers_account_too_wide_for_the_width_is_cut_in_its_heading() {
         ["Claude  a-very-long-account-n…", "  54%  5h  resets in 2h"]
     );
 }
+
+#[test]
+fn a_cut_detail_line_closes_every_colour_it_opens() {
+    let agents = [agent(
+        "/srv/a-very-long-folder-name-for-the-project",
+        State::Done,
+        3,
+    )];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 30, home());
+    let line = shown.lines().last().unwrap_or_default();
+
+    assert!(line.contains("…\u{1b}[0m"), "{line:?}");
+    assert_eq!(
+        line.matches("\u{1b}[38;2;").count(),
+        line.matches("\u{1b}[0m").count(),
+        "{line:?}"
+    );
+}

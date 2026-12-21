@@ -27,6 +27,7 @@ mod statusbar {
     pub mod meter;
     #[cfg(test)]
     pub mod plain;
+    pub mod provider;
 }
 mod stderr_failure_log;
 mod time_argument;

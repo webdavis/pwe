@@ -9,9 +9,11 @@ use crate::rex_config::EmbeddedRexConfig;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use environment::{
     Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
-    ExternalEnvironmentInspector, SavingEnvironmentInspector, Subject, git_branch_fact_mapper,
+    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
+    LocalEnvironmentInspector, SavingEnvironmentInspector, Subject, git_branch_fact_mapper,
 };
 use std::path::PathBuf;
+use std::time::Duration;
 
 pub struct CompositionRoot<'a> {
     pub runner: &'a dyn CommandRunner,
@@ -53,7 +55,20 @@ impl CompositionRoot<'_> {
             inner: &environment,
             store: &facts,
         };
-        let env = EnvCommand { inspector: &saving };
+        let remembered = LocalEnvironmentInspector {
+            store: &facts,
+            policy: FactCachePolicy {
+                max_age: Duration::from_secs(24 * 60 * 60),
+            },
+            clock: self.clock,
+        };
+        let falling_back = FallbackEnvironmentInspector {
+            primary: &saving,
+            fallback: &remembered,
+        };
+        let env = EnvCommand {
+            inspector: &falling_back,
+        };
         Commands {
             nouns: &[&rex, &agents, &env],
         }

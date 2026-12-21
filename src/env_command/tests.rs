@@ -22,12 +22,12 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> InspectorStub {
             failures: failures
                 .iter()
                 .map(|message| InspectionFailure {
-                    identity: FactIdentity {
+                    identity: Some(FactIdentity {
                         subject: Subject::Folder {
                             path: "/work".to_string(),
                         },
                         key: "git.branch".to_string(),
-                    },
+                    }),
                     message: message.to_string(),
                 })
                 .collect(),
@@ -133,4 +133,24 @@ fn list_without_an_output_format_is_a_usage_failure_that_names_the_one_there_is(
         "pwe: env list has no plain listing yet\nRun: pwe env list --output json\n"
     );
     assert_eq!(answer.exit_code, 2);
+}
+
+#[test]
+fn list_prints_a_failure_that_names_no_fact_as_its_message_alone() {
+    let inspector = InspectorStub {
+        inspection: Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                message: "saved facts: disk full".to_string(),
+            }],
+        },
+    };
+    let sut = EnvCommand {
+        inspector: &inspector,
+    };
+
+    let answer = sut.run(&["list", "--output", "json"]).unwrap();
+
+    assert_eq!(answer.error, "pwe: saved facts: disk full\n");
 }

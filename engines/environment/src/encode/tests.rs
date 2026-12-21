@@ -17,12 +17,12 @@ fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
 
 fn failure(message: &str) -> InspectionFailure {
     InspectionFailure {
-        identity: FactIdentity {
+        identity: Some(FactIdentity {
             subject: Subject::Folder {
                 path: "/work".to_string(),
             },
             key: "git.branch".to_string(),
-        },
+        }),
         message: message.to_string(),
     }
 }
@@ -100,5 +100,21 @@ fn the_saved_example_is_what_encode_writes() {
     assert_eq!(
         format!("{}\n", encode(&inspection)),
         include_str!("../../../../contract/environment-facts.json")
+    );
+}
+
+#[test]
+fn a_failure_that_names_no_fact_carries_only_its_message() {
+    let inspection = Inspection {
+        facts: vec![],
+        failures: vec![InspectionFailure {
+            identity: None,
+            message: "saved facts: disk full".to_string(),
+        }],
+    };
+
+    assert_eq!(
+        encode(&inspection),
+        r#"{"version":1,"facts":[],"failures":[{"message":"saved facts: disk full"}]}"#
     );
 }

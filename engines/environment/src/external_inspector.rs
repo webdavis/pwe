@@ -29,10 +29,10 @@ impl EnvironmentInspector for ExternalEnvironmentInspector<'_> {
             Err(message) => Inspection {
                 facts: vec![],
                 failures: vec![InspectionFailure {
-                    identity: FactIdentity {
+                    identity: Some(FactIdentity {
                         subject: self.subject.clone(),
                         key: self.key.to_string(),
-                    },
+                    }),
                     message,
                 }],
             },

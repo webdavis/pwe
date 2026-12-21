@@ -85,6 +85,44 @@ fn a_continued_fact_keeps_since_when_it_held_and_moves_when_it_was_observed() {
     );
 }
 
+#[test]
+fn only_the_newest_saved_fact_of_each_identity_is_retrieved() {
+    let sut = make_sut();
+    let elsewhere = EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Folder {
+                path: "/elsewhere".to_string(),
+            },
+            key: "git.branch".to_string(),
+        },
+        value: "trunk".to_string(),
+        observed: at(2_000),
+    };
+
+    let inserted = inserting(
+        &sut,
+        &[
+            began("git.branch", "main", 1_000),
+            FactChange::Began(elsewhere.clone()),
+            began("git.branch", "feat", 3_000),
+        ],
+    );
+
+    assert_eq!(inserted, Ok(()));
+    assert_eq!(
+        sut.retrieve(),
+        Ok(vec![
+            SavedFact {
+                identity: elsewhere.identity,
+                value: elsewhere.value,
+                since: at(2_000),
+                observed: at(2_000),
+            },
+            saved("git.branch", "feat", 3_000, 3_000),
+        ])
+    );
+}
+
 fn inserting(sut: &SQLiteFactStore, changes: &[FactChange]) -> Result<(), String> {
     sut.insert(&|_| changes.to_vec())
 }

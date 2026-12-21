@@ -34,3 +34,10 @@ fn write_passes_on_failures_it_was_not_handed_the_round_before() {
 
     assert_eq!(written, vec![vec!["disk full"]]);
 }
+
+#[test]
+fn write_keeps_quiet_while_the_failures_read_the_same_as_the_round_before() {
+    let written = written_after(&[&["disk full"], &["disk full"], &["disk full"]]);
+
+    assert_eq!(written, vec![vec!["disk full"]]);
+}

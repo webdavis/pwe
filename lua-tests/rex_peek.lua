@@ -1,5 +1,6 @@
 local actions
 local opened
+local closed
 local open_answer
 local open_failure
 
@@ -17,6 +18,10 @@ rex = {
       opened[#opened + 1] = arguments
       return open_answer, open_failure
     end,
+    close_layer = function(arguments)
+      closed[#closed + 1] = arguments
+      return {}, nil
+    end,
   },
 }
 
@@ -24,6 +29,7 @@ local function load_with(options)
   actions = {}
   opened = {}
   open_answer = { layer_id = "layer:peek", block_ids = { "block:peek" } }
+  closed = {}
   open_failure = nil
   assert(loadfile("rex/peek.lua"))(options, "/Users/me/.cargo/bin/pwe")
 end
@@ -56,5 +62,14 @@ expect(
   command[3],
   '"$0" statusbar --detail --width "$(tput cols)"; read -rsn1'
 )
+
+load_with({})
+peek()
+peek()
+expect("the peek run while its layer is open opens nothing more", #opened, 1)
+expect("the peek run while its layer is open closes that layer", closed[1] and closed[1].layer_id, "layer:peek")
+expect("the layer closes in the pressed session", closed[1] and closed[1].session_id, "session:pressed")
+peek()
+expect("the peek run after it closed opens a layer again", #opened, 2)
 
 print("rex peek: ok")

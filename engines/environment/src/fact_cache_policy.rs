@@ -1,3 +1,7 @@
+#[cfg(test)]
+mod tests;
+
+use crate::Subject;
 use std::time::{Duration, SystemTime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,6 +17,10 @@ impl FactCachePolicy {
     pub const FIVE_MINUTES: Self = Self {
         max_age: Duration::from_secs(5 * 60),
     };
+
+    pub fn allows(_subject: &Subject, observed: SystemTime, now: SystemTime) -> bool {
+        Self::FIVE_MINUTES.allows_age(observed, now)
+    }
 
     pub fn allows_age(&self, observed: SystemTime, now: SystemTime) -> bool {
         now.duration_since(observed).unwrap_or_default() <= self.max_age

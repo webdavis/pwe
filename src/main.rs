@@ -35,6 +35,7 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGathererComposite};
 use file_change_inspection_trigger::FileChangeInspectionTrigger;
 use interval_inspection_trigger::IntervalInspectionTrigger;
 use local_file_reader::LocalFileReader;
@@ -138,11 +139,20 @@ fn main() -> ExitCode {
         inner: &recent,
         scope: GitHubPullRequestEnvironmentFactMapper::reports,
     };
-    let listed = CompositeEnvironmentInspector {
-        inspectors: &[&falling_back, &sessions, &pull_requests],
+    let falling_back = EnvironmentInspectorFactGathererAdapter {
+        inspector: &falling_back,
+    };
+    let sessions = EnvironmentInspectorFactGathererAdapter {
+        inspector: &sessions,
+    };
+    let pull_requests = EnvironmentInspectorFactGathererAdapter {
+        inspector: &pull_requests,
+    };
+    let listed = FactGathererComposite {
+        gatherers: &[&falling_back, &sessions, &pull_requests],
     };
     let env = EnvCommand {
-        inspector: &listed,
+        gatherer: &listed,
         history: &remembered,
         current_time: &SystemTime::now,
     };

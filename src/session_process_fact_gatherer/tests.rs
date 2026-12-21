@@ -134,3 +134,21 @@ fn runs_nothing_when_no_session_reported_a_process() {
     );
     assert!(runner.ran.borrow().is_empty());
 }
+
+#[test]
+fn leaves_out_sessions_already_ended_or_whose_process_is_already_gone() {
+    let runner = runner();
+    let started = "Fri Dec 18 07:30:51 2026";
+    let saved = [
+        live_with_process("01a2", 4242.0, started),
+        vec![
+            fact("01b7", "session.state", text("ended")),
+            live_with_process("01b7", 4242.0, started).remove(1),
+        ],
+        live_with_process("01c3", 4242.0, started),
+        vec![fact("01c3", "session.process_state", text("gone"))],
+    ]
+    .concat();
+
+    assert_eq!(gather(saved, &runner), [process_state("01a2", "running")]);
+}

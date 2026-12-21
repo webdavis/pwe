@@ -556,13 +556,24 @@ fn recall_returns_the_saved_fact_of_the_identity_it_is_asked_for_with_when_it_be
 }
 
 #[test]
-fn recall_of_a_saved_fact_older_than_its_policy_allows_is_nothing() {
+fn recall_leaves_out_a_saved_fact_older_than_the_policy_allows_for_what_it_is_about() {
+    let old_session = about(session(), at(1));
+    let old_folder = about(folder(), at(1));
     let store = StoreStub {
-        saved: Ok(vec![saved("git.branch", 800)]),
+        saved: Ok(vec![old_session.clone(), old_folder.clone()]),
     };
-    let sut = make_sut(&store);
+    let sut = LocalEnvironmentInspector {
+        store: &store,
+        policy: FactCachePolicy::ONE_DAY,
+        current_time: &|| at(TWO_DAYS),
+    };
 
-    assert_eq!(sut.recall(&identity("git.branch")), Ok(None));
+    assert_eq!(
+        sut.recall(&old_session.identity)
+            .map(|fact| fact.map(|fact| fact.identity.subject)),
+        Ok(Some(session()))
+    );
+    assert_eq!(sut.recall(&old_folder.identity), Ok(None));
 }
 
 #[test]

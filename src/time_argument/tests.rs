@@ -32,3 +32,25 @@ fn the_last_day_of_february_in_a_leap_year_is_read() {
         Some(SystemTime::UNIX_EPOCH + Duration::from_secs(1_709_251_199))
     );
 }
+
+#[test]
+fn text_that_is_not_a_count_and_a_unit_is_not_read() {
+    let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+
+    for text in [
+        "5",
+        "m",
+        "5x",
+        "+5m",
+        "-5m",
+        "5 m",
+        "5mm",
+        "1.5h",
+        "5é",
+        "é",
+        "99999999999999999999w",
+        "18446744073709551615w",
+    ] {
+        assert_eq!(time_argument(text, now), None, "{text}");
+    }
+}

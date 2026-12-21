@@ -30,6 +30,12 @@ impl FileReader for LocalFileReader {
     fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
         let complaint = |error: std::io::Error| unavailable(error.to_string());
         let mut opened = File::open(file).map_err(complaint)?;
+        let held = opened.metadata().map_err(complaint)?.len();
+        if held < offset {
+            return Err(unavailable(format!(
+                "holds {held} bytes, fewer than the {offset} already read"
+            )));
+        }
         opened.seek(SeekFrom::Start(offset)).map_err(complaint)?;
         let mut read = vec![];
         opened.read_to_end(&mut read).map_err(complaint)?;

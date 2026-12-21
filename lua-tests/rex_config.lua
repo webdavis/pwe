@@ -6,14 +6,15 @@ local function source(name)
 end
 
 local sources = string.format(
-  "local sources = { watch = %q, record = %q, front = %q, navigate = %q, last_pane = %q, watcher = %q, peek = %q }\n",
+  "local sources = { watch = %q, record = %q, front = %q, navigate = %q, last_pane = %q, watcher = %q, peek = %q, paste = %q }\n",
   source("watch"),
   source("record"),
   source("front"),
   source("navigate"),
   source("last_pane"),
   source("watcher"),
-  source("peek")
+  source("peek"),
+  source("paste")
 )
 local config = assert(loadstring(sources .. 'local pwe = "/somewhere/pwe"\n' .. source("config"), "=config"))
 
@@ -77,5 +78,11 @@ expect(
   command and command[#command],
   "/somewhere/pwe"
 )
+
+actions = {}
+
+config({})
+
+expect("the config defines the paste", actions.pwe_paste and actions.pwe_paste.title, "pwe: Paste")
 
 print("rex config: ok")

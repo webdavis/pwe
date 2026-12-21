@@ -1,6 +1,8 @@
 mod agent_command;
 mod agent_json;
 mod agent_view;
+mod app_kit_clipboard_reader;
+mod clipboard_command;
 mod command;
 mod composition_root;
 mod env_command;
@@ -11,6 +13,8 @@ mod history_flags;
 mod interval_trigger;
 mod local_file_reader;
 mod printable;
+#[cfg(test)]
+mod private_pasteboard;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;
@@ -29,6 +33,7 @@ mod stderr_failure_log;
 mod time_argument;
 mod without_ended_sessions_fact_gatherer;
 
+use app_kit_clipboard_reader::AppKitClipboardReader;
 use composition_root::CompositionRoot;
 use file_change_trigger::FileChangeTrigger;
 use interval_trigger::IntervalTrigger;
@@ -43,6 +48,7 @@ fn main() -> ExitCode {
     let answer = CompositionRoot {
         runner: &ProcessCommandRunner,
         reader: &LocalFileReader,
+        clipboard: &AppKitClipboardReader,
         current_time: &SystemTime::now,
         log: &StderrFailureLog,
         file_change_trigger: &|folder| Ok(Box::new(FileChangeTrigger::watching(folder)?)),

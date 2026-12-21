@@ -550,6 +550,22 @@ fn service_run_saves_the_usage_omp_reports_for_env_list_to_show() {
 }
 
 #[test]
+fn service_run_logs_that_omp_could_not_say_the_usage() {
+    let outside = Outside::new("service-usage-fails");
+    outside
+        .runner
+        .answers("omp usage --json", Err("omp: auth broker request failed"));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(&"omp: auth broker request failed".to_string()),
+        "{written:?}"
+    );
+}
+
+#[test]
 fn service_run_logs_a_source_that_fails() {
     let outside = Outside::new("service-logs");
     outside.runner.answers("gh", Err("gh: no token"));

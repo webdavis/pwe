@@ -1,5 +1,6 @@
 local options, pwe = ...
 local terminal = "com.superlogical.terminal"
+local seconds_for_pwe = 2
 
 local function press(context, key)
   rex.block.call(terminal, "input", { block_id = context.block_id, parts = { { key = key } } })
@@ -11,7 +12,7 @@ local function paste(context)
     rex.client.queue("pane.paste")
     return
   end
-  local answer, failure = rex.exec({ pwe, "clipboard", "get", "kind" }, { timeout = 2 })
+  local answer, failure = rex.exec({ pwe, "clipboard", "get", "kind" }, { timeout = seconds_for_pwe })
   if answer and answer.stdout == "image\n" then
     press(context, "ctrl+v")
     return
@@ -19,6 +20,9 @@ local function paste(context)
   press(context, "ctrl+shift+v")
   if answer == nil then
     error(failure, 0)
+  end
+  if answer.timed_out then
+    error("pwe clipboard get kind did not answer within " .. seconds_for_pwe .. " seconds", 0)
   end
   if not answer.ok then
     error(answer.stderr, 0)

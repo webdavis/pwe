@@ -15,7 +15,6 @@ mod rex_config;
 mod rex_session_start;
 mod service_command;
 mod session_listing;
-mod sqlite_fact_store;
 mod state_folder;
 mod stderr_inspection_failure_log;
 

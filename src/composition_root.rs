@@ -9,13 +9,12 @@ use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
 use crate::session_listing::session_listing;
-use crate::sqlite_fact_store::SQLiteFactStore;
 use crate::state_folder::state_folder;
 use environment::{
     CommandRunner, CompositeEnvironmentInspector, EnvironmentInspector,
     ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
-    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, ScopedEnvironmentInspector,
-    Subject,
+    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, SQLiteFactStore,
+    ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,

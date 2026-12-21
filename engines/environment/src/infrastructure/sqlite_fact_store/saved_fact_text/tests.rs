@@ -1,6 +1,5 @@
-use super::{decode_subject, decode_value};
-use crate::{encode_subject, encode_value};
-use environment::{FactValue, Subject};
+use super::{decode_subject, decode_value, encode_subject, encode_value};
+use crate::{FactValue, Subject};
 use std::collections::BTreeMap;
 
 #[test]

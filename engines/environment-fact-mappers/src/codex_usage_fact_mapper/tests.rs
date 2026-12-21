@@ -218,3 +218,25 @@ fn an_answer_pwe_cannot_understand_is_unreadable() {
         Err(failure(FailureKind::Unreadable, "unreadable answer"))
     );
 }
+
+#[test]
+fn an_error_answer_from_codex_is_a_failure_carrying_its_message() {
+    let refused = [
+        json!({"id": 0, "result": {"userAgent": "codex"}}),
+        json!({"id": 1, "result": {"account": chatgpt(), "requiresOpenaiAuth": true}}),
+        json!({"id": 2, "error": {
+            "code": -32600,
+            "message": "chatgpt authentication required to read rate limits"
+        }}),
+    ]
+    .map(|line| line.to_string())
+    .join("\n");
+
+    assert_eq!(
+        mapped(&refused),
+        Err(failure(
+            FailureKind::Refused,
+            "chatgpt authentication required to read rate limits"
+        ))
+    );
+}

@@ -49,7 +49,8 @@ impl EnvironmentFactMapper for CodexUsageEnvironmentFactMapper {
         answer: &str,
         observed: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
-        read(answer, observed).ok_or_else(|| failure(FailureKind::Unreadable, "unreadable answer"))
+        read(answer, observed)
+            .unwrap_or_else(|| Err(failure(FailureKind::Unreadable, "unreadable answer")))
     }
 }
 
@@ -61,11 +62,20 @@ fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
     }
 }
 
-fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
+fn read(
+    answer: &str,
+    observed: SystemTime,
+) -> Option<Result<Vec<EnvironmentFact>, InspectionFailure>> {
     let answers: Vec<Value> = answer
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
+    if let Some(message) = answers
+        .iter()
+        .find_map(|answer| answer.pointer("/error/message")?.as_str())
+    {
+        return Some(Err(failure(FailureKind::Refused, message)));
+    }
     let result = |id: u64| {
         answers
             .iter()
@@ -96,7 +106,7 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
         .filter_map(|place| Some((place, limits.get(place).filter(|window| !window.is_null())?)))
         .map(|(place, window)| quota(place, window).map(about))
         .collect::<Option<Vec<_>>>()?;
-    Some(plan.into_iter().chain(quotas).collect())
+    Some(Ok(plan.into_iter().chain(quotas).collect()))
 }
 
 fn quota(place: &str, window: &Value) -> Option<(String, FactValue)> {

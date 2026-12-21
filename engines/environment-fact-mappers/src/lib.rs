@@ -6,4 +6,7 @@ pub mod machine_load_fact_mapper;
 pub mod machine_memory_fact_mapper;
 pub mod machine_storage_fact_mapper;
 pub mod machine_swap_fact_mapper;
+mod process_listing;
+pub mod service_process_fact_mapper;
+pub mod service_start_fact_mapper;
 pub mod session_process_fact_mapper;

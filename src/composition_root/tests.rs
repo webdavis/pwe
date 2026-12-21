@@ -6,7 +6,7 @@ use service::Trigger;
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 struct RunnerStub {
@@ -14,12 +14,12 @@ struct RunnerStub {
 }
 
 impl RunnerStub {
-    fn answers(&self, program: &'static str, answer: Result<&str, &str>) {
+    fn answers(&self, command: &'static str, answer: Result<&str, &str>) {
         let answer = answer.map(str::to_string).map_err(|message| SourceFailure {
             kind: FailureKind::Refused,
             message: message.to_string(),
         });
-        self.answers.lock().unwrap().insert(program, answer);
+        self.answers.lock().unwrap().insert(command, answer);
     }
 }
 
@@ -28,8 +28,13 @@ impl CommandRunner for RunnerStub {
         self.answers
             .lock()
             .unwrap()
-            .get(words[0])
-            .cloned()
+            .iter()
+            .filter(|(command, _)| {
+                let command: Vec<&str> = command.split(' ').collect();
+                words.starts_with(&command)
+            })
+            .max_by_key(|(command, _)| command.len())
+            .map(|(_, answer)| answer.clone())
             .unwrap_or_else(|| {
                 Err(SourceFailure {
                     kind: FailureKind::Unavailable,
@@ -80,6 +85,8 @@ impl FailureLog for LogSpy {
 
 struct TriggerThatFires {
     left: Mutex<usize>,
+    clock: Arc<Mutex<SystemTime>>,
+    moves_clock: Duration,
 }
 
 impl Trigger for TriggerThatFires {
@@ -87,6 +94,9 @@ impl Trigger for TriggerThatFires {
         let mut left = self.left.lock().unwrap();
         let fires = *left > 0;
         *left = left.saturating_sub(1);
+        if fires {
+            *self.clock.lock().unwrap() += self.moves_clock;
+        }
         fires
     }
 }
@@ -98,6 +108,8 @@ struct Outside {
     state: Option<PathBuf>,
     firings: usize,
     cannot_watch: bool,
+    clock: Arc<Mutex<SystemTime>>,
+    interval_moves_clock: Duration,
 }
 
 impl Outside {
@@ -118,6 +130,8 @@ impl Outside {
             state: Some(state),
             firings: 0,
             cannot_watch: false,
+            clock: Arc::new(Mutex::new(now())),
+            interval_moves_clock: Duration::ZERO,
         }
     }
 
@@ -126,7 +140,7 @@ impl Outside {
         CompositionRoot {
             runner: &self.runner,
             reader: &self.reader,
-            current_time: &now,
+            current_time: &|| *self.clock.lock().unwrap(),
             log: &self.log,
             file_change_trigger: &|_| {
                 if self.cannot_watch {
@@ -134,11 +148,15 @@ impl Outside {
                 }
                 Ok(Box::new(TriggerThatFires {
                     left: Mutex::new(self.firings),
+                    clock: self.clock.clone(),
+                    moves_clock: Duration::ZERO,
                 }))
             },
             interval_trigger: &|_| {
                 Box::new(TriggerThatFires {
                     left: Mutex::new(self.firings),
+                    clock: self.clock.clone(),
+                    moves_clock: self.interval_moves_clock,
                 })
             },
             pwe: None,
@@ -147,6 +165,7 @@ impl Outside {
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
             rex_block: None,
             rex_bin_dir: None,
+            process_id: 777,
         }
         .run(&arguments)
     }
@@ -243,6 +262,61 @@ fn env_list_still_shows_a_fact_it_could_not_save_and_says_so() {
 }
 
 #[test]
+fn env_list_says_when_the_background_service_has_never_run() {
+    let outside = Outside::new("env-service-never-ran");
+    outside.runner.answers("git", Ok("main\n"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(listed.output.contains(BRANCH_MAIN), "{}", listed.output);
+    assert!(
+        listed.error.contains(concat!(
+            "pwe: the background service has never run: ",
+            "pull requests and agent processes are not being refreshed\n"
+        )),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}
+
+#[test]
+fn env_list_says_when_pull_requests_were_not_refreshed() {
+    let outside = Outside::new("env-pull-requests-stale");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  777 Fri Dec 18 07:30:51 2026    \n"),
+    );
+    outside.runner.answers(
+        "gh",
+        Ok(concat!(
+            r#"{"data":{"#,
+            r#""mine":{"issueCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]},"#,
+            r#""reviewing":{"issueCount":0,"pageInfo":{"hasNextPage":false},"nodes":[]}}}"#
+        )),
+    );
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(12 * 60);
+    outside.runner.answers("gh", Err("gh: no network"));
+    outside.run(&["service", "run"]);
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed
+            .error
+            .contains("pwe: pull requests were last refreshed 12m ago\n"),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}
+
+#[test]
 fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     let outside = Outside::new("service-records");
     let journal = outside
@@ -267,6 +341,42 @@ fn service_run_records_what_the_journals_report_for_env_list_to_show() {
         "{}",
         listed.output
     );
+}
+
+#[test]
+fn service_run_saves_the_process_it_runs_in() {
+    let outside = Outside::new("service-process");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"machine"},"key":"service.process","#,
+            r#""value":{"pid":777,"started":"Fri Dec 18 07:30:51 2026"}"#
+        )),
+        "{listed}"
+    );
+}
+
+#[test]
+fn service_run_saves_its_process_again_each_round_so_it_is_still_shown_after_a_day() {
+    let mut outside = Outside::new("service-process-each-round");
+    outside.firings = 1;
+    outside.interval_moves_clock = Duration::from_secs(2 * 24 * 60 * 60);
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+
+    assert!(listed.contains(r#""key":"service.process""#), "{listed}");
 }
 
 #[test]
@@ -302,7 +412,18 @@ fn agent_list_lists_no_agents_when_nothing_has_reported() {
 
     let listed = outside.run(&["agent", "list"]);
 
-    assert_eq!(listed, Answer::success(String::new()));
+    assert_eq!(
+        listed,
+        Answer {
+            output: String::new(),
+            error: concat!(
+                "pwe: the background service has never run: ",
+                "pull requests and agent processes are not being refreshed\n"
+            )
+            .to_string(),
+            exit_code: 1,
+        }
+    );
 }
 
 #[test]
@@ -350,11 +471,15 @@ impl Outside {
             file_change_trigger: &|_| {
                 Ok(Box::new(TriggerThatFires {
                     left: Mutex::new(0),
+                    clock: Arc::new(Mutex::new(now())),
+                    moves_clock: Duration::ZERO,
                 }))
             },
             interval_trigger: &|_| {
                 Box::new(TriggerThatFires {
                     left: Mutex::new(0),
+                    clock: Arc::new(Mutex::new(now())),
+                    moves_clock: Duration::ZERO,
                 })
             },
             pwe: None,
@@ -363,6 +488,7 @@ impl Outside {
             xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
             rex_block: None,
             rex_bin_dir: None,
+            process_id: 777,
         }
     }
 }
@@ -611,6 +737,8 @@ fn service_run_asks_github_again_every_15_seconds() {
             ASKED.lock().unwrap().push(interval);
             Box::new(TriggerThatFires {
                 left: Mutex::new(0),
+                clock: Arc::new(Mutex::new(now())),
+                moves_clock: Duration::ZERO,
             })
         },
         ..outside.root()
@@ -631,6 +759,8 @@ fn service_run_reads_the_journals_as_soon_as_their_folder_changes() {
             WATCHED.lock().unwrap().push(folder.map(Path::to_path_buf));
             Ok(Box::new(TriggerThatFires {
                 left: Mutex::new(0),
+                clock: Arc::new(Mutex::new(now())),
+                moves_clock: Duration::ZERO,
             }))
         },
         ..outside.root()
@@ -871,6 +1001,32 @@ fn agent_list_leaves_out_a_session_whose_harness_process_is_gone() {
     let listed = outside.run(&["agent", "list"]).output;
 
     assert!(!listed.contains("01a2"), "{listed}");
+}
+
+#[test]
+fn agent_list_says_when_the_background_service_is_not_running() {
+    let outside = Outside::new("agent-service-stopped");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.run(&["service", "run"]);
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  361 Thu Apr  1 07:48:40 1976    \n"),
+    );
+
+    let listed = outside.run(&["agent", "list"]);
+
+    assert!(
+        listed.error.contains(concat!(
+            "pwe: the background service is not running: ",
+            "pull requests and agent processes are not being refreshed\n"
+        )),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
 }
 
 #[test]

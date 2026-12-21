@@ -9,13 +9,15 @@ use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
+use crate::service_state_fact_gatherer::ServiceStateFactGatherer;
+use crate::service_warning_fact_gatherer::ServiceWarningFactGatherer;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, EnvironmentFactMapper, EnvironmentHistory, EnvironmentMemory,
-    ExternalEnvironmentInspector, FactIdentity, FileReader, LocalEnvironmentInspector,
-    SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
+    EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
+    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -25,12 +27,13 @@ use environment_fact_mappers::{
     machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper,
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
+    service_start_fact_mapper::ServiceStartEnvironmentFactMapper,
 };
 use fact_gatherers::{
     EnvironmentInspectorFactGathererAdapter, FactGatherer, FactGathererComposite,
     FactGathererJoinComposite, FactGathererLogDecorator, FactGathererPerFileComposite,
-    FactGathererRecordDecorator, FactGathererStatusDecorator, FactGathererWithFallbackComposite,
-    FailureLog, FailureLogChangeDecorator,
+    FactGathererRecordDecorator, FactGathererRefreshedDecorator, FactGathererStatusDecorator,
+    FactGathererWithFallbackComposite, FailureLog, FailureLogChangeDecorator,
 };
 use service::{EnvironmentMonitor, Trigger};
 use std::error::Error;
@@ -58,6 +61,7 @@ pub struct CompositionRoot<'a> {
     pub xdg_state_home: Option<OsString>,
     pub rex_block: Option<OsString>,
     pub rex_bin_dir: Option<OsString>,
+    pub process_id: u32,
 }
 
 impl CompositionRoot<'_> {
@@ -133,8 +137,36 @@ impl CompositionRoot<'_> {
             saved: &saved_sessions,
             fresh: &journals,
         };
+        let service_saved = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &|identity| {
+                identity.subject == Subject::Machine
+                    && matches!(
+                        identity.key.as_str(),
+                        "service.process" | "github.refreshed"
+                    )
+            },
+        };
+        let service_saved = EnvironmentInspectorFactGathererAdapter {
+            inspector: &service_saved,
+        };
+        let service_state = ServiceStateFactGatherer {
+            saved: &remembered,
+            runner,
+            current_time,
+        };
+        let service = FactGathererComposite {
+            gatherers: &[&service_saved, &service_state],
+        };
+        let listed_agents = FactGathererComposite {
+            gatherers: &[&session_facts, &service],
+        };
+        let listed_agents = ServiceWarningFactGatherer {
+            gatherer: &listed_agents,
+            current_time,
+        };
         let list = || {
-            let (facts, failures) = session_facts.gather();
+            let (facts, failures) = listed_agents.gather();
             (
                 agent::list(agent_fact_mappers::sessions(&facts)),
                 failures.iter().map(|failure| failure.to_string()).collect(),
@@ -237,7 +269,11 @@ impl CompositionRoot<'_> {
             inspector: &pull_requests,
         };
         let listed = FactGathererComposite {
-            gatherers: &[&recorded, &session_facts, &pull_requests],
+            gatherers: &[&recorded, &session_facts, &pull_requests, &service],
+        };
+        let listed = ServiceWarningFactGatherer {
+            gatherer: &listed,
+            current_time,
         };
         let env = EnvCommand {
             gatherer: &listed,
@@ -289,6 +325,14 @@ impl CompositionRoot<'_> {
                 current_time: self.current_time,
             };
             let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
+            let github = FactGathererRefreshedDecorator {
+                gatherer: &github,
+                refreshed: FactIdentity {
+                    subject: Subject::Machine,
+                    key: "github.refreshed".to_string(),
+                },
+                current_time: self.current_time,
+            };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
             let github = FactGathererRecordDecorator {
                 gatherer: &github,
@@ -303,8 +347,29 @@ impl CompositionRoot<'_> {
                 gatherer: &processes,
                 record: &remembered,
             };
+            let pid = self.process_id.to_string();
+            let service_start_command = ServiceStartEnvironmentFactMapper::command(&pid);
+            let service_start_client = CommandEnvironmentClient {
+                runner: self.runner,
+                command: &service_start_command,
+            };
+            let service_start_mapper = ServiceStartEnvironmentFactMapper {
+                pid: self.process_id.into(),
+            };
+            let service_process = ExternalEnvironmentInspector {
+                client: &service_start_client,
+                mapper: &service_start_mapper,
+                current_time: self.current_time,
+            };
+            let service_process = EnvironmentInspectorFactGathererAdapter {
+                inspector: &service_process,
+            };
+            let service_process = FactGathererRecordDecorator {
+                gatherer: &service_process,
+                record: &remembered,
+            };
             let recorded = FactGathererComposite {
-                gatherers: &[&github, &processes],
+                gatherers: &[&service_process, &github, &processes],
             };
             let changed_failures = FailureLogChangeDecorator::new(self.log);
             EnvironmentMonitor {

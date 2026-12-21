@@ -16,6 +16,8 @@ mod rex_command;
 mod rex_config;
 mod rex_session_start;
 mod service_command;
+mod service_state_fact_gatherer;
+mod service_warning_fact_gatherer;
 mod session_journal_fact_gatherer;
 mod session_process_fact_gatherer;
 mod state_folder;
@@ -48,6 +50,7 @@ fn main() -> ExitCode {
         xdg_state_home: std::env::var_os("XDG_STATE_HOME"),
         rex_block: std::env::var_os("REX_BLOCK"),
         rex_bin_dir: std::env::var_os("REX_BIN_DIR"),
+        process_id: std::process::id(),
     }
     .run(&arguments);
     print!("{}", answer.output);

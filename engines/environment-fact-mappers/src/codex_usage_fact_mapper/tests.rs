@@ -341,3 +341,10 @@ fn the_client_asks_codex_app_server_who_the_account_is_and_then_its_limits() {
         ]
     );
 }
+
+#[test]
+fn the_client_gives_codex_ten_seconds_to_answer() {
+    let (client, _) = CodexUsageEnvironmentFactMapper::with_client(&ConversationNeverHad);
+
+    assert_eq!(client.within, Duration::from_secs(10));
+}

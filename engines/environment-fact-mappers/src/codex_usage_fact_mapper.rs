@@ -13,6 +13,7 @@ const COMMAND: &[&str] = &["codex", "app-server"];
 const PROVIDER: &str = "openai-codex";
 const ACCOUNT: u64 = 1;
 const LIMITS: u64 = 2;
+const WITHIN: Duration = Duration::from_secs(10);
 const SAID: &[&str] = &[
     concat!(
         r#"{"method":"initialize","id":0,"params":{"clientInfo":{"name":"pwe","version":""#,
@@ -36,7 +37,7 @@ impl CodexUsageEnvironmentFactMapper {
                 command: COMMAND,
                 said: SAID,
                 heard_enough: &heard_enough,
-                within: Duration::ZERO,
+                within: WITHIN,
             },
             Self,
         )

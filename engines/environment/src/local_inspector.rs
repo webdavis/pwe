@@ -12,7 +12,6 @@ use std::time::SystemTime;
 
 pub struct LocalEnvironmentInspector<'a> {
     pub store: &'a dyn FactStore,
-    pub policy: FactCachePolicy,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
 

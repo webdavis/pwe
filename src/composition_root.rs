@@ -14,8 +14,8 @@ use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
     CommandRunner, EnvironmentFactMapper, EnvironmentHistory, EnvironmentMemory,
-    ExternalEnvironmentInspector, FactCachePolicy, FactIdentity, FileReader,
-    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    ExternalEnvironmentInspector, FactIdentity, FileReader, LocalEnvironmentInspector,
+    SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -109,18 +109,10 @@ impl CompositionRoot<'_> {
         let facts = SQLiteFactStore::at(saved.clone());
         let remembered = LocalEnvironmentInspector {
             store: &facts,
-            policy: FactCachePolicy::ONE_DAY,
-            current_time,
-        };
-        let every_saved = LocalEnvironmentInspector {
-            store: &facts,
-            policy: FactCachePolicy {
-                max_age: Duration::MAX,
-            },
             current_time,
         };
         let saved_sessions = ScopedEnvironmentInspector {
-            inner: &every_saved,
+            inner: &remembered,
             scope: &|identity| HarnessEventEnvironmentFactMapper::reports(&identity.subject),
         };
         let saved_sessions = EnvironmentInspectorFactGathererAdapter {
@@ -148,7 +140,7 @@ impl CompositionRoot<'_> {
                 failures.iter().map(|failure| failure.to_string()).collect(),
             )
         };
-        let history = |session: &str, since: SystemTime, until: SystemTime| match every_saved
+        let history = |session: &str, since: SystemTime, until: SystemTime| match remembered
             .inspect_between(since, until)
         {
             Ok(facts) => (agent_fact_mappers::story(&facts, session), vec![]),
@@ -237,13 +229,8 @@ impl CompositionRoot<'_> {
             gatherer: &here,
             record: &remembered,
         };
-        let recent = LocalEnvironmentInspector {
-            store: &facts,
-            policy: FactCachePolicy::FIVE_MINUTES,
-            current_time,
-        };
         let pull_requests = ScopedEnvironmentInspector {
-            inner: &recent,
+            inner: &remembered,
             scope: &|identity| GitHubPullRequestEnvironmentFactMapper::reports(&identity.subject),
         };
         let pull_requests = EnvironmentInspectorFactGathererAdapter {
@@ -268,7 +255,6 @@ impl CompositionRoot<'_> {
             .start();
             let remembered = LocalEnvironmentInspector {
                 store: &facts,
-                policy: FactCachePolicy::ONE_DAY,
                 current_time: self.current_time,
             };
             let session_journal =
@@ -298,32 +284,19 @@ impl CompositionRoot<'_> {
                 mapper: &github_mapper,
                 current_time: self.current_time,
             };
-            let recent = LocalEnvironmentInspector {
+            let remembered = LocalEnvironmentInspector {
                 store: &facts,
-                policy: FactCachePolicy::FIVE_MINUTES,
                 current_time: self.current_time,
             };
             let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
             let github = FactGathererRecordDecorator {
                 gatherer: &github,
-                record: &recent,
-            };
-            let every_saved = LocalEnvironmentInspector {
-                store: &facts,
-                policy: FactCachePolicy {
-                    max_age: Duration::MAX,
-                },
-                current_time: self.current_time,
+                record: &remembered,
             };
             let processes = SessionProcessFactGatherer {
-                saved: &every_saved,
+                saved: &remembered,
                 runner: self.runner,
-                current_time: self.current_time,
-            };
-            let remembered = LocalEnvironmentInspector {
-                store: &facts,
-                policy: FactCachePolicy::ONE_DAY,
                 current_time: self.current_time,
             };
             let processes = FactGathererRecordDecorator {

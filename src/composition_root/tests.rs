@@ -563,7 +563,8 @@ fn agent_list_lists_a_working_agent_the_service_recorded() {
         journal,
         Ok(concat!(
             r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","#,
-            r#""event":"session_start","folder":"/work"}"#,
+            r#""event":"session_start","folder":"/work","#,
+            r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
             "\n",
             r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","session":"01a2","#,
             r#""event":"agent_start"}"#,
@@ -591,7 +592,8 @@ fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
         journal,
         Ok(concat!(
             r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","session":"01a2","#,
-            r#""event":"session_start","folder":"/work"}"#,
+            r#""event":"session_start","folder":"/work","#,
+            r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
             "\n",
             r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","session":"01a2","#,
             r#""event":"agent_start"}"#,
@@ -850,7 +852,8 @@ fn agent_list_shows_an_agent_as_unknown_with_the_reason_after_reports_went_missi
     let journal = outside.state.clone().unwrap().join("pwe/journal");
     let reports = concat!(
         r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
-        r#""session":"01a2","event":"session_start","folder":"/work"}"#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
         "\n",
         r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
         r#""session":"01a2","event":"agent_start"}"#,

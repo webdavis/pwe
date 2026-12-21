@@ -3,7 +3,7 @@ mod saved_fact_text;
 mod tests;
 
 use crate::{
-    FactChange, FactStore, FailureKind, SavedFact, SourceFailure, from_milliseconds,
+    FactChange, FactIdentity, FactStore, FailureKind, SavedFact, SourceFailure, from_milliseconds,
     to_milliseconds,
 };
 use rusqlite::{Connection, Params, Row, params};
@@ -25,6 +25,14 @@ const SCHEMA: &str = "
     );
     CREATE INDEX IF NOT EXISTS saved_facts_identity
         ON saved_facts (subject, key, id);
+";
+
+const NEWEST_OF: &str = "
+    SELECT subject, key, value, since_ms, observed_ms
+    FROM saved_facts
+    WHERE subject = ?1 AND key = ?2
+    ORDER BY id DESC
+    LIMIT 1
 ";
 
 const NEWEST: &str = "
@@ -170,6 +178,15 @@ impl FactStore for SQLiteFactStore {
             [to_milliseconds(since) as i64, to_milliseconds(until) as i64],
         )
     }
+
+    fn retrieve_newest(&self, identity: &FactIdentity) -> Result<Option<SavedFact>, SourceFailure> {
+        let newest = saved(
+            self.connection()?,
+            NEWEST_OF,
+            params![encode_subject(&identity.subject), identity.key],
+        )?;
+        Ok(newest.into_iter().next())
+    }
 }
 
 fn saved(
@@ -207,7 +224,7 @@ fn saved_fact(columns: Columns) -> Result<SavedFact, SourceFailure> {
         message: format!("saved facts: {error}"),
     };
     Ok(SavedFact {
-        identity: crate::FactIdentity {
+        identity: FactIdentity {
             subject: decode_subject(&subject).map_err(unreadable)?,
             key,
         },

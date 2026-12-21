@@ -174,6 +174,14 @@ fn an_agent_whose_harness_did_not_say_its_process_shows_so() {
 }
 
 #[test]
+fn an_agent_whose_reported_process_pwe_cannot_understand_shows_so() {
+    assert_eq!(
+        unknown_row(UnknownReason::ProcessUnreadable),
+        "unknown  1m  omp  /a  01a2  pwe cannot understand which process its harness said runs it\n"
+    );
+}
+
+#[test]
 fn a_story_that_ended_shows_ended_with_its_age() {
     let story = [Agent::new(
         "omp".to_string(),

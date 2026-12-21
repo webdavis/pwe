@@ -12,6 +12,7 @@ use std::time::SystemTime;
 
 pub struct SessionJournalFactGatherer<'a> {
     client: SessionJournalEnvironmentClient<'a>,
+    mapper: HarnessEventEnvironmentFactMapper,
     current_time: &'a dyn Fn() -> SystemTime,
 }
 
@@ -23,6 +24,7 @@ impl<'a> SessionJournalFactGatherer<'a> {
     ) -> Self {
         Self {
             client: SessionJournalEnvironmentClient::new(reader, file),
+            mapper: HarnessEventEnvironmentFactMapper::default(),
             current_time,
         }
     }
@@ -32,7 +34,7 @@ impl FactGatherer for SessionJournalFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
         let inspector = ExternalEnvironmentInspector {
             client: &self.client,
-            mapper: &HarnessEventEnvironmentFactMapper::default(),
+            mapper: &self.mapper,
             current_time: self.current_time,
         };
         EnvironmentInspectorFactGathererAdapter {

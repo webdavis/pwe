@@ -695,6 +695,43 @@ fn service_run_does_not_ask_codex_when_omp_gave_codex_usage_whatever_failed_for_
 }
 
 #[test]
+fn service_run_logs_both_failures_and_the_saved_usage_still_shows_when_omp_and_codex_fail() {
+    let outside = Outside::new("codex-and-omp-fail");
+    outside
+        .runner
+        .answers("omp usage --json", Err("omp: auth broker request failed"));
+    outside.conversation.answers(Ok(CODEX_USAGE));
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(3_600);
+    outside
+        .conversation
+        .answers(Err("codex: no answer within 10s"));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+    let row = plain(&outside.run(&["statusbar"]).output);
+
+    let written = outside.log.written.lock().unwrap().clone();
+    assert!(
+        written.contains(&"omp: auth broker request failed".to_string()),
+        "{written:?}"
+    );
+    assert!(
+        written.contains(&"codex: no answer within 10s".to_string()),
+        "{written:?}"
+    );
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"openai-codex","account":"me@example.com"},"#,
+            r#""key":"quota.5h","value":{"used_percent":31},"#,
+            r#""since_ms":1765670500000,"observed_ms":1765670500000}"#
+        )),
+        "{listed}"
+    );
+    assert!(row.contains("Codex 5h stale 1h"), "{row}");
+}
+
+#[test]
 fn env_list_and_statusbar_still_show_the_saved_usage_with_its_age_when_omp_fails() {
     let outside = Outside::new("saved-usage-when-omp-fails");
     outside.runner.answers("omp usage --json", Ok(OMP_USAGE));

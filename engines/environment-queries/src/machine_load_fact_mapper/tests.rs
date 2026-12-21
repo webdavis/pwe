@@ -1,5 +1,5 @@
-use super::MachineLoadFactMapper;
-use crate::{
+use super::MachineLoadEnvironmentFactMapper;
+use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
 };
@@ -16,7 +16,7 @@ fn named() -> FactIdentity {
 #[test]
 fn map_reads_the_load_averages_and_the_cores_sysctl_printed() {
     let inspection =
-        MachineLoadFactMapper.map("{ 6.66 10.09 24.89 }\n10\n", SystemTime::UNIX_EPOCH);
+        MachineLoadEnvironmentFactMapper.map("{ 6.66 10.09 24.89 }\n10\n", SystemTime::UNIX_EPOCH);
 
     assert_eq!(
         inspection,
@@ -39,9 +39,12 @@ fn map_reads_the_load_averages_and_the_cores_sysctl_printed() {
 #[test]
 fn an_answer_it_cannot_read_is_a_failure_that_names_the_load_of_this_machine() {
     for answer in ["", "{ 1.0 2.0 }\n10\n", "{ 1.0 2.0 3.0 }\n"] {
-        let inspection = MachineLoadFactMapper.map(answer, SystemTime::UNIX_EPOCH);
+        let inspection = MachineLoadEnvironmentFactMapper.map(answer, SystemTime::UNIX_EPOCH);
 
-        assert_eq!(MachineLoadFactMapper.names(), Some(named()));
+        assert_eq!(
+            MachineLoadEnvironmentFactMapper.sole_identity(),
+            Some(named())
+        );
         assert_eq!(
             inspection.failures,
             vec![InspectionFailure {

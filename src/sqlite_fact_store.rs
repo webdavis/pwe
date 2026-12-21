@@ -2,9 +2,9 @@
 mod tests;
 
 use environment::{
-    FactChange, FactHistory, FactStore, SavedFact, decode_subject, decode_value, encode_subject,
-    encode_value,
+    FactChange, FactHistory, FactStore, SavedFact, from_milliseconds, to_milliseconds,
 };
+use environment_json::{decode_subject, decode_value, encode_subject, encode_value};
 use rusqlite::{Connection, Params, Row, params};
 use std::cell::OnceCell;
 use std::path::PathBuf;
@@ -93,7 +93,7 @@ fn prepared(opened: rusqlite::Result<Connection>) -> Result<Connection, String> 
 
 impl FactHistory for SQLiteFactStore {
     fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, String> {
-        saved(self.connection()?, SINCE, [milliseconds(since)])
+        saved(self.connection()?, SINCE, [to_milliseconds(since) as i64])
     }
 }
 
@@ -119,7 +119,7 @@ impl FactStore for SQLiteFactStore {
                                 encode_subject(&fact.identity.subject),
                                 fact.identity.key,
                                 encode_value(&fact.value),
-                                milliseconds(fact.observed)
+                                to_milliseconds(fact.observed) as i64
                             ],
                         )
                         .map_err(complaint)?;
@@ -131,7 +131,7 @@ impl FactStore for SQLiteFactStore {
                             params![
                                 encode_subject(&identity.subject),
                                 identity.key,
-                                milliseconds(*observed)
+                                to_milliseconds(*observed) as i64
                             ],
                         )
                         .map_err(complaint)?;
@@ -179,19 +179,9 @@ fn saved_fact(columns: Columns) -> Result<SavedFact, String> {
             key,
         },
         value: decode_value(&value).map_err(unreadable)?,
-        since: time(since_ms),
-        observed: time(observed_ms),
+        since: from_milliseconds(since_ms.max(0) as u64),
+        observed: from_milliseconds(observed_ms.max(0) as u64),
     })
-}
-
-fn milliseconds(time: SystemTime) -> i64 {
-    time.duration_since(SystemTime::UNIX_EPOCH)
-        .map(|since| since.as_millis() as i64)
-        .unwrap_or_default()
-}
-
-fn time(milliseconds: i64) -> SystemTime {
-    SystemTime::UNIX_EPOCH + Duration::from_millis(milliseconds.max(0) as u64)
 }
 
 fn complaint(error: rusqlite::Error) -> String {

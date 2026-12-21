@@ -1,17 +1,32 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFactMapper, FactIdentity, Inspection, machine};
+use crate::machine;
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, Inspection,
+};
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.loadavg", "hw.logicalcpu"];
+const COMMAND: &[&str] = &["sysctl", "-n", "vm.loadavg", "hw.logicalcpu"];
 
 const KEY: &str = "machine.load";
 
-pub struct MachineLoadFactMapper;
+pub struct MachineLoadEnvironmentFactMapper;
 
-impl EnvironmentFactMapper for MachineLoadFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+impl MachineLoadEnvironmentFactMapper {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
+
+impl EnvironmentFactMapper for MachineLoadEnvironmentFactMapper {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

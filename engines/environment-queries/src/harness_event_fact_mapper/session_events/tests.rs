@@ -1,0 +1,169 @@
+use crate::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
+use environment::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+};
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+fn map(lines: &str) -> Inspection {
+    HarnessEventEnvironmentFactMapper::default().map(lines, SystemTime::UNIX_EPOCH)
+}
+
+fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {
+    format!(
+        r#"{{"version":1,"sequence":{sequence},"at_ms":{at_ms},"harness":"omp","session":"{session}",{rest}}}"#
+    ) + "\n"
+}
+
+fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: session.to_string(),
+            },
+            key: key.to_string(),
+        },
+        value,
+        observed: SystemTime::UNIX_EPOCH + Duration::from_millis(at_ms),
+    }
+}
+
+fn pieces(named: &[(&str, &str)]) -> FactValue {
+    FactValue::Pieces(
+        named
+            .iter()
+            .map(|(name, piece)| (name.to_string(), text(piece)))
+            .collect::<BTreeMap<_, _>>(),
+    )
+}
+
+fn text(value: &str) -> FactValue {
+    FactValue::Text(value.to_string())
+}
+
+#[test]
+fn a_session_that_started_is_live_with_an_idle_agent_in_its_folder_when_the_harness_saw_it() {
+    let inspection = map(&line(
+        1,
+        5_000,
+        "01a2",
+        r#""event":"session_start","folder":"/work""#,
+    ));
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![
+                fact("01a2", "session.state", text("live"), 5_000),
+                fact("01a2", "agent.state", text("idle"), 5_000),
+                fact("01a2", "agent.folder", text("/work"), 5_000),
+            ],
+            failures: vec![],
+        }
+    );
+}
+
+#[test]
+fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
+    let inspection = map(&line(
+        1,
+        5_000,
+        "01b7",
+        r#""event":"session_start","folder":"/work","agent":"EnvFixes","parent":"01a2""#,
+    ));
+
+    assert_eq!(
+        inspection.facts[3..],
+        [
+            fact("01b7", "agent.name", text("EnvFixes"), 5_000),
+            fact("01b7", "agent.parent", text("01a2"), 5_000),
+        ]
+    );
+}
+
+#[test]
+fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at_shutdown() {
+    let lines = line(2, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(3, 7_000, "01a2", r#""event":"agent_end""#)
+        + &line(4, 8_000, "01a2", r#""event":"session_shutdown""#);
+
+    assert_eq!(
+        map(&lines).facts,
+        vec![
+            fact("01a2", "agent.state", text("working"), 6_000),
+            fact("01a2", "agent.state", text("done"), 7_000),
+            fact("01a2", "session.state", text("ended"), 8_000),
+        ]
+    );
+}
+
+#[test]
+fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
+    let lines = line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"tool_execution_start","call":"toolu_1","tool":"bash","command":"git status""#,
+    ) + &line(
+        3,
+        6_500,
+        "01a2",
+        r#""event":"tool_execution_end","call":"toolu_1","tool":"bash","failed":false"#,
+    ) + &line(
+        4,
+        6_600,
+        "01a2",
+        r#""event":"tool_execution_start","call":"toolu_2","tool":"read""#,
+    ) + &line(
+        5,
+        6_700,
+        "01a2",
+        r#""event":"tool_execution_end","call":"toolu_2","tool":"read","failed":true"#,
+    );
+
+    assert_eq!(
+        map(&lines).facts,
+        vec![
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[
+                    ("call", "toolu_1"),
+                    ("command", "git status"),
+                    ("state", "running"),
+                    ("tool", "bash"),
+                ]),
+                6_000
+            ),
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[("call", "toolu_1"), ("state", "finished"), ("tool", "bash")]),
+                6_500
+            ),
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[("call", "toolu_2"), ("state", "running"), ("tool", "read")]),
+                6_600
+            ),
+            fact(
+                "01a2",
+                "agent.tool_call",
+                pieces(&[("call", "toolu_2"), ("state", "failed"), ("tool", "read")]),
+                6_700
+            ),
+        ]
+    );
+}
+
+#[test]
+fn the_saved_example_events_map_to_the_saved_example_facts() {
+    let inspection = map(include_str!("../../../../../contract/omp-events.jsonl"));
+
+    assert_eq!(
+        format!("{}\n", environment_json::encode(&inspection)),
+        include_str!("../../../../../contract/omp-events-facts.json")
+    );
+}

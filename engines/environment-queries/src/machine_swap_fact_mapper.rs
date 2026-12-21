@@ -1,17 +1,32 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFactMapper, FactIdentity, Inspection, machine};
+use crate::machine;
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, FactIdentity, Inspection,
+};
 use std::time::SystemTime;
 
-pub const COMMAND: &[&str] = &["sysctl", "-n", "vm.swapusage"];
+const COMMAND: &[&str] = &["sysctl", "-n", "vm.swapusage"];
 
 const KEY: &str = "machine.swap";
 
-pub struct MachineSwapFactMapper;
+pub struct MachineSwapEnvironmentFactMapper;
 
-impl EnvironmentFactMapper for MachineSwapFactMapper {
-    fn names(&self) -> Option<FactIdentity> {
+impl MachineSwapEnvironmentFactMapper {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+}
+
+impl EnvironmentFactMapper for MachineSwapEnvironmentFactMapper {
+    fn sole_identity(&self) -> Option<FactIdentity> {
         Some(machine::identity(KEY))
     }
 

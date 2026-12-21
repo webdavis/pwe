@@ -1,8 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, FactValue, Inspection, InspectionFailure, SavedFact, Subject};
-use std::time::SystemTime;
+use environment::{
+    EnvironmentFact, FactValue, Inspection, InspectionFailure, SavedFact, Subject, to_milliseconds,
+};
 
 pub fn encode(inspection: &Inspection) -> String {
     let facts: Vec<String> = inspection.facts.iter().map(encode_fact).collect();
@@ -23,8 +24,8 @@ pub fn encode_history(history: &[SavedFact]) -> String {
                 encode_subject(&saved.identity.subject),
                 text(&saved.identity.key),
                 encode_value(&saved.value),
-                milliseconds(saved.since),
-                milliseconds(saved.observed)
+                to_milliseconds(saved.since),
+                to_milliseconds(saved.observed)
             )
         })
         .collect();
@@ -37,7 +38,7 @@ fn encode_fact(fact: &EnvironmentFact) -> String {
         encode_subject(&fact.identity.subject),
         text(&fact.identity.key),
         encode_value(&fact.value),
-        milliseconds(fact.observed)
+        to_milliseconds(fact.observed)
     )
 }
 
@@ -99,10 +100,4 @@ fn text(raw: &str) -> String {
     }
     encoded.push('"');
     encoded
-}
-
-fn milliseconds(time: SystemTime) -> u128 {
-    time.duration_since(SystemTime::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis()
 }

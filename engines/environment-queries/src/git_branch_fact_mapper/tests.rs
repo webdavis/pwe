@@ -1,5 +1,7 @@
-use super::GitBranchFactMapper;
-use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
+use super::GitBranchEnvironmentFactMapper;
+use environment::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -12,8 +14,8 @@ fn folder() -> Subject {
     }
 }
 
-fn make_sut() -> GitBranchFactMapper {
-    GitBranchFactMapper { subject: folder() }
+fn make_sut() -> GitBranchEnvironmentFactMapper {
+    GitBranchEnvironmentFactMapper { subject: folder() }
 }
 
 #[test]
@@ -44,7 +46,7 @@ fn map_reads_no_branch_when_git_printed_none() {
 #[test]
 fn the_fact_it_names_is_the_branch_of_its_subject() {
     assert_eq!(
-        make_sut().names(),
+        make_sut().sole_identity(),
         Some(FactIdentity {
             subject: folder(),
             key: "git.branch".to_string(),

@@ -1,5 +1,5 @@
-use super::MachineSwapFactMapper;
-use crate::{
+use super::MachineSwapEnvironmentFactMapper;
+use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, InspectionFailure,
     Subject,
 };
@@ -15,7 +15,7 @@ fn swap() -> FactIdentity {
 
 #[test]
 fn map_reads_the_swap_sysctl_printed_as_bytes_in_all_and_in_use() {
-    let inspection = MachineSwapFactMapper.map(
+    let inspection = MachineSwapEnvironmentFactMapper.map(
         "total = 7168.00M  used = 5689.44M  free = 1478.56M  (encrypted)\n",
         SystemTime::UNIX_EPOCH,
     );
@@ -46,9 +46,12 @@ fn an_answer_it_cannot_read_is_a_failure_that_names_the_swap_of_this_machine() {
         "total = lots  used = 1.00M",
         "total = 1.00X  used = 1.00M",
     ] {
-        let inspection = MachineSwapFactMapper.map(answer, SystemTime::UNIX_EPOCH);
+        let inspection = MachineSwapEnvironmentFactMapper.map(answer, SystemTime::UNIX_EPOCH);
 
-        assert_eq!(MachineSwapFactMapper.names(), Some(swap()));
+        assert_eq!(
+            MachineSwapEnvironmentFactMapper.sole_identity(),
+            Some(swap())
+        );
         assert_eq!(
             inspection.failures,
             vec![InspectionFailure {

@@ -10,15 +10,18 @@ use crate::service_command::ServiceCommand;
 use crate::sqlite_fact_store::SQLiteFactStore;
 use crate::state_folder::state_folder;
 use environment::{
-    Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
-    EnvironmentWatch, ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
-    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, Pause,
-    SavingEnvironmentInspector, ScopedEnvironmentInspector, Subject, WatchLog,
-    git_branch_fact_mapper, git_branch_fact_mapper::GitBranchFactMapper, machine_load_fact_mapper,
-    machine_load_fact_mapper::MachineLoadFactMapper, machine_memory_fact_mapper,
-    machine_memory_fact_mapper::MachineMemoryFactMapper, machine_storage_fact_mapper,
-    machine_storage_fact_mapper::MachineStorageFactMapper, machine_swap_fact_mapper,
-    machine_swap_fact_mapper::MachineSwapFactMapper, omp_event_fact_mapper::OmpEventFactMapper,
+    Clock, CommandRunner, CompositeEnvironmentInspector, EnvironmentWatch,
+    ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector, FileReader,
+    JournalEnvironmentClient, LocalEnvironmentInspector, Pause, SavingEnvironmentInspector,
+    ScopedEnvironmentInspector, Subject, WatchLog,
+};
+use environment_queries::{
+    git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
+    harness_event_fact_mapper::HarnessEventEnvironmentFactMapper,
+    machine_load_fact_mapper::MachineLoadEnvironmentFactMapper,
+    machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper,
+    machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
+    machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -50,54 +53,41 @@ impl CompositionRoot<'_> {
         };
         let list = || agent::list(&[], &[], self.clock.now());
         let agents = AgentCommand { list: &list, home };
-        let branch_client = CommandEnvironmentClient {
+        let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
             runner,
-            command: git_branch_fact_mapper::COMMAND,
-        };
-        let branch_mapper = GitBranchFactMapper {
-            subject: Subject::Folder {
+            Subject::Folder {
                 path: self.folder.clone(),
             },
-        };
+        );
         let branch = ExternalEnvironmentInspector {
             client: &branch_client,
             mapper: &branch_mapper,
             clock: self.clock,
         };
-        let memory_client = CommandEnvironmentClient {
-            runner,
-            command: machine_memory_fact_mapper::COMMAND,
-        };
+        let (memory_client, memory_mapper) =
+            MachineMemoryEnvironmentFactMapper::with_client(runner);
         let memory = ExternalEnvironmentInspector {
             client: &memory_client,
-            mapper: &MachineMemoryFactMapper,
+            mapper: &memory_mapper,
             clock: self.clock,
         };
-        let swap_client = CommandEnvironmentClient {
-            runner,
-            command: machine_swap_fact_mapper::COMMAND,
-        };
+        let (swap_client, swap_mapper) = MachineSwapEnvironmentFactMapper::with_client(runner);
         let swap = ExternalEnvironmentInspector {
             client: &swap_client,
-            mapper: &MachineSwapFactMapper,
+            mapper: &swap_mapper,
             clock: self.clock,
         };
-        let load_client = CommandEnvironmentClient {
-            runner,
-            command: machine_load_fact_mapper::COMMAND,
-        };
+        let (load_client, load_mapper) = MachineLoadEnvironmentFactMapper::with_client(runner);
         let load = ExternalEnvironmentInspector {
             client: &load_client,
-            mapper: &MachineLoadFactMapper,
+            mapper: &load_mapper,
             clock: self.clock,
         };
-        let storage_client = CommandEnvironmentClient {
-            runner,
-            command: machine_storage_fact_mapper::COMMAND,
-        };
+        let (storage_client, storage_mapper) =
+            MachineStorageEnvironmentFactMapper::with_client(runner);
         let storage = ExternalEnvironmentInspector {
             client: &storage_client,
-            mapper: &MachineStorageFactMapper,
+            mapper: &storage_mapper,
             clock: self.clock,
         };
         let environment = CompositeEnvironmentInspector {
@@ -124,7 +114,7 @@ impl CompositionRoot<'_> {
         };
         let sessions = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: Subject::is_reported,
+            scope: HarnessEventEnvironmentFactMapper::reports,
         };
         let listed = CompositeEnvironmentInspector {
             inspectors: &[&falling_back, &sessions],
@@ -137,14 +127,14 @@ impl CompositionRoot<'_> {
             self.reader,
             state.as_deref().map(|state| state.join("journal")),
         );
-        let events = OmpEventFactMapper::default();
-        let omp = ExternalEnvironmentInspector {
+        let events = HarnessEventEnvironmentFactMapper::default();
+        let harnesses = ExternalEnvironmentInspector {
             client: &journals,
             mapper: &events,
             clock: self.clock,
         };
         let reported = CompositeEnvironmentInspector {
-            inspectors: &[&omp],
+            inspectors: &[&harnesses],
         };
         let recording = SavingEnvironmentInspector {
             inner: &reported,

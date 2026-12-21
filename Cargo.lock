@@ -243,6 +243,7 @@ version = "0.1.0"
 dependencies = [
  "agent",
  "agent-fact-mappers",
+ "clipboard",
  "environment",
  "environment-fact-mappers",
  "environment-json",

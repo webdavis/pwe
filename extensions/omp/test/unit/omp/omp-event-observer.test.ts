@@ -71,6 +71,23 @@ describe("OmpEventObserver", () => {
     ]);
   });
 
+  test("reports a start time it cannot read as a failed report, and the session start without its process", async () => {
+    const { omp, reporter, runner } = makeSUT();
+    runner.outcome = { stdout: "", stderr: "ps: no such process\n", code: 1 };
+
+    await omp.emit("session_start");
+
+    expect(reporter.reported).toEqual([
+      { session: "01a2", event: "session_start", folder: "/work" },
+      {
+        session: "01a2",
+        event: "report_failed",
+        failed_event: "session_start_process",
+        error: "ps exited 1: ps: no such process",
+      },
+    ]);
+  });
+
   test("reports a session switch as the start of the new session", async () => {
     const { omp, reporter } = makeSUT();
     omp.sessionId = "01c3";

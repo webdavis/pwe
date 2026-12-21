@@ -1,8 +1,20 @@
 use super::ProcessCommandConversation;
 use environment::{CommandConversation, FailureKind, SourceFailure};
+use std::cell::RefCell;
+use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
+
+const PRINTS_ITS_PROCESS_AND_SLEEPS: &[&str] = &["/bin/sh", "-c", "echo $$; exec sleep 30"];
+
+fn running(process: &str) -> bool {
+    Command::new("/bin/kill")
+        .args(["-0", process])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
 
 #[test]
 fn a_conversation_returns_the_lines_the_program_printed_once_the_caller_heard_enough() {
@@ -74,4 +86,22 @@ fn a_program_that_cannot_be_started_is_unavailable_with_its_name() {
         "{}",
         failure.message
     );
+}
+
+#[test]
+fn a_conversation_stops_its_program_when_its_time_limit_passes() {
+    let process = RefCell::new(String::new());
+
+    let _ = ProcessCommandConversation.converse(
+        PRINTS_ITS_PROCESS_AND_SLEEPS,
+        &[],
+        &|heard| {
+            *process.borrow_mut() = heard.join("");
+            false
+        },
+        Duration::from_millis(300),
+    );
+
+    assert!(!process.borrow().is_empty());
+    assert!(!running(&process.borrow()), "{}", process.borrow());
 }

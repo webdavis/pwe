@@ -137,3 +137,18 @@ fn the_secondary_window_from_codex_is_a_quota_too() {
         vec!["quota.5h".to_string(), "quota.7d".to_string()]
     );
 }
+
+#[test]
+fn a_quota_codex_gives_no_reset_time_for_has_none() {
+    let without_reset = json!({"usedPercent": 5, "windowDurationMins": 300, "resetsAt": null});
+
+    let facts = mapped(&answer(chatgpt(), without_reset, Value::Null));
+
+    assert_eq!(
+        facts,
+        Ok(vec![fact(
+            "quota.5h",
+            numbers(&[("duration_ms", 18_000_000.0), ("used_percent", 5.0)])
+        )])
+    );
+}

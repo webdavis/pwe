@@ -94,21 +94,21 @@ fn quota(window: &Value) -> Option<(String, FactValue)> {
     } else {
         format!("{}h", ((minutes + 30) / 60).max(1))
     };
-    Some((
-        format!("quota.{name}"),
-        FactValue::Pieces(BTreeMap::from([
-            (
-                "used_percent".to_string(),
-                FactValue::Number(window.get("usedPercent")?.as_f64()?),
-            ),
-            (
-                "duration_ms".to_string(),
-                FactValue::Number((minutes * 60_000) as f64),
-            ),
-            (
-                "resets_at_ms".to_string(),
-                FactValue::Number((window.get("resetsAt")?.as_u64()? * 1_000) as f64),
-            ),
-        ])),
-    ))
+    let mut pieces = BTreeMap::from([
+        (
+            "used_percent".to_string(),
+            FactValue::Number(window.get("usedPercent")?.as_f64()?),
+        ),
+        (
+            "duration_ms".to_string(),
+            FactValue::Number((minutes * 60_000) as f64),
+        ),
+    ]);
+    if let Some(resets_at) = window.get("resetsAt").and_then(Value::as_u64) {
+        pieces.insert(
+            "resets_at_ms".to_string(),
+            FactValue::Number((resets_at * 1_000) as f64),
+        );
+    }
+    Some((format!("quota.{name}"), FactValue::Pieces(pieces)))
 }

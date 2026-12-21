@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { CommandOutcome } from "../../../src/command-runner.ts";
 import { OmpEventObserver } from "../../../src/omp-event-observer.ts";
 import { OmpFailureReporter } from "../../../src/omp-failure-reporter.ts";
 import { CommandRunnerSpy } from "../../helpers/command-runner-spy.ts";
@@ -40,7 +41,11 @@ describe("OmpEventObserver", () => {
     omp.parentSession = "/sessions/-work/2026-12-14T01-03-22-562Z_01a2.jsonl";
 
     await omp.emit("session_start");
-    omp.emit("tool_execution_start", { toolCallId: "toolu_1", toolName: "bash", args: { command: "git status" } });
+    await omp.emit("tool_execution_start", {
+      toolCallId: "toolu_1",
+      toolName: "bash",
+      args: { command: "git status" },
+    });
 
     expect(reporter.reported).toEqual([
       {
@@ -88,6 +93,20 @@ describe("OmpEventObserver", () => {
     ]);
   });
 
+  test("reports events in the order omp handed them over while the start time is still being read", async () => {
+    const { omp, reporter, runner } = makeSUT();
+    const answer = Promise.withResolvers<CommandOutcome>();
+    runner.run = () => answer.promise;
+
+    const started = omp.emit("session_start");
+    const working = omp.emit("agent_start");
+    answer.resolve({ stdout: "Fri Dec 18 07:30:51 2026\n", stderr: "", code: 0 });
+    await started;
+    await working;
+
+    expect(reporter.reported.map((event) => event.event)).toEqual(["session_start", "agent_start"]);
+  });
+
   test("reports a session switch as the start of the new session", async () => {
     const { omp, reporter } = makeSUT();
     omp.sessionId = "01c3";
@@ -113,7 +132,7 @@ describe("OmpEventObserver", () => {
     expect(() => omp.emit("agent_start")).not.toThrow();
   });
 
-  test("reports an event it could not report as a failed report naming the event and the error", () => {
+  test("reports an event it could not report as a failed report naming the event and the error", async () => {
     const { omp, reporter } = makeSUT();
     const report = reporter.report.bind(reporter);
     reporter.report = (event) => {
@@ -121,21 +140,21 @@ describe("OmpEventObserver", () => {
       report(event);
     };
 
-    omp.emit("agent_start");
+    await omp.emit("agent_start");
 
     expect(reporter.reported).toEqual([
       { session: "01a2", event: "report_failed", failed_event: "agent_start", error: "disk full" },
     ]);
   });
 
-  test("tells the user once when it cannot report even the failure", () => {
+  test("tells the user once when it cannot report even the failure", async () => {
     const { omp, reporter } = makeSUT();
     reporter.report = () => {
       throw new Error("disk full");
     };
 
     omp.emit("agent_start");
-    omp.emit("agent_end");
+    await omp.emit("agent_end");
 
     expect(omp.notified).toEqual([{ message: "pwe cannot report omp events: disk full", type: "error" }]);
   });

@@ -20,6 +20,8 @@ const EVENTS = [
 ] as const;
 
 export class OmpEventObserver {
+  private reported: Promise<void> = Promise.resolve();
+
   constructor(
     private readonly reporter: HarnessEventReporter,
     private readonly failures: OmpFailureReporter,
@@ -32,9 +34,13 @@ export class OmpEventObserver {
       omp.on(name as "agent_start", (payload, ctx) => this.handle(name, payload as OmpPayload, ctx));
   }
 
-  private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void | Promise<void> {
-    if (name === "session_start" || name === "session_switch") return this.start(name, payload, ctx);
-    this.report(name, payload, ctx, sessionOf(ctx));
+  private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): Promise<void> {
+    this.reported = this.reported.then(() =>
+      name === "session_start" || name === "session_switch"
+        ? this.start(name, payload, ctx)
+        : this.report(name, payload, ctx, sessionOf(ctx)),
+    );
+    return this.reported;
   }
 
   private async start(name: string, payload: OmpPayload, ctx: ExtensionContext): Promise<void> {

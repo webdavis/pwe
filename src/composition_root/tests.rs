@@ -1808,3 +1808,12 @@ fn agent_history_says_why_when_the_saved_facts_cannot_be_read() {
     );
     assert_eq!(told.exit_code, 1);
 }
+
+#[test]
+fn rex_session_start_outside_a_rex_block_prints_nothing() {
+    let outside = Outside::new("rex-session-start");
+
+    let answer = outside.run(&["rex", "session-start", "--agent", "omp"]);
+
+    assert_eq!(answer, Answer::success(String::new()));
+}

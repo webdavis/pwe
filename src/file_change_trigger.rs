@@ -3,43 +3,41 @@ mod tests;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use service::Trigger;
+use std::error::Error;
+use std::fmt::Display;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Duration;
 
 pub struct FileChangeTrigger {
-    watcher: Option<RecommendedWatcher>,
+    _watcher: RecommendedWatcher,
     changes: Receiver<()>,
-    at_most: Duration,
 }
 
 impl FileChangeTrigger {
-    pub fn watching(folder: Option<&Path>, at_most: Duration) -> Self {
+    pub fn watching(folder: Option<&Path>) -> Result<Self, Box<dyn Error>> {
+        let folder = folder.ok_or("no folder to watch")?;
+        let cannot = |error: &dyn Display| format!("cannot watch {}: {error}", folder.display());
+        std::fs::create_dir_all(folder).map_err(|error| cannot(&error))?;
         let (changed, changes) = channel();
-        let watcher = folder.and_then(|folder| {
-            std::fs::create_dir_all(folder).ok()?;
-            let mut watcher = notify::recommended_watcher(move |_| {
-                let _ = changed.send(());
-            })
-            .ok()?;
-            watcher.watch(folder, RecursiveMode::Recursive).ok()?;
-            Some(watcher)
-        });
-        Self {
-            watcher,
+        let mut watcher = notify::recommended_watcher(move |_| {
+            let _ = changed.send(());
+        })
+        .map_err(|error| cannot(&error))?;
+        watcher
+            .watch(folder, RecursiveMode::Recursive)
+            .map_err(|error| cannot(&error))?;
+        Ok(Self {
+            _watcher: watcher,
             changes,
-            at_most,
-        }
+        })
     }
 }
 
 impl Trigger for FileChangeTrigger {
     fn fired(&self) -> bool {
-        if self.watcher.is_none() {
-            std::thread::sleep(self.at_most);
-            return true;
+        if self.changes.recv().is_err() {
+            return false;
         }
-        let _ = self.changes.recv_timeout(self.at_most);
         while self.changes.try_recv().is_ok() {}
         true
     }

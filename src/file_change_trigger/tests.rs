@@ -36,7 +36,7 @@ fn fires_soon(sut: FileChangeTrigger) -> Option<FileChangeTrigger> {
 #[test]
 fn fires_when_a_file_appears_in_its_folder() {
     let folder = folder("appears");
-    let sut = FileChangeTrigger::watching(Some(&folder), Duration::from_secs(60));
+    let sut = FileChangeTrigger::watching(Some(&folder)).unwrap();
 
     append(&folder.join("omp-01a2.jsonl"), "one\n");
     let fired = fires_soon(sut).is_some();
@@ -49,7 +49,7 @@ fn fires_when_a_file_appears_in_its_folder() {
 fn fires_when_a_file_that_appeared_after_it_started_grows() {
     let folder = folder("grows");
     let journal = folder.join("omp-01a2.jsonl");
-    let sut = FileChangeTrigger::watching(Some(&folder), Duration::from_secs(60));
+    let sut = FileChangeTrigger::watching(Some(&folder)).unwrap();
     append(&journal, "one\n");
     let sut = fires_soon(sut).expect("a trigger that saw the file appear");
 
@@ -58,4 +58,24 @@ fn fires_when_a_file_that_appeared_after_it_started_grows() {
     let _ = std::fs::remove_dir_all(&folder);
 
     assert!(fired);
+}
+
+#[test]
+fn a_folder_it_cannot_make_is_a_failure_that_names_the_folder() {
+    let folder = folder("cannot-make");
+    append(&folder.join("blocker"), "a file, not a folder");
+    let unmakeable = folder.join("blocker/journal");
+
+    let failure = FileChangeTrigger::watching(Some(&unmakeable))
+        .err()
+        .map(|failure| failure.to_string());
+    let _ = std::fs::remove_dir_all(&folder);
+
+    let expected = format!("cannot watch {}: ", unmakeable.display());
+    assert!(
+        failure
+            .as_deref()
+            .is_some_and(|failure| failure.starts_with(&expected)),
+        "{failure:?}"
+    );
 }

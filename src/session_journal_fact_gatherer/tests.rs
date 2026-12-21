@@ -1,7 +1,8 @@
 use super::SessionJournalFactGatherer;
-use environment::{FileReader, SourceFailure, Subject};
+use environment::{EnvironmentFact, FactIdentity, FactValue, FileReader, SourceFailure, Subject};
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -52,9 +53,12 @@ fn gather_returns_the_facts_its_journal_reported_since_the_last_gather() {
         .iter()
         .map(|fact| fact.identity.key.as_str())
         .collect();
-    assert_eq!(keys, vec!["session.state", "agent.state"]);
+    assert_eq!(
+        keys,
+        vec!["session.state", "agent.state", "journal.read_position"]
+    );
     assert!(failures.is_empty());
-    assert_eq!(second, vec![]);
+    assert_eq!(second.len(), 1);
 }
 
 #[test]
@@ -76,7 +80,10 @@ fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
         .iter()
         .map(|fact| fact.identity.key.as_str())
         .collect();
-    assert_eq!(keys, vec!["journal.hole", "agent.state"]);
+    assert_eq!(
+        keys,
+        vec!["journal.hole", "agent.state", "journal.read_position"]
+    );
 }
 
 #[test]
@@ -89,19 +96,19 @@ fn gather_saves_a_line_it_cannot_read_on_the_session_its_journal_is_named_for() 
 
     let (facts, failures) = sut.gather();
 
-    let found: Vec<(Subject, &str)> = facts
-        .iter()
-        .map(|fact| (fact.identity.subject.clone(), fact.identity.key.as_str()))
-        .collect();
+    let found = (
+        facts[0].identity.subject.clone(),
+        facts[0].identity.key.as_str(),
+    );
     assert_eq!(
         found,
-        vec![(
+        (
             Subject::Session {
                 harness: "omp".to_string(),
                 session: "01a2".to_string()
             },
             "journal.unusable_report"
-        )]
+        )
     );
     assert!(failures.is_empty());
 }
@@ -122,5 +129,36 @@ fn gather_of_a_file_not_named_for_a_session_fails_naming_it_and_reads_nothing() 
             .map(|failure| failure.to_string())
             .collect::<Vec<_>>(),
         vec!["/journal/notes.txt: not named for a session"]
+    );
+}
+
+#[test]
+fn gather_ends_with_where_it_stopped_reading_and_the_last_report_it_read() {
+    let first = report(1, "session_start");
+    let reader = ReaderFake {
+        content: RefCell::new(first.clone() + "{\"version\":1,\"sequ"),
+    };
+    let sut =
+        SessionJournalFactGatherer::new(&reader, PathBuf::from("/journal/omp-01a2.jsonl"), &now);
+
+    let (facts, _) = sut.gather();
+
+    assert_eq!(
+        facts.last(),
+        Some(&EnvironmentFact {
+            identity: FactIdentity {
+                subject: Subject::Session {
+                    harness: "omp".to_string(),
+                    session: "01a2".to_string()
+                },
+                key: "journal.read_position".to_string()
+            },
+            value: FactValue::Pieces(BTreeMap::from([
+                ("bytes".to_string(), FactValue::Number(first.len() as f64)),
+                ("report".to_string(), FactValue::Number(1.0)),
+            ])),
+            observed: now(),
+            since: None,
+        })
     );
 }

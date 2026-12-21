@@ -68,3 +68,20 @@ fn gather_keeps_what_its_primary_gathered_without_asking_its_fallback_when_it_ga
     assert_eq!(messages(&failures), vec!["other failed"]);
     assert_eq!(fallback.asked.get(), 0);
 }
+
+#[test]
+fn gather_adds_what_its_fallback_gathered_when_its_primary_gathered_no_wanted_fact_even_without_failing()
+ {
+    let primary = gathering(&["other"], &[]);
+    let fallback = gathering(&["wanted"], &["fallback failed"]);
+    let sut = FactGathererWithFallbackForMissingComposite {
+        primary: &primary,
+        fallback: &fallback,
+        wanted: &wanted,
+    };
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![fact("other"), fact("wanted")]);
+    assert_eq!(messages(&failures), vec!["fallback failed"]);
+}

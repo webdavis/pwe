@@ -41,3 +41,13 @@ fn the_background_services_state_is_written_as_its_service_state_fact() {
         );
     }
 }
+
+#[test]
+fn a_service_state_that_is_not_text_is_no_state() {
+    let said = EnvironmentFact {
+        value: FactValue::Number(1.0),
+        ..service_state("")
+    };
+
+    assert_eq!(service(&[said]), None);
+}

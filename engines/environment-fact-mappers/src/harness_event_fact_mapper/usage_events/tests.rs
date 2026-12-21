@@ -42,7 +42,7 @@ fn pieces(named: &[(&str, &str)]) -> FactValue {
 fn unusable(kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
     fact(
         "01a2",
-        "journal.unusable_report",
+        "journal.unusable_usage_report",
         FactValue::Pieces(BTreeMap::from([
             ("kind".to_string(), text(kind)),
             ("detail".to_string(), text(detail)),
@@ -135,7 +135,7 @@ fn a_usage_report_for_the_account_a_session_uses_says_so_about_the_session() {
 }
 
 #[test]
-fn a_usage_report_it_cannot_read_is_an_unusable_report() {
+fn a_usage_report_it_cannot_read_is_an_unusable_usage_report() {
     for rest in [
         r#""event":"usage","account":"me@example.com","windows":[]"#,
         r#""event":"usage","provider":"anthropic","account":"me@example.com""#,

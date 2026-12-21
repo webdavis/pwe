@@ -51,9 +51,9 @@ fn with_pieces(fact: SavedFact, pieces: &[(&str, &str)]) -> SavedFact {
     }
 }
 
-fn unknown() -> State {
+fn unknown(reason: &str) -> State {
     State::Unknown {
-        reason: String::new(),
+        reason: reason.to_string(),
     }
 }
 
@@ -181,7 +181,7 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() 
     );
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown(), ago(5))
+        (unknown(""), ago(5))
     );
 }
 
@@ -194,7 +194,7 @@ fn a_live_session_with_no_agent_state_is_listed_as_unknown() {
     );
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown(), ago(60))
+        (unknown("no report has said its state"), ago(60))
     );
 }
 
@@ -211,7 +211,7 @@ fn a_session_heard_from_too_long_ago_is_unknown_since_it_was_last_heard_from() {
     );
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (unknown(), last_heard)
+        (unknown(""), last_heard)
     );
 }
 

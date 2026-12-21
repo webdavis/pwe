@@ -550,6 +550,17 @@ fn service_run_saves_the_usage_omp_reports_for_env_list_to_show() {
 }
 
 #[test]
+fn statusbar_shows_the_usage_the_service_read_from_omp() {
+    let outside = Outside::new("statusbar-usage-from-omp");
+    outside.runner.answers("omp usage --json", Ok(OMP_USAGE));
+
+    outside.run(&["service", "run"]);
+    let row = plain(&outside.run(&["statusbar"]).output);
+
+    assert!(row.contains("Claude 5h ━━╸━━━ 42%"), "{row}");
+}
+
+#[test]
 fn service_run_logs_that_omp_could_not_say_the_usage() {
     let outside = Outside::new("service-usage-fails");
     outside

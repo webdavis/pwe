@@ -43,7 +43,7 @@ pub fn decide(session: Session) -> Agent {
         Some(said) => (said.state, said.since),
         None => (
             State::Unknown {
-                reason: String::new(),
+                reason: "no report has said its state".to_string(),
             },
             session.heard,
         ),

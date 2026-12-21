@@ -3,10 +3,14 @@ local opened
 local closed
 local open_answer
 local open_failure
+local handlers
 
 rex = {
   action = function(action)
     actions[action.name] = action
+  end,
+  on = function(event, handler)
+    handlers[event] = handler
   end,
   layout = {
     block = function(block)
@@ -30,6 +34,7 @@ local function load_with(options)
   opened = {}
   open_answer = { layer_id = "layer:peek", block_ids = { "block:peek" } }
   closed = {}
+  handlers = {}
   open_failure = nil
   assert(loadfile("rex/peek.lua"))(options, "/Users/me/.cargo/bin/pwe")
 end
@@ -71,5 +76,16 @@ expect("the peek run while its layer is open closes that layer", closed[1] and c
 expect("the layer closes in the pressed session", closed[1] and closed[1].session_id, "session:pressed")
 peek()
 expect("the peek run after it closed opens a layer again", #opened, 2)
+
+load_with({})
+peek()
+handlers.block_closed({ origin = "block_closed" }, { block_id = "block:other" })
+peek()
+expect("another block closing leaves the peek open", #closed, 1)
+peek()
+handlers.block_closed({ origin = "block_closed" }, { block_id = "block:peek" })
+peek()
+expect("the peek whose block closed by itself has nothing to close", #closed, 1)
+expect("the peek whose block closed by itself opens again", #opened, 3)
 
 print("rex peek: ok")

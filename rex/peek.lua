@@ -20,4 +20,10 @@ local function peek(context)
   })
 end
 
+rex.on("block_closed", function(_, event)
+  if open and event.block_id == open.block_ids[1] then
+    open = nil
+  end
+end)
+
 rex.action({ name = "pwe_peek", title = "pwe: Peek", run = peek })

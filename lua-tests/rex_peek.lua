@@ -88,4 +88,13 @@ peek()
 expect("the peek whose block closed by itself has nothing to close", #closed, 1)
 expect("the peek whose block closed by itself opens again", #opened, 3)
 
+load_with({})
+open_answer, open_failure = nil, "conflict: the session has no windows"
+local raised, failure = pcall(peek)
+expect("a failure to open the peek is raised", raised, false)
+expect("the raised failure is Rex's own words", failure, "conflict: the session has no windows")
+open_answer, open_failure = { layer_id = "layer:peek", block_ids = { "block:peek" } }, nil
+peek()
+expect("after a failed open the peek opens rather than closes", #closed, 0)
+
 print("rex peek: ok")

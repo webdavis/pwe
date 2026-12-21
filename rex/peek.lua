@@ -9,7 +9,8 @@ local function peek(context)
     rex.session.close_layer({ session_id = context.session_id, layer_id = layer })
     return
   end
-  open = rex.session.new_layer({
+  local failure
+  open, failure = rex.session.new_layer({
     session_id = context.session_id,
     bounds = { 0.15, 0.2, 0.7, 0.6 },
     focus = true,
@@ -18,6 +19,9 @@ local function peek(context)
       options = { command = { "/bin/bash", "-c", detail, pwe }, shell = "none" },
     }),
   })
+  if open == nil then
+    error(failure, 0)
+  end
 end
 
 rex.on("block_closed", function(_, event)

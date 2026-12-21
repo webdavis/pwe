@@ -42,13 +42,45 @@ describe("presentInspection", () => {
     expect(lines).toEqual(["folder /work", "  machine.memory  total_bytes=16 used.bytes=8.5 used.label=half"]);
   });
 
-  test("names a subject of an unknown type as unknown, with its type name", () => {
+  test("names the machine subject machine", () => {
+    const lines = presentInspection({ facts: [fact("cpu.count", 8, { type: "machine" })], failures: [] });
+
+    expect(lines).toEqual(["machine", "  cpu.count  8"]);
+  });
+
+  test("names an account subject by its provider and account", () => {
+    const account = { type: "account", provider: "anthropic", account: "me@example.com" } as const;
+
+    const lines = presentInspection({ facts: [fact("usage.5h", 42, account)], failures: [] });
+
+    expect(lines).toEqual(["account anthropic me@example.com", "  usage.5h  42"]);
+  });
+
+  test("names a subject of an unknown type as unknown, with its type name and its whole subject", () => {
     const lines = presentInspection({
-      facts: [fact("image", "alpine", { type: "unknown", name: "container" })],
+      facts: [fact("image", "alpine", { type: "unknown", name: "container", raw: '{"type":"container","id":"c1"}' })],
       failures: [],
     });
 
-    expect(lines).toEqual(["unknown subject type container", "  image  alpine"]);
+    expect(lines).toEqual(['unknown subject type container {"type":"container","id":"c1"}', "  image  alpine"]);
+  });
+
+  test("keeps two unknown subjects of one type apart, marking only the one a failure names", () => {
+    const c1 = { type: "unknown", name: "container", raw: '{"type":"container","id":"c1"}' } as const;
+    const c2 = { type: "unknown", name: "container", raw: '{"type":"container","id":"c2"}' } as const;
+
+    const lines = presentInspection({
+      facts: [fact("image", "alpine", c1), fact("image", "debian", c2)],
+      failures: [{ subject: c1, key: "image", message: "gone" }],
+    });
+
+    expect(lines).toEqual([
+      'unknown subject type container {"type":"container","id":"c1"}',
+      "  image  alpine  (remembered)",
+      'unknown subject type container {"type":"container","id":"c2"}',
+      "  image  debian",
+      'failed: unknown subject type container {"type":"container","id":"c1"} image: gone',
+    ]);
   });
 
   test("shows each failure on its own line after the facts, naming its fact when it has one", () => {

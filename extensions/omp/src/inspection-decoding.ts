@@ -42,6 +42,9 @@ function failureOf(failure: Json): InspectionFailure {
 function subjectOf(subject: Json): Subject {
   if (subject.type === "session")
     return { type: "session", harness: subject.harness as string, session: subject.session as string };
+  if (subject.type === "machine") return { type: "machine" };
+  if (subject.type === "account")
+    return { type: "account", provider: subject.provider as string, account: subject.account as string };
   if (subject.type === "folder") return { type: "folder", path: subject.path as string };
-  return { type: "unknown", name: String(subject.type) };
+  return { type: "unknown", name: String(subject.type), raw: JSON.stringify(subject) };
 }

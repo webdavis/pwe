@@ -125,7 +125,7 @@ impl CompositionRoot<'_> {
         };
         let sessions = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: HarnessEventEnvironmentFactMapper::reports,
+            scope: &|identity| HarnessEventEnvironmentFactMapper::reports(&identity.subject),
         };
         let recent = LocalEnvironmentInspector {
             store: &facts,
@@ -134,7 +134,7 @@ impl CompositionRoot<'_> {
         };
         let pull_requests = ScopedEnvironmentInspector {
             inner: &recent,
-            scope: GitHubPullRequestEnvironmentFactMapper::reports,
+            scope: &|identity| GitHubPullRequestEnvironmentFactMapper::reports(&identity.subject),
         };
         let falling_back = EnvironmentInspectorFactGathererAdapter {
             inspector: &falling_back,

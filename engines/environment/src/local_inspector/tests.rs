@@ -328,6 +328,19 @@ fn save_compares_each_fact_with_the_one_handed_before_it() {
     );
 }
 
+#[test]
+fn save_saves_both_of_two_values_observed_at_the_same_moment_in_the_order_handed() {
+    let changes = changes_saved(vec![observed("main", 10), observed("feat", 10)], vec![]);
+
+    assert_eq!(
+        changes,
+        vec![
+            FactChange::Began(observed("main", 10)),
+            FactChange::Began(observed("feat", 10)),
+        ]
+    );
+}
+
 #[derive(Default)]
 struct StoreFake {
     saved: RefCell<Vec<SavedFact>>,

@@ -395,3 +395,20 @@ fn history_with_a_time_it_cannot_read_is_a_usage_failure_that_names_the_ways_to_
         assert_eq!(answer.exit_code, 2, "{flag}");
     }
 }
+
+#[test]
+fn usage_shows_that_history_takes_a_time_to_start_from_and_a_time_to_stop_at() {
+    let inspector = finding(vec![], &[]);
+    let sut = EnvCommand {
+        inspector: &inspector,
+        history: &history_of(Ok(vec![])),
+        current_time: &now,
+    };
+
+    let usage = sut.usage();
+
+    assert!(
+        usage.contains("pwe env history [--since <time>] [--until <time>] --output json\n"),
+        "{usage}"
+    );
+}

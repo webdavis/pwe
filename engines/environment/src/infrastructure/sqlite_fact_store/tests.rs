@@ -315,3 +315,23 @@ fn the_newest_saved_fact_of_one_identity_is_retrieved_alone() {
     );
     assert_eq!(sut.retrieve_newest(&identity("c")), Ok(None));
 }
+
+#[test]
+fn a_store_whose_folder_cannot_be_made_is_unavailable_and_says_why() {
+    let in_the_way =
+        std::env::temp_dir().join(format!("pwe-folder-in-the-way-{}", std::process::id()));
+    std::fs::write(&in_the_way, "").unwrap();
+    let folder = in_the_way.join("state");
+    let why = std::fs::create_dir_all(&folder).unwrap_err();
+
+    let retrieved = SQLiteFactStore::at(Some(folder.join("environment.sqlite"))).retrieve();
+    let _ = std::fs::remove_file(&in_the_way);
+
+    assert_eq!(
+        retrieved,
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: format!("saved facts: {why}"),
+        })
+    );
+}

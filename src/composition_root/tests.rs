@@ -1,0 +1,165 @@
+use super::CompositionRoot;
+use crate::command::Answer;
+use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
+use service::{InspectionFailureLog, InspectionTrigger};
+use std::collections::HashMap;
+use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
+
+struct RunnerStub {
+    answers: Mutex<HashMap<&'static str, Result<String, SourceFailure>>>,
+}
+
+impl RunnerStub {
+    fn answers(&self, program: &'static str, answer: Result<&str, &str>) {
+        let answer = answer.map(str::to_string).map_err(|message| SourceFailure {
+            kind: FailureKind::Refused,
+            message: message.to_string(),
+        });
+        self.answers.lock().unwrap().insert(program, answer);
+    }
+}
+
+impl CommandRunner for RunnerStub {
+    fn run(&self, words: &[&str]) -> Result<String, SourceFailure> {
+        self.answers
+            .lock()
+            .unwrap()
+            .get(words[0])
+            .cloned()
+            .unwrap_or_else(|| {
+                Err(SourceFailure {
+                    kind: FailureKind::Unavailable,
+                    message: format!("{}: not installed", words[0]),
+                })
+            })
+    }
+}
+
+struct ReaderStub {
+    files: Mutex<HashMap<PathBuf, Vec<u8>>>,
+}
+
+impl FileReader for ReaderStub {
+    fn entries(&self, folder: &Path) -> Result<Vec<String>, SourceFailure> {
+        let mut names: Vec<String> = self
+            .files
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|file| file.parent() == Some(folder))
+            .filter_map(|file| Some(file.file_name()?.to_string_lossy().into_owned()))
+            .collect();
+        names.sort();
+        Ok(names)
+    }
+
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
+        Ok(self.files.lock().unwrap()[file][offset as usize..].to_vec())
+    }
+}
+
+struct LogSpy {
+    written: Mutex<Vec<String>>,
+}
+
+impl InspectionFailureLog for LogSpy {
+    fn record(&self, failures: &[Box<dyn Error>]) {
+        self.written
+            .lock()
+            .unwrap()
+            .extend(failures.iter().map(|failure| failure.to_string()));
+    }
+}
+
+struct TriggerThatNeverFires;
+
+impl InspectionTrigger for TriggerThatNeverFires {
+    fn wait(&self) -> bool {
+        false
+    }
+}
+
+struct Outside {
+    runner: RunnerStub,
+    reader: ReaderStub,
+    log: LogSpy,
+    state: Option<PathBuf>,
+}
+
+impl Outside {
+    fn new(test: &str) -> Self {
+        let state = std::env::temp_dir().join(format!("pwe-{}-{test}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&state);
+        Self {
+            runner: RunnerStub {
+                answers: Mutex::new(HashMap::new()),
+            },
+            reader: ReaderStub {
+                files: Mutex::new(HashMap::new()),
+            },
+            log: LogSpy {
+                written: Mutex::new(vec![]),
+            },
+            state: Some(state),
+        }
+    }
+
+    fn run(&self, words: &[&str]) -> Answer {
+        let arguments: Vec<String> = words.iter().map(|word| word.to_string()).collect();
+        CompositionRoot {
+            runner: &self.runner,
+            reader: &self.reader,
+            current_time: &now,
+            log: &self.log,
+            file_change_trigger: &|_, _| Box::new(TriggerThatNeverFires),
+            interval_trigger: &|_| Box::new(TriggerThatNeverFires),
+            pwe: None,
+            home: None,
+            folder: "/work".to_string(),
+            xdg_state_home: self.state.clone().map(PathBuf::into_os_string),
+            rex_block: None,
+            rex_bin_dir: None,
+        }
+        .run(&arguments)
+    }
+}
+
+impl Drop for Outside {
+    fn drop(&mut self) {
+        if let Some(state) = &self.state {
+            let _ = std::fs::remove_dir_all(state);
+        }
+    }
+}
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_765_670_500)
+}
+
+const BRANCH_MAIN: &str = concat!(
+    r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"main","#,
+    r#""observed_ms":1765670500000}"#
+);
+
+#[test]
+fn env_list_prints_what_this_machine_says_now_and_saves_it() {
+    let outside = Outside::new("list-saves");
+    outside.runner.answers("git", Ok("main\n"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+    let history = outside.run(&["env", "history", "--output", "json"]);
+
+    assert!(listed.output.contains(BRANCH_MAIN), "{}", listed.output);
+    assert_eq!(
+        history.output,
+        concat!(
+            r#"{"version":1,"history":[{"subject":{"type":"folder","path":"/work"},"#,
+            r#""key":"git.branch","value":"main","since_ms":1765670500000,"#,
+            r#""observed_ms":1765670500000}]}"#,
+            "\n"
+        )
+    );
+}

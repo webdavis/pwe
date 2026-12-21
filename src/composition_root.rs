@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use crate::agent_command::AgentCommand;
 use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;

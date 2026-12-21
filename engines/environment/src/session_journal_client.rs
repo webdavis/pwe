@@ -23,7 +23,13 @@ impl<'a> SessionJournalEnvironmentClient<'a> {
 
 impl EnvironmentClient for SessionJournalEnvironmentClient<'_> {
     fn fetch(&self) -> Result<String, SourceFailure> {
-        let added = self.reader.read_from(&self.file, self.read.get())?;
+        let added = self
+            .reader
+            .read_from(&self.file, self.read.get())
+            .map_err(|failure| SourceFailure {
+                message: format!("{}: {}", self.file.display(), failure.message),
+                ..failure
+            })?;
         let whole = added
             .iter()
             .rposition(|byte| *byte == b'\n')

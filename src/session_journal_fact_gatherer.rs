@@ -2,8 +2,8 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, ExternalEnvironmentInspector, FactIdentity, FactValue, FileReader,
-    SessionJournalEnvironmentClient, Subject,
+    EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector, FactIdentity, FactValue,
+    FileReader, SessionJournalEnvironmentClient, Subject,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
@@ -17,6 +17,7 @@ pub struct SessionJournalFactGatherer<'a> {
     mapper: HarnessEventEnvironmentFactMapper,
     file: PathBuf,
     session: Option<Subject>,
+    saved: &'a dyn EnvironmentInspector,
     current_time: &'a dyn Fn() -> SystemTime,
 }
 
@@ -24,6 +25,7 @@ impl<'a> SessionJournalFactGatherer<'a> {
     pub fn new(
         reader: &'a dyn FileReader,
         file: PathBuf,
+        saved: &'a dyn EnvironmentInspector,
         current_time: &'a dyn Fn() -> SystemTime,
     ) -> Self {
         let name = file
@@ -35,6 +37,7 @@ impl<'a> SessionJournalFactGatherer<'a> {
             mapper: HarnessEventEnvironmentFactMapper::of_journal(&name),
             session: HarnessEventEnvironmentFactMapper::session_of(&name),
             file,
+            saved,
             current_time,
         }
     }
@@ -46,6 +49,22 @@ impl FactGatherer for SessionJournalFactGatherer<'_> {
             let failure = format!("{}: not named for a session", self.file.display());
             return (vec![], vec![failure.into()]);
         };
+        let saved = self.saved.inspect().facts;
+        let position = saved
+            .iter()
+            .find(|fact| {
+                fact.identity.subject == *session && fact.identity.key == "journal.read_position"
+            })
+            .map(|fact| &fact.value);
+        let piece = |name: &str| match position {
+            Some(FactValue::Pieces(pieces)) => match pieces.get(name) {
+                Some(FactValue::Number(number)) => Some(*number as u64),
+                _ => None,
+            },
+            _ => None,
+        };
+        self.client.resume_at(piece("bytes").unwrap_or(0));
+        self.mapper.continue_after(piece("report"));
         let inspector = ExternalEnvironmentInspector {
             client: &self.client,
             mapper: &self.mapper,

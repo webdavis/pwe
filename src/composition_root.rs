@@ -232,20 +232,21 @@ impl CompositionRoot<'_> {
                 log: self.log,
             }
             .start();
-            let session_journal = |file: &Path| -> Box<dyn FactGatherer + '_> {
-                Box::new(SessionJournalFactGatherer::new(
-                    self.reader,
-                    file.to_path_buf(),
-                    self.current_time,
-                ))
-            };
-            let harnesses =
-                FactGathererPerFileComposite::new(self.reader, journal, &session_journal);
             let remembered = LocalEnvironmentInspector {
                 store: &facts,
                 policy: FactCachePolicy::ONE_DAY,
                 current_time: self.current_time,
             };
+            let session_journal = |file: &Path| -> Box<dyn FactGatherer + '_> {
+                Box::new(SessionJournalFactGatherer::new(
+                    self.reader,
+                    file.to_path_buf(),
+                    &remembered,
+                    self.current_time,
+                ))
+            };
+            let harnesses =
+                FactGathererPerFileComposite::new(self.reader, journal, &session_journal);
             let recorded = FactGathererRecordDecorator {
                 gatherer: &harnesses,
                 record: &remembered,

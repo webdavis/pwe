@@ -64,27 +64,31 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
             .find(|answer| answer.get("id").and_then(Value::as_u64) == Some(id))?
             .get("result")
     };
+    let account = result(1)?.get("account")?;
     let subject = Subject::Account {
         provider: PROVIDER.to_string(),
-        account: result(1)?.pointer("/account/email")?.as_str()?.to_string(),
+        account: account.get("email")?.as_str()?.to_string(),
     };
+    let about = |(key, value): (String, FactValue)| EnvironmentFact {
+        identity: FactIdentity {
+            subject: subject.clone(),
+            key,
+        },
+        value,
+        observed,
+        since: None,
+    };
+    let plan = account
+        .get("planType")
+        .and_then(Value::as_str)
+        .map(|plan| about(("quota.plan".to_string(), FactValue::Text(plan.to_string()))));
     let limits = result(2)?.get("rateLimits")?;
-    ["primary", "secondary"]
+    let quotas = ["primary", "secondary"]
         .iter()
         .filter_map(|place| Some((place, limits.get(place).filter(|window| !window.is_null())?)))
-        .map(|(place, window)| {
-            let (key, value) = quota(place, window)?;
-            Some(EnvironmentFact {
-                identity: FactIdentity {
-                    subject: subject.clone(),
-                    key,
-                },
-                value,
-                observed,
-                since: None,
-            })
-        })
-        .collect()
+        .map(|(place, window)| quota(place, window).map(about))
+        .collect::<Option<Vec<_>>>()?;
+    Some(plan.into_iter().chain(quotas).collect())
 }
 
 fn quota(place: &str, window: &Value) -> Option<(String, FactValue)> {

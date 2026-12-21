@@ -68,20 +68,27 @@ fn numbers(named: &[(&str, f64)]) -> FactValue {
     )
 }
 
+fn plan() -> EnvironmentFact {
+    fact("quota.plan", FactValue::Text("pro".to_string()))
+}
+
 #[test]
 fn a_quota_from_codex_holds_how_long_its_window_lasts_and_when_it_resets() {
     let facts = mapped(&answer(chatgpt(), window(31, 300), Value::Null));
 
     assert_eq!(
         facts,
-        Ok(vec![fact(
-            "quota.5h",
-            numbers(&[
-                ("duration_ms", 18_000_000.0),
-                ("resets_at_ms", 1_765_674_000_000.0),
-                ("used_percent", 31.0),
-            ])
-        )])
+        Ok(vec![
+            plan(),
+            fact(
+                "quota.5h",
+                numbers(&[
+                    ("duration_ms", 18_000_000.0),
+                    ("resets_at_ms", 1_765_674_000_000.0),
+                    ("used_percent", 31.0),
+                ])
+            )
+        ])
     );
 }
 
@@ -91,14 +98,17 @@ fn a_window_of_a_day_or_longer_is_named_in_whole_days_as_omp_names_it() {
 
     assert_eq!(
         facts,
-        Ok(vec![fact(
-            "quota.7d",
-            numbers(&[
-                ("duration_ms", 604_800_000.0),
-                ("resets_at_ms", 1_765_674_000_000.0),
-                ("used_percent", 77.0),
-            ])
-        )])
+        Ok(vec![
+            plan(),
+            fact(
+                "quota.7d",
+                numbers(&[
+                    ("duration_ms", 604_800_000.0),
+                    ("resets_at_ms", 1_765_674_000_000.0),
+                    ("used_percent", 77.0),
+                ])
+            )
+        ])
     );
 }
 
@@ -117,7 +127,10 @@ fn a_window_length_between_whole_hours_or_days_is_rounded_as_omp_rounds_it() {
 
     assert_eq!(
         [keys(hours), keys(days)],
-        [vec!["quota.2h".to_string()], vec!["quota.2d".to_string()]]
+        [
+            vec!["quota.plan".to_string(), "quota.2h".to_string()],
+            vec!["quota.plan".to_string(), "quota.2d".to_string()]
+        ]
     );
 }
 
@@ -125,7 +138,10 @@ fn a_window_length_between_whole_hours_or_days_is_rounded_as_omp_rounds_it() {
 fn a_window_shorter_than_half_an_hour_is_named_one_hour_as_omp_names_it() {
     let facts = mapped(&answer(chatgpt(), window(1, 20), Value::Null));
 
-    assert_eq!(keys(facts), vec!["quota.1h".to_string()]);
+    assert_eq!(
+        keys(facts),
+        vec!["quota.plan".to_string(), "quota.1h".to_string()]
+    );
 }
 
 #[test]
@@ -134,7 +150,11 @@ fn the_secondary_window_from_codex_is_a_quota_too() {
 
     assert_eq!(
         keys(facts),
-        vec!["quota.5h".to_string(), "quota.7d".to_string()]
+        vec![
+            "quota.plan".to_string(),
+            "quota.5h".to_string(),
+            "quota.7d".to_string()
+        ]
     );
 }
 
@@ -146,10 +166,13 @@ fn a_quota_codex_gives_no_reset_time_for_has_none() {
 
     assert_eq!(
         facts,
-        Ok(vec![fact(
-            "quota.5h",
-            numbers(&[("duration_ms", 18_000_000.0), ("used_percent", 5.0)])
-        )])
+        Ok(vec![
+            plan(),
+            fact(
+                "quota.5h",
+                numbers(&[("duration_ms", 18_000_000.0), ("used_percent", 5.0)])
+            )
+        ])
     );
 }
 
@@ -162,9 +185,19 @@ fn a_window_codex_gives_no_length_for_is_named_by_its_place_as_omp_names_it() {
 
     assert_eq!(
         facts,
-        Ok(vec![fact(
-            "quota.secondary",
-            numbers(&[("resets_at_ms", 1_765_674_000_000.0), ("used_percent", 5.0)])
-        )])
+        Ok(vec![
+            plan(),
+            fact(
+                "quota.secondary",
+                numbers(&[("resets_at_ms", 1_765_674_000_000.0), ("used_percent", 5.0)])
+            )
+        ])
     );
+}
+
+#[test]
+fn the_plan_of_the_account_is_the_plan_codex_names() {
+    let facts = mapped(&answer(chatgpt(), Value::Null, Value::Null));
+
+    assert_eq!(facts, Ok(vec![plan()]));
 }

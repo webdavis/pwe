@@ -178,6 +178,19 @@ fn list_fetching_remote_takes_the_flag_before_or_after_the_output_format() {
 }
 
 #[test]
+fn list_fetching_remote_without_an_output_format_is_the_usage_failure_list_is() {
+    let gatherer = finding(vec![branch()], &[]);
+    let history = history_of(Ok(vec![]));
+    let sut = env_command(&gatherer, &history, &now);
+
+    for words in [["list", "--fetch-remote"], ["list", "-r"]] {
+        let answer = sut.run(&words);
+
+        assert_eq!(answer, sut.run(&["list"]), "{words:?}");
+    }
+}
+
+#[test]
 fn list_prints_each_failure_as_its_message_and_as_an_error_line_and_exits_1() {
     let gatherer = finding(vec![], &["git: not found", "gh: no token"]);
     let history = history_of(Ok(vec![]));

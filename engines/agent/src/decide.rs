@@ -17,6 +17,14 @@ pub struct Session {
     pub missed: Vec<Missed>,
     pub cut_off: Option<CutOff>,
     pub heard: SystemTime,
+    pub process: Process,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Process {
+    Unreported,
+    Running,
+    Gone { since: SystemTime },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,8 +59,17 @@ fn state(session: &Session) -> (State, SystemTime) {
     if session.ended {
         return (State::Ended, session.heard);
     }
+    if let Process::Gone { since } = session.process {
+        return (State::Ended, since);
+    }
     if let Some(cut_off) = &session.cut_off {
         return (unknown(&cut_off.reason), cut_off.since);
+    }
+    if session.process == Process::Unreported {
+        return (
+            unknown("its harness did not say which process runs it"),
+            session.heard,
+        );
     }
     let said_at = session.said.as_ref().map(|said| said.at);
     let missed = session

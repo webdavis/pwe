@@ -1,5 +1,5 @@
 use super::list;
-use crate::{Said, Session, State};
+use crate::{Process, Said, Session, State};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -26,6 +26,7 @@ fn session(name: &str, state: Option<State>, since: SystemTime) -> Session {
         missed: vec![],
         cut_off: None,
         heard: since,
+        process: Process::Running,
     }
 }
 
@@ -35,6 +36,19 @@ fn a_session_that_ended_is_left_out() {
         Session {
             ended: true,
             ..session("ended", Some(State::Working), ago(1))
+        },
+        session("live", Some(State::Working), ago(1)),
+    ]);
+    let sessions: Vec<_> = agents.iter().map(|agent| &agent.session).collect();
+    assert_eq!(sessions, ["live"]);
+}
+
+#[test]
+fn a_session_whose_harness_process_is_gone_is_left_out() {
+    let agents = list(vec![
+        Session {
+            process: Process::Gone { since: ago(1) },
+            ..session("gone", Some(State::Working), ago(1))
         },
         session("live", Some(State::Working), ago(1)),
     ]);

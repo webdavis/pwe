@@ -9,10 +9,12 @@ const contract = readFileSync(new URL("../../../../../contract/omp-events.jsonl"
   .split("\n")
   .map((line) => JSON.parse(line) as Record<string, unknown>);
 
-const main: OmpSession = { id: "01a2", folder: "/work", agent: { kind: "main", id: "Main" } };
+const process = { pid: 4242, started: "Fri Dec 18 07:30:51 2026" };
+const main: OmpSession = { id: "01a2", folder: "/work", agent: { kind: "main", id: "Main" }, process };
 const subagent: OmpSession = {
   id: "01b7",
   folder: "/work",
+  process,
   agent: { kind: "sub", id: "EnvFixes" },
   parentSessionFile: "/sessions/-work/2026-12-14T01-03-22-562Z_01a2.jsonl",
 };

@@ -4,3 +4,8 @@ use super::meter;
 fn a_whole_step_is_drawn_as_whole_cells_of_line() {
     assert_eq!(meter(50.0), ("━━━".to_string(), "━━━".to_string()));
 }
+
+#[test]
+fn an_odd_step_ends_the_active_run_with_a_half_line() {
+    assert_eq!(meter(62.0), ("━━━╸".to_string(), "━━".to_string()));
+}

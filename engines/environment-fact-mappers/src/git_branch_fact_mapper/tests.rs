@@ -1,5 +1,11 @@
 use super::GitBranchEnvironmentFactMapper;
-use environment::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Subject};
+use environment::{
+    CommandRunner, EnvironmentFact, EnvironmentFactMapper, EnvironmentInspector,
+    ExternalEnvironmentInspector, FactIdentity, FactValue, FailureKind, InspectionFailure,
+    SourceFailure, Subject,
+};
+use std::cell::Cell;
+use std::io;
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -13,7 +19,9 @@ fn folder() -> Subject {
 }
 
 fn make_sut() -> GitBranchEnvironmentFactMapper {
-    GitBranchEnvironmentFactMapper { subject: folder() }
+    GitBranchEnvironmentFactMapper {
+        subject: Some(folder()),
+    }
 }
 
 #[test]
@@ -48,4 +56,39 @@ fn the_fact_it_names_is_the_branch_of_its_subject() {
             key: "git.branch".to_string(),
         })
     );
+}
+
+struct RunnerSpy {
+    ran: Cell<u32>,
+}
+
+impl CommandRunner for RunnerSpy {
+    fn run(&self, _words: &[&str]) -> Result<String, SourceFailure> {
+        self.ran.set(self.ran.get() + 1);
+        Ok("main\n".to_string())
+    }
+}
+
+#[test]
+fn a_current_folder_pwe_cannot_tell_is_a_failure_saying_why_and_runs_no_git() {
+    let runner = RunnerSpy { ran: Cell::new(0) };
+    let why = io::Error::other("no such file or directory");
+    let (client, mapper) = GitBranchEnvironmentFactMapper::with_client(&runner, Err(&why));
+
+    let inspection = ExternalEnvironmentInspector {
+        client,
+        mapper,
+        current_time: &now,
+    }
+    .inspect();
+
+    assert_eq!(
+        inspection,
+        Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unavailable,
+            message: "cannot tell the current folder: no such file or directory".to_string(),
+        })
+    );
+    assert_eq!(runner.ran.get(), 0);
 }

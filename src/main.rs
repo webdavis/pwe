@@ -65,9 +65,7 @@ fn main() -> ExitCode {
         interval_trigger: &|interval| Box::new(IntervalTrigger { interval }),
         pwe: std::env::current_exe(),
         home: std::env::home_dir(),
-        folder: std::env::current_dir()
-            .map(|folder| folder.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+        folder: std::env::current_dir(),
         xdg_state_home: std::env::var_os("XDG_STATE_HOME"),
         rex_block: std::env::var_os("REX_BLOCK"),
         rex_bin_dir: std::env::var_os("REX_BIN_DIR"),

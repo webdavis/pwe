@@ -1,37 +1,36 @@
+mod client;
 #[cfg(test)]
 mod tests;
 
+pub use client::GitBranchClient;
 use environment::{
-    CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
-    FactValue, InspectionFailure, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue,
+    InspectionFailure, Subject,
 };
+use std::io;
+use std::path::Path;
 use std::time::SystemTime;
 
-const COMMAND: &[&str] = &["git", "branch", "--show-current"];
-
 pub struct GitBranchEnvironmentFactMapper {
-    pub subject: Subject,
+    pub subject: Option<Subject>,
 }
 
 impl GitBranchEnvironmentFactMapper {
-    pub fn with_client(
-        runner: &dyn CommandRunner,
-        subject: Subject,
-    ) -> (CommandEnvironmentClient<'_>, Self) {
-        (
-            CommandEnvironmentClient {
-                runner,
-                command: COMMAND,
-            },
-            Self { subject },
-        )
+    pub fn with_client<'a>(
+        runner: &'a dyn CommandRunner,
+        folder: Result<&'a Path, &'a io::Error>,
+    ) -> (GitBranchClient<'a>, Self) {
+        let subject = folder.ok().map(|folder| Subject::Folder {
+            path: folder.to_string_lossy().into_owned(),
+        });
+        (GitBranchClient { runner, folder }, Self { subject })
     }
 }
 
 impl EnvironmentFactMapper for GitBranchEnvironmentFactMapper {
     fn sole_identity(&self) -> Option<FactIdentity> {
-        Some(FactIdentity {
-            subject: self.subject.clone(),
+        self.subject.clone().map(|subject| FactIdentity {
+            subject,
             key: "git.branch".to_string(),
         })
     }

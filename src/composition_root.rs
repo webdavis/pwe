@@ -25,7 +25,7 @@ use environment::{
     CommandConversation, CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper,
     EnvironmentHistory, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
     LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector,
-    SessionJournalEnvironmentClient, Subject,
+    SessionJournalEnvironmentClient,
 };
 use environment_fact_mappers::{
     codex_usage_fact_mapper::CodexUsageEnvironmentFactMapper,
@@ -73,7 +73,7 @@ pub struct CompositionRoot<'a> {
     pub interval_trigger: &'a StartIntervalTrigger<'a>,
     pub pwe: std::io::Result<PathBuf>,
     pub home: Option<PathBuf>,
-    pub folder: String,
+    pub folder: std::io::Result<PathBuf>,
     pub xdg_state_home: Option<OsString>,
     pub rex_block: Option<OsString>,
     pub rex_bin_dir: Option<OsString>,
@@ -85,12 +85,8 @@ impl CompositionRoot<'_> {
         let runner: &dyn CommandRunner = self.runner;
         let current_time: &dyn Fn() -> SystemTime = self.current_time;
         let home = self.home.as_deref();
-        let (branch_client, branch_mapper) = GitBranchEnvironmentFactMapper::with_client(
-            runner,
-            Subject::Folder {
-                path: self.folder.clone(),
-            },
-        );
+        let (branch_client, branch_mapper) =
+            GitBranchEnvironmentFactMapper::with_client(runner, self.folder.as_deref());
         let branch = ExternalEnvironmentInspector {
             client: &branch_client,
             mapper: &branch_mapper,

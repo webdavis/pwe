@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use service::Trigger;
 use std::time::Duration;
 

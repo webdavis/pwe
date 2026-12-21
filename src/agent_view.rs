@@ -81,7 +81,14 @@ fn table(rows: &[[String; COLUMNS]]) -> String {
 }
 
 fn state_word(state: Option<&State>) -> &'static str {
-    state.map_or("unknown", State::word)
+    match state {
+        Some(State::Idle) => "idle",
+        Some(State::Done) => "done",
+        Some(State::Working) => "working",
+        Some(State::Blocked { .. }) => "blocked",
+        Some(State::Error { .. }) => "error",
+        None => "unknown",
+    }
 }
 
 fn age(now: SystemTime, since: SystemTime) -> String {

@@ -40,16 +40,23 @@ fn encode_agent(agent: &Agent) -> String {
                 .as_ref()
                 .map(|folder| text(&folder.to_string_lossy())),
         ),
-        (
-            "state",
-            agent.state.as_ref().map(|state| text(state.word())),
-        ),
+        ("state", agent.state.as_ref().map(|state| text(word(state)))),
         ("since_ms", Some(to_milliseconds(agent.since).to_string())),
         ("name", agent.name.as_deref().map(text)),
         ("parent", agent.parent.as_deref().map(text)),
         ("wait", wait),
         ("error", error),
     ])
+}
+
+fn word(state: &State) -> &'static str {
+    match state {
+        State::Idle => "idle",
+        State::Done => "done",
+        State::Working => "working",
+        State::Blocked { .. } => "blocked",
+        State::Error { .. } => "error",
+    }
 }
 
 fn object(fields: &[(&str, Option<String>)]) -> String {

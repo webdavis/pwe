@@ -283,6 +283,14 @@ impl CompositionRoot<'_> {
             current_time,
         };
         let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
+        let github = FactGathererRefreshedDecorator {
+            gatherer: &github,
+            refreshed: FactIdentity {
+                subject: Subject::Machine,
+                key: "github.refreshed".to_string(),
+            },
+            current_time,
+        };
         let github = FactGathererRecordDecorator {
             gatherer: &github,
             record: &remembered,

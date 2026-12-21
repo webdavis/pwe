@@ -2,7 +2,9 @@
 mod tests;
 
 use crate::severity::{Severity, severity};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
+
+const STALE_AFTER: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Window {
@@ -15,6 +17,7 @@ pub struct Window {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Freshness {
     Fresh,
+    Stale { age: Duration },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,9 +26,13 @@ pub struct Reading {
     pub freshness: Freshness,
 }
 
-pub fn reading(window: &Window, _now: SystemTime) -> Reading {
+pub fn reading(window: &Window, now: SystemTime) -> Reading {
+    let age = now.duration_since(window.read).unwrap_or_default();
     Reading {
         severity: severity(window.used_percent),
-        freshness: Freshness::Fresh,
+        freshness: match age > STALE_AFTER {
+            true => Freshness::Stale { age },
+            false => Freshness::Fresh,
+        },
     }
 }

@@ -42,3 +42,17 @@ fn a_window_used_at_95_percent_or_more_is_critical() {
 
     assert_eq!(reading.severity, Severity::Critical);
 }
+
+#[test]
+fn a_window_not_read_for_more_than_a_quarter_of_an_hour_is_stale_with_its_age() {
+    let read = now() - 15 * MINUTE - Duration::from_secs(1);
+
+    let reading = reading(&window(54.0, read), now());
+
+    assert_eq!(
+        reading.freshness,
+        Freshness::Stale {
+            age: 15 * MINUTE + Duration::from_secs(1)
+        }
+    );
+}

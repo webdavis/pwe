@@ -1,6 +1,7 @@
 use super::AgentCommand;
 use crate::command::{Answer, Command};
 use agent::{Agent, State};
+use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -175,5 +176,37 @@ fn history_of_a_session_nothing_reported_has_no_rows_and_says_so() {
             error: "pwe: no reports from session 01c3\n".to_string(),
             exit_code: 1,
         }
+    );
+}
+
+#[test]
+fn history_hands_on_the_times_it_is_given_to_start_from_and_stop_at() {
+    let asked = Cell::new(None);
+    let history = |_: &str, since: SystemTime, until: SystemTime| {
+        asked.set(Some((since, until)));
+        one_agent()
+    };
+    let agents = AgentCommand {
+        list: &one_agent,
+        history: &history,
+        current_time: &two_hours_in,
+        home: None,
+    };
+
+    agents.run(&[
+        "history",
+        "01a2",
+        "--since",
+        "1970-01-01T00:10:00Z",
+        "--until",
+        "1h",
+    ]);
+
+    assert_eq!(
+        asked.get(),
+        Some((
+            SystemTime::UNIX_EPOCH + Duration::from_secs(600),
+            SystemTime::UNIX_EPOCH + Duration::from_secs(3_600)
+        ))
     );
 }

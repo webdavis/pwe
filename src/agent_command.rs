@@ -4,6 +4,7 @@ mod tests;
 use crate::agent_json::{agent_history_json, agent_json};
 use crate::agent_view::{agent_history_view, agent_view};
 use crate::command::{Answer, Command};
+use crate::history_flags::history_flags;
 use crate::printable::printable;
 use agent::Agent;
 use std::path::Path;
@@ -12,9 +13,9 @@ use std::time::SystemTime;
 const USAGE: &str = "  pwe agent list       List the coding agents running on this machine
   pwe agent list --output json
                        Print the coding agents as JSON
-  pwe agent history <session>
+  pwe agent history <session> [--since <time>] [--until <time>]
                        Tell how one agent's state changed, oldest first
-  pwe agent history <session> --output json
+  pwe agent history <session> [--since <time>] [--until <time>] --output json
                        Print how one agent's state changed as JSON
 ";
 
@@ -54,18 +55,17 @@ impl Command for AgentCommand<'_> {
                 let output = format!("{}\n", agent_json(&agents, &failures));
                 Some(answer(output, &failures))
             }
-            ["history", session, format @ ..] => {
-                let json = match format {
-                    [] => false,
-                    ["--output", "json"] => true,
-                    _ => return None,
-                };
+            ["history", session, flags @ ..] => {
                 let now = (self.current_time)();
-                let (story, mut failures) = (self.history)(session, SystemTime::UNIX_EPOCH, now);
+                let read = match history_flags("agent history", flags, now)? {
+                    Ok(read) => read,
+                    Err(usage) => return Some(usage),
+                };
+                let (story, mut failures) = (self.history)(session, read.since, read.until);
                 if story.is_empty() {
                     failures.push(format!("no reports from session {session}"));
                 }
-                let output = if json {
+                let output = if read.json {
                     format!("{}\n", agent_history_json(session, &story, &failures))
                 } else {
                     agent_history_view(&story, now)

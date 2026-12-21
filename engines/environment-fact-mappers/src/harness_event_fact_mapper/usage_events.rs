@@ -1,13 +1,17 @@
 #[cfg(test)]
 mod tests;
 
-use super::Event;
+use super::{Event, Unusable};
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, String> {
-    let unreadable = || "unreadable usage report".to_string();
+pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
+    let unreadable = || Unusable {
+        kind: "unreadable_usage",
+        detail: "unreadable usage report".to_string(),
+        about_usage: true,
+    };
     let subject = Subject::Account {
         provider: event.text("provider").ok_or_else(unreadable)?.to_string(),
         account: event.text("account").ok_or_else(unreadable)?.to_string(),

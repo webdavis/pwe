@@ -88,3 +88,18 @@ fn no_folder_to_watch_is_a_failure() {
 
     assert_eq!(failure.as_deref(), Some("no folder to watch"));
 }
+
+#[test]
+fn stays_quiet_while_nothing_in_its_folder_changes() {
+    let folder = folder("quiet");
+    let sut = FileChangeTrigger::watching(Some(&folder)).unwrap();
+    let (answered, answer) = channel();
+    std::thread::spawn(move || {
+        let _ = answered.send(sut.fired());
+    });
+
+    let fired = answer.recv_timeout(Duration::from_millis(300)).is_ok();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert!(!fired);
+}

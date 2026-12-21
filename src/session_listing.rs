@@ -58,6 +58,19 @@ fn session_of(
             None
         }
     });
+    if let Some(hole) = find(facts, "journal.hole")
+        && let Some(first) = number_piece(hole, "first")
+        && let Some(last) = number_piece(hole, "last")
+    {
+        missed.push(Missed {
+            at: hole.observed,
+            reason: if first == last {
+                format!("report {first} was not received")
+            } else {
+                format!("reports {first} to {last} were not received")
+            },
+        });
+    }
     let cut_off = (!policy.allows(heard, now)).then(|| CutOff {
         since: heard,
         reason: "not heard from in too long".to_string(),
@@ -103,6 +116,16 @@ fn piece_of(facts: &[&SavedFact], key: &str, name: &str) -> Option<String> {
     match &find(facts, key)?.value {
         FactValue::Pieces(pieces) => match pieces.get(name)? {
             FactValue::Text(text) => Some(text.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn number_piece(fact: &SavedFact, name: &str) -> Option<u64> {
+    match &fact.value {
+        FactValue::Pieces(pieces) => match pieces.get(name)? {
+            FactValue::Number(number) => Some(*number as u64),
             _ => None,
         },
         _ => None,

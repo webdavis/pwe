@@ -258,3 +258,28 @@ fn an_account_omp_has_no_usage_for_because_the_provider_rejected_its_login_says_
         )]
     );
 }
+
+#[test]
+fn an_account_omp_disabled_is_a_failure_saying_why() {
+    let answer = with(
+        &answer(vec![]),
+        "disabledCredentials",
+        json!([{
+            "id": 4,
+            "provider": "anthropic",
+            "type": "oauth",
+            "cause": "refresh token rejected",
+            "email": "other@example.com"
+        }]),
+    );
+
+    let (_, failures) = mapped(&answer);
+
+    assert_eq!(
+        failures,
+        vec![failure(
+            FailureKind::Refused,
+            "omp usage --json: the anthropic account other@example.com is disabled: refresh token rejected"
+        )]
+    );
+}

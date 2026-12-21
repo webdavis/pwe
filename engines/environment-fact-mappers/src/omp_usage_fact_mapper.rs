@@ -49,24 +49,37 @@ fn read(answer: &str) -> Option<(Vec<EnvironmentFact>, Vec<InspectionFailure>)> 
         .iter()
         .map(report)
         .collect::<Option<_>>()?;
-    let failures = answer
-        .get("accountsWithoutUsage")
+    let without_usage = listed(&answer, "accountsWithoutUsage").map(|account| {
+        let rejected = account
+            .get("usageAuthRejected")
+            .and_then(Value::as_u64)
+            .map(|status| format!(": usage auth rejected ({status})"))
+            .unwrap_or_default();
+        Some(failure(
+            FailureKind::Unavailable,
+            &format!("no usage for {}{rejected}", named(account)?),
+        ))
+    });
+    let disabled = listed(&answer, "disabledCredentials").map(|account| {
+        Some(failure(
+            FailureKind::Refused,
+            &format!(
+                "{} is disabled: {}",
+                named(account)?,
+                account.get("cause")?.as_str()?
+            ),
+        ))
+    });
+    let failures = without_usage.chain(disabled).collect::<Option<_>>()?;
+    Some((reports.concat(), failures))
+}
+
+fn listed<'a>(answer: &'a Value, list: &str) -> impl Iterator<Item = &'a Value> {
+    answer
+        .get(list)
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .map(|account| {
-            let rejected = account
-                .get("usageAuthRejected")
-                .and_then(Value::as_u64)
-                .map(|status| format!(": usage auth rejected ({status})"))
-                .unwrap_or_default();
-            Some(failure(
-                FailureKind::Unavailable,
-                &format!("no usage for {}{rejected}", named(account)?),
-            ))
-        })
-        .collect::<Option<_>>()?;
-    Some((reports.concat(), failures))
 }
 
 fn named(account: &Value) -> Option<String> {

@@ -1,7 +1,7 @@
 use super::SessionJournalFactGatherer;
 use environment::{
-    EnvironmentFact, EnvironmentInspector, FactIdentity, FactValue, FailureKind, FileReader,
-    Inspection, InspectionFailure, SourceFailure, Subject,
+    EnvironmentFact, EnvironmentMemory, FactIdentity, FactValue, FailureKind, FileReader,
+    InspectionFailure, SourceFailure, Subject,
 };
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
@@ -27,6 +27,8 @@ impl FileReader for ReaderFake {
 #[derive(Default)]
 struct Record {
     facts: RefCell<Vec<EnvironmentFact>>,
+    unreadable: Option<InspectionFailure>,
+    asked: RefCell<Vec<FactIdentity>>,
 }
 
 impl Record {
@@ -35,11 +37,20 @@ impl Record {
     }
 }
 
-impl EnvironmentInspector for Record {
-    fn inspect(&self) -> Inspection {
-        Inspection {
-            facts: self.facts.borrow().clone(),
-            failures: vec![],
+impl EnvironmentMemory for Record {
+    fn recall(
+        &self,
+        identity: &FactIdentity,
+    ) -> Result<Option<EnvironmentFact>, InspectionFailure> {
+        self.asked.borrow_mut().push(identity.clone());
+        match &self.unreadable {
+            Some(failure) => Err(failure.clone()),
+            None => Ok(self
+                .facts
+                .borrow()
+                .iter()
+                .find(|fact| fact.identity == *identity)
+                .cloned()),
         }
     }
 }
@@ -275,13 +286,13 @@ fn gather_fails_and_reads_nothing_when_the_saved_position_cannot_be_read() {
     let reader = ReaderFake {
         content: RefCell::new(report(1, "session_start")),
     };
-    let saved = || Inspection {
-        facts: vec![],
-        failures: vec![InspectionFailure {
+    let saved = Record {
+        unreadable: Some(InspectionFailure {
             identity: None,
             kind: FailureKind::Unavailable,
             message: "saved facts: disk full".to_string(),
-        }],
+        }),
+        ..Record::default()
     };
     let sut = SessionJournalFactGatherer::new(
         &reader,
@@ -299,5 +310,32 @@ fn gather_fails_and_reads_nothing_when_the_saved_position_cannot_be_read() {
             .map(|failure| failure.to_string())
             .collect::<Vec<_>>(),
         vec!["saved facts: disk full"]
+    );
+}
+
+#[test]
+fn gather_asks_only_for_the_read_position_of_its_own_session() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = Record::default();
+    let sut = SessionJournalFactGatherer::new(
+        &reader,
+        PathBuf::from("/journal/omp-01a2.jsonl"),
+        &saved,
+        &now,
+    );
+
+    sut.gather();
+
+    assert_eq!(
+        *saved.asked.borrow(),
+        vec![FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        }]
     );
 }

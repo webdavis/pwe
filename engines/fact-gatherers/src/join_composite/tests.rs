@@ -58,3 +58,30 @@ fn gather_returns_the_saved_facts_joined_with_the_fresh_ones() {
         ]
     );
 }
+
+#[test]
+fn gather_returns_the_failures_of_both_the_saved_ones_first() {
+    let saved = GathererStub {
+        facts: vec![],
+        failing: vec!["saved facts: disk full"],
+    };
+    let fresh = GathererStub {
+        facts: vec![],
+        failing: vec!["omp-01a2.jsonl: permission denied"],
+    };
+    let sut = FactGathererJoinComposite {
+        saved: &saved,
+        fresh: &fresh,
+    };
+
+    let (_, failures) = sut.gather();
+
+    let messages: Vec<String> = failures.iter().map(|failure| failure.to_string()).collect();
+    assert_eq!(
+        messages,
+        [
+            "saved facts: disk full",
+            "omp-01a2.jsonl: permission denied"
+        ]
+    );
+}

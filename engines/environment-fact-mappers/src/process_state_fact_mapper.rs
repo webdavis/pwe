@@ -6,24 +6,27 @@ use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
     FactValue, InspectionFailure,
 };
+use std::cell::RefCell;
 use std::time::SystemTime;
 
+#[derive(Default)]
 pub struct ProcessStateEnvironmentFactMapper {
-    pub reported: Vec<(FactIdentity, u64, String)>,
+    reported: RefCell<Vec<(FactIdentity, u64, String)>>,
 }
 
 impl ProcessStateEnvironmentFactMapper {
-    pub fn with_client(
-        runner: &dyn CommandRunner,
-        reported: Vec<(FactIdentity, u64, String)>,
-    ) -> (CommandEnvironmentClient<'_>, Self) {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
         (
             CommandEnvironmentClient {
                 runner,
                 command: COMMAND,
             },
-            Self { reported },
+            Self::default(),
         )
+    }
+
+    pub fn check(&self, reported: Vec<(FactIdentity, u64, String)>) {
+        *self.reported.borrow_mut() = reported;
     }
 }
 
@@ -40,6 +43,7 @@ impl EnvironmentFactMapper for ProcessStateEnvironmentFactMapper {
         let running = processes(answer)?;
         Ok(self
             .reported
+            .borrow()
             .iter()
             .map(|(identity, pid, started)| EnvironmentFact {
                 identity: identity.clone(),

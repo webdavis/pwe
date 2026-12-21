@@ -30,8 +30,8 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
         if reported.is_empty() {
             return (vec![], failures);
         }
-        let (client, mapper) =
-            ProcessStateEnvironmentFactMapper::with_client(self.runner, reported);
+        let (client, mapper) = ProcessStateEnvironmentFactMapper::with_client(self.runner);
+        mapper.check(reported);
         let inspector = ExternalEnvironmentInspector {
             client: &client,
             mapper: &mapper,

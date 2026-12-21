@@ -50,8 +50,8 @@ impl ServiceStateFactGatherer<'_> {
         &self,
         process: (FactIdentity, u64, String),
     ) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        let (client, mapper) =
-            ProcessStateEnvironmentFactMapper::with_client(self.runner, vec![process]);
+        let (client, mapper) = ProcessStateEnvironmentFactMapper::with_client(self.runner);
+        mapper.check(vec![process]);
         let inspector = ExternalEnvironmentInspector {
             client: &client,
             mapper: &mapper,

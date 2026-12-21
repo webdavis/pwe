@@ -33,13 +33,12 @@ fn process_state(id: &str, state: &str, observed: SystemTime) -> EnvironmentFact
 #[test]
 fn a_process_with_the_same_id_and_start_is_running() {
     let observed = SystemTime::UNIX_EPOCH + Duration::from_secs(60);
-    let mapper = ProcessStateEnvironmentFactMapper {
-        reported: vec![(
-            process_state_of("01a2"),
-            4242,
-            "Fri Dec 18 07:30:51 2026".to_string(),
-        )],
-    };
+    let mapper = ProcessStateEnvironmentFactMapper::default();
+    mapper.check(vec![(
+        process_state_of("01a2"),
+        4242,
+        "Fri Dec 18 07:30:51 2026".to_string(),
+    )]);
 
     assert_eq!(
         mapper.map(LISTING, observed),
@@ -49,20 +48,19 @@ fn a_process_with_the_same_id_and_start_is_running() {
 
 #[test]
 fn a_process_with_a_different_start_or_no_such_id_is_gone() {
-    let mapper = ProcessStateEnvironmentFactMapper {
-        reported: vec![
-            (
-                process_state_of("01a2"),
-                4242,
-                "Thu Dec 17 09:00:00 2026".to_string(),
-            ),
-            (
-                process_state_of("01b7"),
-                5151,
-                "Fri Dec 18 07:30:51 2026".to_string(),
-            ),
-        ],
-    };
+    let mapper = ProcessStateEnvironmentFactMapper::default();
+    mapper.check(vec![
+        (
+            process_state_of("01a2"),
+            4242,
+            "Thu Dec 17 09:00:00 2026".to_string(),
+        ),
+        (
+            process_state_of("01b7"),
+            5151,
+            "Fri Dec 18 07:30:51 2026".to_string(),
+        ),
+    ]);
 
     assert_eq!(
         mapper.map(LISTING, SystemTime::UNIX_EPOCH),
@@ -75,13 +73,12 @@ fn a_process_with_a_different_start_or_no_such_id_is_gone() {
 
 #[test]
 fn an_answer_with_no_readable_line_is_one_failure_and_no_facts() {
-    let mapper = ProcessStateEnvironmentFactMapper {
-        reported: vec![(
-            process_state_of("01a2"),
-            4242,
-            "Fri Dec 18 07:30:51 2026".to_string(),
-        )],
-    };
+    let mapper = ProcessStateEnvironmentFactMapper::default();
+    mapper.check(vec![(
+        process_state_of("01a2"),
+        4242,
+        "Fri Dec 18 07:30:51 2026".to_string(),
+    )]);
 
     for answer in ["", "\n", "ps: broken\n"] {
         assert_eq!(

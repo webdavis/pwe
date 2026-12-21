@@ -139,3 +139,33 @@ fn statusbar_detail_width_sets_the_rows_width_and_the_detail_follows() {
     assert_eq!(lines[1..], ["Done", "   5m  ~/site  finished"], "{output}");
     assert!(output.ends_with('\n'), "{output:?}");
 }
+
+#[test]
+fn statusbar_detail_without_a_width_cuts_the_detail_to_the_rows_196_columns() {
+    let gatherer = GathererStub { failing: vec![] };
+    let one_done = || {
+        let mut agent = Agent::new(
+            "omp".to_string(),
+            "01a2".to_string(),
+            State::Done,
+            now() - Duration::from_secs(300),
+        );
+        agent.folder = Some(PathBuf::from(format!("/srv/{}", "deep/".repeat(50))));
+        (vec![agent], vec![])
+    };
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &one_done,
+        current_time: &now,
+        home: None,
+    };
+
+    let output = command
+        .run(&["--detail"])
+        .map(|answer| plain(&answer.output))
+        .unwrap_or_default();
+    let lines: Vec<&str> = output.lines().collect();
+
+    assert_eq!(lines[2].chars().count(), 196, "{output}");
+    assert!(lines[2].ends_with("…  finished"), "{output}");
+}

@@ -1817,3 +1817,23 @@ fn rex_session_start_outside_a_rex_block_prints_nothing() {
 
     assert_eq!(answer, Answer::success(String::new()));
 }
+
+#[test]
+fn service_run_logs_a_file_among_the_journals_not_named_for_a_session() {
+    let outside = Outside::new("service-unnamed-journal");
+    let notes = outside.state.clone().unwrap().join("pwe/journal/notes.txt");
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(notes.clone(), Ok(vec![]));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().join("\n");
+    assert!(
+        written.contains(&format!("{}: not named for a session", notes.display())),
+        "{written}"
+    );
+}

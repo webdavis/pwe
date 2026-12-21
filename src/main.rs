@@ -5,6 +5,7 @@ mod command;
 mod composition_root;
 mod env_command;
 mod failure_line;
+mod fallback_trigger_starter;
 mod file_change_trigger;
 mod interval_trigger;
 mod local_file_reader;

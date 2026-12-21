@@ -3,7 +3,10 @@ local detail = '"$0" statusbar --detail --width "$(tput cols)"; read -rsn1'
 local open
 
 local function is_shown(context, layer_id)
-  local view = rex.session.view({ session_id = context.session_id })
+  local view, failure = rex.session.view({ session_id = context.session_id })
+  if view == nil then
+    error(failure, 0)
+  end
   for _, window in ipairs(view.windows or {}) do
     for _, layer in ipairs(window.layers or {}) do
       if layer.layer_id == layer_id then

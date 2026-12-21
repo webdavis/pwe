@@ -5,6 +5,7 @@ local open_answer
 local open_failure
 local shown
 local viewed
+local view_failure
 local close_failure
 local bindings
 
@@ -23,6 +24,9 @@ rex = {
   session = {
     view = function(arguments)
       viewed = arguments.session_id
+      if view_failure then
+        return nil, view_failure
+      end
       local layers = { { layer_id = "layer:tiled", kind = "tiled" } }
       for layer_id in pairs(shown) do
         layers[#layers + 1] = { layer_id = layer_id, kind = "floating" }
@@ -54,6 +58,7 @@ local function load_with(options)
   closed = {}
   shown = {}
   viewed = nil
+  view_failure = nil
   bindings = {}
   open_failure = nil
   close_failure = nil
@@ -105,6 +110,13 @@ peek()
 expect("the peek whose layer closed by itself has nothing to close", #closed, 0)
 expect("the peek whose layer closed by itself opens again", #opened, 2)
 expect("the peek looks for its layer in the pressed session", viewed, "session:pressed")
+
+load_with({})
+peek()
+view_failure = "session_not_found: no such session"
+local looked, why = pcall(peek)
+expect("a failure to read the session's view is raised", looked, false)
+expect("the raised view failure is Rex's own words", why, "session_not_found: no such session")
 
 load_with({})
 open_answer, open_failure = nil, "conflict: the session has no windows"

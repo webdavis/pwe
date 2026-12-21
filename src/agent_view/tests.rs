@@ -192,6 +192,16 @@ fn an_agent_that_reported_a_state_pwe_does_not_know_shows_the_state() {
 }
 
 #[test]
+fn an_agent_with_a_report_that_could_not_be_used_shows_why() {
+    assert_eq!(
+        unknown_row(UnknownReason::ReportUnusable {
+            detail: "an event named retry".to_string()
+        }),
+        "unknown  1m  omp  /a  01a2  a report could not be used: an event named retry\n"
+    );
+}
+
+#[test]
 fn a_story_that_ended_shows_ended_with_its_age() {
     let story = [Agent::new(
         "omp".to_string(),

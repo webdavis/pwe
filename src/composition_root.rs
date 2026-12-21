@@ -13,9 +13,9 @@ use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, EnvironmentFact, EnvironmentFactMapper, EnvironmentMemory,
-    ExternalEnvironmentInspector, FactCachePolicy, FactIdentity, FactStore, FileReader,
-    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    CommandRunner, EnvironmentFactMapper, EnvironmentMemory, ExternalEnvironmentInspector,
+    FactCachePolicy, FactIdentity, FileReader, LocalEnvironmentInspector, SQLiteFactStore,
+    ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -28,9 +28,9 @@ use environment_fact_mappers::{
 };
 use fact_gatherers::{
     EnvironmentInspectorFactGathererAdapter, FactGatherer, FactGathererComposite,
-    FactGathererLogDecorator, FactGathererPerFileComposite, FactGathererRecordDecorator,
-    FactGathererStatusDecorator, FactGathererWithFallbackComposite, FailureLog,
-    FailureLogChangeDecorator,
+    FactGathererJoinComposite, FactGathererLogDecorator, FactGathererPerFileComposite,
+    FactGathererRecordDecorator, FactGathererStatusDecorator, FactGathererWithFallbackComposite,
+    FailureLog, FailureLogChangeDecorator,
 };
 use service::{EnvironmentMonitor, Trigger};
 use std::error::Error;
@@ -107,30 +107,51 @@ impl CompositionRoot<'_> {
             .as_deref()
             .map(|state| state.join("environment.sqlite"));
         let facts = SQLiteFactStore::at(saved.clone());
-        let list = || match FactStore::retrieve(&facts) {
-            Ok(saved) => {
-                let facts: Vec<EnvironmentFact> = saved
-                    .into_iter()
-                    .map(|saved| EnvironmentFact {
-                        identity: saved.identity,
-                        value: saved.value,
-                        observed: saved.observed,
-                        since: Some(saved.since),
-                    })
-                    .collect();
-                (agent::list(agent_fact_mappers::sessions(&facts)), vec![])
-            }
-            Err(failure) => (vec![], vec![failure.message]),
+        let remembered = LocalEnvironmentInspector {
+            store: &facts,
+            policy: FactCachePolicy::ONE_DAY,
+            current_time,
+        };
+        let every_saved = LocalEnvironmentInspector {
+            store: &facts,
+            policy: FactCachePolicy {
+                max_age: Duration::MAX,
+            },
+            current_time,
+        };
+        let saved_sessions = ScopedEnvironmentInspector {
+            inner: &every_saved,
+            scope: &|identity| HarnessEventEnvironmentFactMapper::reports(&identity.subject),
+        };
+        let saved_sessions = EnvironmentInspectorFactGathererAdapter {
+            inspector: &saved_sessions,
+        };
+        let session_journal =
+            |file: &Path| journal_gatherer(self.reader, &remembered, current_time, file);
+        let journals = FactGathererPerFileComposite::new(
+            self.reader,
+            state.as_deref().map(|state| state.join("journal")),
+            &session_journal,
+        );
+        let journals = FactGathererRecordDecorator {
+            gatherer: &journals,
+            record: &remembered,
+        };
+        let session_facts = FactGathererJoinComposite {
+            saved: &saved_sessions,
+            fresh: &journals,
+        };
+        let list = || {
+            let (facts, failures) = session_facts.gather();
+            (
+                agent::list(agent_fact_mappers::sessions(&facts)),
+                failures.iter().map(|failure| failure.to_string()).collect(),
+            )
         };
         let agents = AgentCommand {
             list: &list,
             current_time,
             home,
-        };
-        let remembered = LocalEnvironmentInspector {
-            store: &facts,
-            policy: FactCachePolicy::ONE_DAY,
-            current_time,
         };
         let names = |named: Option<FactIdentity>| {
             move |identity: &FactIdentity| named.as_ref() == Some(identity)

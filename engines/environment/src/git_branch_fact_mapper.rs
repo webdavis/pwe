@@ -1,28 +1,37 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{EnvironmentFact, FactIdentity, FactValue, Subject};
+use crate::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject};
 use std::time::SystemTime;
-
-pub const KEY: &str = "git.branch";
 
 pub const COMMAND: &[&str] = &["git", "branch", "--show-current"];
 
-pub fn map(
-    answer: &str,
-    subject: &Subject,
-    observed: SystemTime,
-) -> Result<Vec<EnvironmentFact>, String> {
-    let branch = answer.trim();
-    if branch.is_empty() {
-        return Ok(vec![]);
+pub struct GitBranchFactMapper {
+    pub subject: Subject,
+}
+
+impl EnvironmentFactMapper for GitBranchFactMapper {
+    fn names(&self) -> Option<FactIdentity> {
+        Some(FactIdentity {
+            subject: self.subject.clone(),
+            key: "git.branch".to_string(),
+        })
     }
-    Ok(vec![EnvironmentFact {
-        identity: FactIdentity {
-            subject: subject.clone(),
-            key: KEY.to_string(),
-        },
-        value: FactValue::Text(branch.to_string()),
-        observed,
-    }])
+
+    fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
+        let branch = answer.trim();
+        Inspection {
+            facts: self
+                .names()
+                .filter(|_| !branch.is_empty())
+                .map(|identity| EnvironmentFact {
+                    identity,
+                    value: FactValue::Text(branch.to_string()),
+                    observed,
+                })
+                .into_iter()
+                .collect(),
+            failures: vec![],
+        }
+    }
 }

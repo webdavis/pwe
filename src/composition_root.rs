@@ -11,6 +11,7 @@ use environment::{
     Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
     ExternalEnvironmentInspector, FactCachePolicy, FallbackEnvironmentInspector,
     LocalEnvironmentInspector, SavingEnvironmentInspector, Subject, git_branch_fact_mapper,
+    git_branch_fact_mapper::GitBranchFactMapper,
 };
 use std::path::PathBuf;
 use std::time::Duration;
@@ -37,13 +38,14 @@ impl CompositionRoot<'_> {
             runner,
             command: git_branch_fact_mapper::COMMAND,
         };
-        let branch = ExternalEnvironmentInspector {
-            client: &branch_client,
+        let branch_mapper = GitBranchFactMapper {
             subject: Subject::Folder {
                 path: self.folder.clone(),
             },
-            key: git_branch_fact_mapper::KEY,
-            map: git_branch_fact_mapper::map,
+        };
+        let branch = ExternalEnvironmentInspector {
+            client: &branch_client,
+            mapper: &branch_mapper,
             clock: self.clock,
         };
         let environment = CompositeEnvironmentInspector {

@@ -91,10 +91,12 @@ impl EnvironmentMemory for LocalEnvironmentInspector<'_> {
         &self,
         identity: &FactIdentity,
     ) -> Result<Option<EnvironmentFact>, InspectionFailure> {
+        let now = (self.current_time)();
         Ok(self
             .store
             .retrieve_newest(identity)
             .unwrap_or_default()
+            .filter(|saved| self.policy.allows(saved.observed, now))
             .map(held))
     }
 }

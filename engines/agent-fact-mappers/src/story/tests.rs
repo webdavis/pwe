@@ -1,0 +1,50 @@
+use super::story;
+use agent::{Agent, State};
+use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
+use std::time::{Duration, SystemTime};
+
+fn at(second: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(second)
+}
+
+fn held(key: &str, value: FactValue, since: SystemTime) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: key.to_string(),
+        },
+        value,
+        observed: since,
+        since: Some(since),
+    }
+}
+
+fn text(key: &str, value: &str, since: SystemTime) -> EnvironmentFact {
+    held(key, FactValue::Text(value.to_string()), since)
+}
+
+fn started(since: SystemTime) -> Vec<EnvironmentFact> {
+    vec![
+        text("session.state", "live", since),
+        held(
+            "session.process",
+            FactValue::Pieces([("pid".to_string(), FactValue::Number(4242.0))].into()),
+            since,
+        ),
+    ]
+}
+
+fn entry(state: State, since: SystemTime) -> Agent {
+    Agent::new("omp".to_string(), "01a2".to_string(), state, since)
+}
+
+#[test]
+fn one_state_said_is_a_story_of_one_entry_from_when_it_began() {
+    let mut facts = started(at(10));
+    facts.push(text("agent.state", "working", at(10)));
+
+    assert_eq!(story(&facts, "01a2"), [entry(State::Working, at(10))]);
+}

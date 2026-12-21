@@ -450,3 +450,34 @@ fn service_run_started_again_reads_a_journal_from_where_the_last_run_stopped() {
         vec![0, only_01a2.len() as u64]
     );
 }
+
+#[test]
+fn agent_list_shows_an_agent_as_unknown_with_the_reason_after_reports_went_missing() {
+    let outside = Outside::new("agent-reports-missing");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let reports = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work"}"#,
+        "\n",
+        r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"agent_start"}"#,
+        "\n",
+        r#"{"version":1,"sequence":5,"at_ms":1765670402000,"harness":"omp","#,
+        r#""session":"01a2","event":"tool_execution_start","call":"toolu_1","tool":"bash"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01a2.jsonl"), Ok(reports.into()));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["agent", "list"]).output;
+
+    assert!(
+        listed.contains("unknown") && listed.contains("reports 3 to 4 were not received"),
+        "{listed}"
+    );
+}

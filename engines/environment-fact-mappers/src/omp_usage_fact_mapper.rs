@@ -62,15 +62,19 @@ fn read(answer: &str) -> Option<(Vec<EnvironmentFact>, Vec<InspectionFailure>)> 
                 .unwrap_or_default();
             Some(failure(
                 FailureKind::Unavailable,
-                &format!(
-                    "no usage for the {} account {}{rejected}",
-                    account.get("provider")?.as_str()?,
-                    account.get("email")?.as_str()?
-                ),
+                &format!("no usage for {}{rejected}", named(account)?),
             ))
         })
         .collect::<Option<_>>()?;
     Some((reports.concat(), failures))
+}
+
+fn named(account: &Value) -> Option<String> {
+    Some(format!(
+        "the {} account {}",
+        account.get("provider")?.as_str()?,
+        account.get("email")?.as_str()?
+    ))
 }
 
 fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {

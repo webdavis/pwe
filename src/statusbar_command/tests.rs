@@ -65,3 +65,22 @@ fn statusbar_width_sets_the_rows_width() {
 
     assert_eq!(output, Some(format!(" {}  Swap ? \n", "─".repeat(28))));
 }
+
+#[test]
+fn statusbar_says_nothing_about_failed_sources_and_exits_0() {
+    let gatherer = GathererStub {
+        failing: vec!["machine.memory: memory_pressure: not installed".to_string()],
+    };
+    let agents_failing = || (vec![], vec!["saved facts: disk full".to_string()]);
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &agents_failing,
+        current_time: &now,
+    };
+
+    let answer = command
+        .run(&[])
+        .map(|answer| (answer.error, answer.exit_code));
+
+    assert_eq!(answer, Some((String::new(), 0)));
+}

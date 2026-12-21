@@ -20,7 +20,7 @@ impl ClipboardReader for AppKitClipboardReader {
             image: holds(ns_string!("public.image")),
             plain_text: holds(ns_string!("public.plain-text")),
             rich_text: holds(ns_string!("public.rtf")),
-            file: false,
+            file: holds(ns_string!("public.file-url")),
         })
     }
 }

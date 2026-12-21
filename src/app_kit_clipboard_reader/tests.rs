@@ -84,3 +84,14 @@ fn a_pasteboard_holding_rtf_holds_rich_text() {
 
     assert!(held.rich_text);
 }
+
+#[test]
+fn a_pasteboard_holding_a_file_url_holds_a_file() {
+    let pasteboard = PrivatePasteboard::holding(&["public.file-url"]);
+
+    let held = AppKitClipboardReader
+        .held(Some(&pasteboard.name()))
+        .unwrap();
+
+    assert!(held.file);
+}

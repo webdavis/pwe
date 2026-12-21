@@ -71,6 +71,14 @@ fn session_of(
             },
         });
     }
+    if let Some(unusable) = find(facts, "journal.unusable_report")
+        && let Some(detail) = piece_of(facts, "journal.unusable_report", "detail")
+    {
+        missed.push(Missed {
+            at: unusable.observed,
+            reason: format!("a report could not be used: {detail}"),
+        });
+    }
     let cut_off = (!policy.allows(heard, now)).then(|| CutOff {
         since: heard,
         reason: "not heard from in too long".to_string(),

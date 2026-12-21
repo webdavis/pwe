@@ -21,6 +21,7 @@ const EVENTS = [
 
 export class OmpEventObserver {
   private reported: Promise<void> = Promise.resolve();
+  private started: Promise<HarnessProcess> | undefined;
 
   constructor(
     private readonly reporter: HarnessEventReporter,
@@ -47,7 +48,7 @@ export class OmpEventObserver {
     let process: HarnessProcess | undefined;
     let failure: unknown;
     try {
-      process = await this.process();
+      process = await (this.started ??= this.process());
     } catch (error) {
       failure = error;
     }

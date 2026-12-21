@@ -1,4 +1,4 @@
-use crate::process_to_check;
+use crate::{process_to_check, running};
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::collections::BTreeMap;
 use std::time::SystemTime;
@@ -50,4 +50,17 @@ fn a_kept_process_that_cannot_be_understood_gives_nothing_to_check() {
     ] {
         assert_eq!(process_to_check(&kept(value)), None);
     }
+}
+
+#[test]
+fn the_service_runs_when_its_checked_process_state_says_running() {
+    let checked = |state: &str| EnvironmentFact {
+        identity: machine("service.process_state"),
+        value: FactValue::Text(state.to_string()),
+        observed: SystemTime::UNIX_EPOCH,
+        since: None,
+    };
+
+    assert!(running(&[checked("running")]));
+    assert!(!running(&[checked("gone")]));
 }

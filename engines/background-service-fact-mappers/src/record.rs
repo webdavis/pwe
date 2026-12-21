@@ -21,3 +21,11 @@ pub fn process_to_check(kept: &EnvironmentFact) -> Option<(FactIdentity, u64, St
         started.clone(),
     ))
 }
+
+pub fn running(checked: &[EnvironmentFact]) -> bool {
+    checked.iter().any(|fact| {
+        fact.identity.subject == Subject::Machine
+            && fact.identity.key == "service.process_state"
+            && matches!(&fact.value, FactValue::Text(state) if state == "running")
+    })
+}

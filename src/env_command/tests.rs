@@ -61,12 +61,12 @@ fn finding(facts: Vec<EnvironmentFact>, failures: &[&str]) -> GathererStub {
 }
 
 fn env_command<'a>(
-    gatherer: &'a GathererStub,
+    list: &'a GathererStub,
     history: &'a HistorySpy,
     current_time: &'a dyn Fn() -> SystemTime,
 ) -> EnvCommand<'a> {
     EnvCommand {
-        gatherer,
+        list,
         history,
         current_time,
     }

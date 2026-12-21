@@ -1,0 +1,47 @@
+import type { EnvironmentFact, FactValue, Inspection, InspectionFailure, Subject } from "./inspection.ts";
+
+type Json = Record<string, unknown>;
+
+export function decodeInspection(text: string): Inspection {
+  let answer: Json;
+  try {
+    answer = JSON.parse(text) as Json;
+  } catch (error) {
+    return refused(`pwe's answer is not JSON: ${(error as Error).message}`);
+  }
+  try {
+    if (answer.version !== 1) return refused(`pwe answered in version ${answer.version}; only version 1 is read`);
+    return { facts: (answer.facts as Json[]).map(factOf), failures: (answer.failures as Json[]).map(failureOf) };
+  } catch (error) {
+    return refused(`pwe's answer is not readable: ${(error as Error).message}`);
+  }
+}
+
+function refused(message: string): Inspection {
+  return { facts: [], failures: [{ message }] };
+}
+
+function factOf(fact: Json): EnvironmentFact {
+  return {
+    subject: subjectOf(fact.subject as Json),
+    key: fact.key as string,
+    value: fact.value as FactValue,
+    observedMs: fact.observed_ms as number,
+  };
+}
+
+function failureOf(failure: Json): InspectionFailure {
+  if (failure.subject === undefined) return { message: failure.message as string };
+  return {
+    subject: subjectOf(failure.subject as Json),
+    key: failure.key as string,
+    message: failure.message as string,
+  };
+}
+
+function subjectOf(subject: Json): Subject {
+  if (subject.type === "session")
+    return { type: "session", harness: subject.harness as string, session: subject.session as string };
+  if (subject.type === "folder") return { type: "folder", path: subject.path as string };
+  return { type: "unknown", name: String(subject.type) };
+}

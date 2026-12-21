@@ -7,6 +7,11 @@ pub trait FactStore {
         &self,
         changes: &dyn Fn(Vec<SavedFact>) -> Vec<FactChange>,
     ) -> Result<(), SourceFailure>;
+    fn retrieve_between(
+        &self,
+        since: SystemTime,
+        until: SystemTime,
+    ) -> Result<Vec<SavedFact>, SourceFailure>;
 }
 
 pub trait FactHistory {

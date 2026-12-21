@@ -367,3 +367,17 @@ fn usage_omp_names_no_account_for_is_a_failure_beside_the_usage_of_the_others() 
         )
     );
 }
+
+#[test]
+fn the_saved_example_answer_maps_to_the_saved_example_facts_and_failures() {
+    let (facts, failures) = mapped(include_str!("../../../../contract/omp-usage-answer.json"));
+
+    let failures: Vec<Box<dyn std::error::Error>> = failures
+        .into_iter()
+        .map(|failure| Box::new(failure) as Box<dyn std::error::Error>)
+        .collect();
+    assert_eq!(
+        format!("{}\n", environment_json::encode(&facts, &failures)),
+        include_str!("../../../../contract/omp-usage-answer-facts.json")
+    );
+}

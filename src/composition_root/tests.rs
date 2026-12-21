@@ -1,7 +1,7 @@
 use super::CompositionRoot;
 use crate::command::Answer;
 use environment::{CommandRunner, FailureKind, FileReader, InspectionFailure, SourceFailure};
-use service::{Pause, WatchLog};
+use service::{InspectionFailureLog, InspectionTrigger};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -64,7 +64,7 @@ struct LogSpy {
     written: Mutex<Vec<String>>,
 }
 
-impl WatchLog for LogSpy {
+impl InspectionFailureLog for LogSpy {
     fn record(&self, failures: &[InspectionFailure]) {
         self.written
             .lock()
@@ -75,7 +75,7 @@ impl WatchLog for LogSpy {
 
 struct TriggerThatNeverFires;
 
-impl Pause for TriggerThatNeverFires {
+impl InspectionTrigger for TriggerThatNeverFires {
     fn wait(&self) -> bool {
         false
     }
@@ -113,7 +113,7 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
-            interval_pause: &|_| Box::new(TriggerThatNeverFires),
+            interval_trigger: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
             home: None,
             folder: "/work".to_string(),
@@ -320,7 +320,7 @@ impl Outside {
             reader: &self.reader,
             current_time: &now,
             log: &self.log,
-            interval_pause: &|_| Box::new(TriggerThatNeverFires),
+            interval_trigger: &|_| Box::new(TriggerThatNeverFires),
             pwe: None,
             home: None,
             folder: "/work".to_string(),
@@ -602,7 +602,7 @@ fn service_run_asks_github_again_every_15_seconds() {
     static ASKED: Mutex<Vec<Duration>> = Mutex::new(vec![]);
     let outside = Outside::new("github-interval");
     let root = CompositionRoot {
-        interval_pause: &|interval| {
+        interval_trigger: &|interval| {
             ASKED.lock().unwrap().push(interval);
             Box::new(TriggerThatNeverFires)
         },

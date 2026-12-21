@@ -1,3 +1,3 @@
-mod watch;
+mod monitor;
 
-pub use watch::{EnvironmentWatch, Pause, WatchLog};
+pub use monitor::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};

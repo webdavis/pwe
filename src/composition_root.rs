@@ -26,7 +26,7 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
-use service::{EnvironmentWatch, Pause, WatchLog};
+use service::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -34,14 +34,14 @@ use std::time::{Duration, SystemTime};
 const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
 const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(15);
 
-pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause> + Sync;
+pub type StartIntervalTrigger = dyn Fn(Duration) -> Box<dyn InspectionTrigger> + Sync;
 
 pub struct CompositionRoot<'a> {
     pub runner: &'a (dyn CommandRunner + Sync),
     pub reader: &'a (dyn FileReader + Sync),
     pub current_time: &'a (dyn Fn() -> SystemTime + Sync),
-    pub log: &'a (dyn WatchLog + Sync),
-    pub interval_pause: &'a StartIntervalPause,
+    pub log: &'a (dyn InspectionFailureLog + Sync),
+    pub interval_trigger: &'a StartIntervalTrigger,
     pub pwe: Option<PathBuf>,
     pub home: Option<PathBuf>,
     pub folder: String,
@@ -159,10 +159,10 @@ impl CompositionRoot<'_> {
                 current_time: self.current_time,
             };
             let recording = || remembered.save(reported.inspect());
-            let pause = (self.interval_pause)(JOURNALS_READ_EVERY);
-            EnvironmentWatch {
+            let read_again = (self.interval_trigger)(JOURNALS_READ_EVERY);
+            EnvironmentMonitor {
                 inspector: &recording,
-                pause: pause.as_ref(),
+                trigger: read_again.as_ref(),
                 log: self.log,
             }
             .run();
@@ -182,17 +182,17 @@ impl CompositionRoot<'_> {
                 current_time: self.current_time,
             };
             let recording = || recent.save(github.inspect());
-            let pause = (self.interval_pause)(GITHUB_ASKED_EVERY);
-            EnvironmentWatch {
+            let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
+            EnvironmentMonitor {
                 inspector: &recording,
-                pause: pause.as_ref(),
+                trigger: asked_again.as_ref(),
                 log: self.log,
             }
             .run();
         };
         let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
         let service = ServiceCommand {
-            watches: &[&record_harnesses, &record_github],
+            jobs: &[&record_harnesses, &record_github],
             pwe: self.pwe.as_deref(),
             log: service_log.as_deref(),
         };

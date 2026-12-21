@@ -29,3 +29,11 @@ fn a_session_that_did_not_report_its_process_needs_no_process_check() {
         ..session()
     }));
 }
+
+#[test]
+fn a_session_that_ended_needs_no_process_check() {
+    assert!(!needs_process_check(&Session {
+        ended: true,
+        ..session()
+    }));
+}

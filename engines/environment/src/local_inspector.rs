@@ -22,12 +22,7 @@ impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
                 facts: saved
                     .into_iter()
                     .filter(|saved| self.policy.allows(saved.observed, now))
-                    .map(|saved| EnvironmentFact {
-                        identity: saved.identity,
-                        value: saved.value,
-                        observed: saved.observed,
-                        since: Some(saved.since),
-                    })
+                    .map(held)
                     .collect(),
                 failures: vec![],
             },

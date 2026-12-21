@@ -368,3 +368,39 @@ fn env_list_keeps_no_facts_under_a_state_home_that_is_not_absolute() {
         listed.error
     );
 }
+
+#[test]
+fn env_list_lists_this_machines_memory_and_swap() {
+    let outside = Outside::new("memory-swap");
+    outside.runner.answers(
+        "memory_pressure",
+        Ok(concat!(
+            "The system has 17179869184 (1048576 pages with a page size of 16384).\n",
+            "Pages active: 10\n",
+            "Pages wired down: 20\n",
+            "Pages used by compressor: 30\n",
+            "System-wide memory free percentage: 40%\n"
+        )),
+    );
+    outside.runner.answers(
+        "sysctl",
+        Ok("total = 2048.00M  used = 1024.00M  free = 1024.00M  (encrypted)\n"),
+    );
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed
+            .output
+            .contains(r#"{"subject":{"type":"machine"},"key":"machine.memory","value":{"#),
+        "{}",
+        listed.output
+    );
+    assert!(
+        listed
+            .output
+            .contains(r#"{"subject":{"type":"machine"},"key":"machine.swap","value":{"#),
+        "{}",
+        listed.output
+    );
+}

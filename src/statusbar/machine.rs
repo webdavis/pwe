@@ -1,0 +1,33 @@
+#[cfg(test)]
+mod tests;
+
+use super::badge::{Badge, badge, figure, label, meter_line};
+use super::colours::{FIGURE, RAM};
+use super::pieces::number;
+use environment::{EnvironmentFact, Subject};
+
+const GIGABYTE: f64 = 1_073_741_824.0;
+
+pub fn ram(facts: &[EnvironmentFact]) -> Option<Badge> {
+    let memory = machine(facts, "machine.memory")?;
+    let total = number(memory, "total_bytes")?;
+    let used = number(memory, "used_bytes")?;
+    Some(badge(vec![
+        label("RAM", RAM),
+        meter_line(used / total * 100.0, RAM),
+        figure(
+            &format!(
+                "{}/{}G",
+                (used / GIGABYTE).round(),
+                (total / GIGABYTE).round()
+            ),
+            FIGURE,
+        ),
+    ]))
+}
+
+fn machine<'a>(facts: &'a [EnvironmentFact], key: &str) -> Option<&'a EnvironmentFact> {
+    facts
+        .iter()
+        .find(|fact| fact.identity.subject == Subject::Machine && fact.identity.key == key)
+}

@@ -13,6 +13,8 @@ mod history_flags;
 mod interval_trigger;
 mod local_file_reader;
 mod printable;
+#[cfg(test)]
+mod private_pasteboard;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;

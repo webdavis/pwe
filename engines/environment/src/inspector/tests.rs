@@ -20,3 +20,10 @@ fn a_failure_that_names_a_fact_reads_as_its_key_then_its_message() {
 
     assert_eq!(sut.to_string(), "git.branch: git: not a repository");
 }
+
+#[test]
+fn a_failure_that_names_no_fact_reads_as_its_message_alone() {
+    let sut = failure(None);
+
+    assert_eq!(sut.to_string(), "git: not a repository");
+}

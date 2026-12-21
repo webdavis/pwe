@@ -283,3 +283,29 @@ fn an_account_omp_disabled_is_a_failure_saying_why() {
         )]
     );
 }
+
+#[test]
+fn an_account_an_organisation_policy_rejected_is_a_failure_saying_so() {
+    let answer = with(
+        &answer(vec![]),
+        "orgPolicyRejectedAccounts",
+        json!([{
+            "provider": "anthropic",
+            "type": "oauth",
+            "email": "other@example.com",
+            "status": "rejected by org policy",
+            "eligible": false,
+            "blockedUntilMs": 1_765_700_000_000_u64
+        }]),
+    );
+
+    let (_, failures) = mapped(&answer);
+
+    assert_eq!(
+        failures,
+        vec![failure(
+            FailureKind::Refused,
+            "omp usage --json: the anthropic account other@example.com: rejected by org policy"
+        )]
+    );
+}

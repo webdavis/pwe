@@ -70,7 +70,16 @@ fn read(answer: &str) -> Option<(Vec<EnvironmentFact>, Vec<InspectionFailure>)> 
             ),
         ))
     });
-    let failures = without_usage.chain(disabled).collect::<Option<_>>()?;
+    let rejected = listed(&answer, "orgPolicyRejectedAccounts").map(|account| {
+        Some(failure(
+            FailureKind::Refused,
+            &format!("{}: {}", named(account)?, account.get("status")?.as_str()?),
+        ))
+    });
+    let failures = without_usage
+        .chain(disabled)
+        .chain(rejected)
+        .collect::<Option<_>>()?;
     Some((reports.concat(), failures))
 }
 

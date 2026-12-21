@@ -6,7 +6,7 @@ mod usage_events;
 
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
-    from_milliseconds,
+    from_milliseconds, to_milliseconds,
 };
 use open_waits::OpenWaits;
 use serde_json::Value;
@@ -194,6 +194,10 @@ impl Event {
             FactValue::Pieces(BTreeMap::from([
                 ("first".to_string(), FactValue::Number(first as f64)),
                 ("last".to_string(), FactValue::Number(last as f64)),
+                (
+                    "revealed_ms".to_string(),
+                    FactValue::Number(to_milliseconds(self.observed) as f64),
+                ),
             ])),
         )
     }

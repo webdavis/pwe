@@ -1,5 +1,8 @@
 use super::ServiceProcessEnvironmentFactMapper;
-use environment::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Subject};
+use environment::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    InspectionFailure, Subject,
+};
 use std::time::{Duration, SystemTime};
 
 const LISTING: &str = "  361 Thu Apr  1 07:48:40 1976    \n  777 Fri Dec 18 07:30:51 2026    \n";
@@ -44,6 +47,25 @@ fn a_process_with_a_different_start_or_no_such_id_is_the_service_stopped() {
         assert_eq!(
             mapper.map(LISTING, SystemTime::UNIX_EPOCH),
             Ok(vec![service_state("stopped", SystemTime::UNIX_EPOCH)])
+        );
+    }
+}
+
+#[test]
+fn an_answer_with_no_readable_line_is_one_failure_and_no_facts() {
+    let mapper = ServiceProcessEnvironmentFactMapper {
+        pid: 777,
+        started: "Fri Dec 18 07:30:51 2026".to_string(),
+    };
+
+    for answer in ["", "\n", "ps: broken\n"] {
+        assert_eq!(
+            mapper.map(answer, SystemTime::UNIX_EPOCH),
+            Err(InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "ps: unreadable answer".to_string(),
+            })
         );
     }
 }

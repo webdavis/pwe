@@ -1,4 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import type { CommandRunner } from "./command-runner.ts";
+import type { HarnessProcess } from "./harness-event.ts";
 import { toHarnessEvents, type OmpPayload, type OmpSession } from "./harness-event-mapping.ts";
 import type { HarnessEventReporter } from "./harness-event-reporter.ts";
 import type { OmpFailureReporter } from "./omp-failure-reporter.ts";
@@ -21,6 +23,8 @@ export class OmpEventObserver {
   constructor(
     private readonly reporter: HarnessEventReporter,
     private readonly failures: OmpFailureReporter,
+    private readonly pid: number,
+    private readonly runner: CommandRunner,
   ) {}
 
   observe(omp: Pick<ExtensionAPI, "on">): void {
@@ -28,9 +32,33 @@ export class OmpEventObserver {
       omp.on(name as "agent_start", (payload, ctx) => this.handle(name, payload as OmpPayload, ctx));
   }
 
-  private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void {
+  private handle(name: string, payload: OmpPayload, ctx: ExtensionContext): void | Promise<void> {
+    if (name === "session_start" || name === "session_switch") return this.start(name, payload, ctx);
+    this.report(name, payload, ctx, sessionOf(ctx));
+  }
+
+  private async start(name: string, payload: OmpPayload, ctx: ExtensionContext): Promise<void> {
+    const process = await this.process();
+    this.report(name, payload, ctx, { ...sessionOf(ctx), process });
+  }
+
+  private async process(): Promise<HarnessProcess> {
+    const outcome = await this.runner.run([
+      "/usr/bin/env",
+      "LC_ALL=C",
+      "TZ=UTC",
+      "/bin/ps",
+      "-o",
+      "lstart=",
+      "-p",
+      String(this.pid),
+    ]);
+    return { pid: this.pid, started: outcome.stdout.trim() };
+  }
+
+  private report(name: string, payload: OmpPayload, ctx: ExtensionContext, session: OmpSession): void {
     try {
-      for (const event of toHarnessEvents(name === "session_switch" ? "session_start" : name, payload, sessionOf(ctx)))
+      for (const event of toHarnessEvents(name === "session_switch" ? "session_start" : name, payload, session))
         this.reporter.report(event);
     } catch (error) {
       this.failures.report(name, error, ctx);

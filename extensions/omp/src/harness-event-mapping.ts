@@ -1,11 +1,12 @@
 import { agentEnd } from "./agent-end-mapping.ts";
-import type { HarnessEvent } from "./harness-event.ts";
+import type { HarnessEvent, HarnessProcess } from "./harness-event.ts";
 
 export interface OmpSession {
   id: string;
   folder: string;
   agent?: { kind: "main" | "sub"; id: string };
   parentSessionFile?: string;
+  process?: HarnessProcess;
 }
 
 export interface OmpPayload {
@@ -61,6 +62,7 @@ function question(session: string, event: "user_wait_start" | "user_wait_end", c
 
 function sessionStart(session: OmpSession): HarnessEvent {
   const event: HarnessEvent = { session: session.id, event: "session_start", folder: session.folder };
+  if (session.process) event.process = session.process;
   if (session.agent?.kind !== "sub") return event;
   event.agent = session.agent.id;
   const parent = session.parentSessionFile?.match(/_([^_/]+)\.jsonl$/)?.[1];

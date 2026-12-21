@@ -22,13 +22,13 @@ export default function (omp: ExtensionAPI): void {
     stateFolder(process.env.XDG_STATE_HOME, homedir()),
   );
   const failures = new OmpFailureReporter(reporter);
-  new OmpEventObserver(reporter, failures).observe(omp);
+  const runner = new OmpCommandRunner(omp);
+  new OmpEventObserver(reporter, failures, process.pid, runner).observe(omp);
   new OmpUsageObserver(
     new IntervalUsageReporter(reporter, Date.now),
     failures,
     (ctx) => new OmpUsageReader(ctx),
   ).observe(omp);
-  const runner = new OmpCommandRunner(omp);
   new PweEnvCommand(new PweEnvironmentInspector(runner), Date.now).register(omp);
   new OmpRexSessionStartObserver(new CachedRexSessionStart(new PweRexSessionStart(runner), Date.now)).observe(omp);
 }

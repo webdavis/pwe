@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { OmpEventObserver } from "../../../src/omp-event-observer.ts";
 import { OmpFailureReporter } from "../../../src/omp-failure-reporter.ts";
+import { CommandRunnerSpy } from "../../helpers/command-runner-spy.ts";
 import { HarnessEventReporterSpy } from "../../helpers/harness-event-reporter-spy.ts";
 import { OmpEventsSpy } from "../../helpers/omp-events-spy.ts";
 
 function makeSUT() {
   const omp = new OmpEventsSpy();
   const reporter = new HarnessEventReporterSpy();
-  new OmpEventObserver(reporter, new OmpFailureReporter(reporter)).observe(omp);
-  return { omp, reporter };
+  const runner = new CommandRunnerSpy();
+  runner.outcome = { stdout: "Fri Dec 18 07:30:51 2026  \n", stderr: "", code: 0 };
+  new OmpEventObserver(reporter, new OmpFailureReporter(reporter), 4242, runner).observe(omp);
+  return { omp, reporter, runner };
 }
 
 describe("OmpEventObserver", () => {
@@ -30,28 +33,58 @@ describe("OmpEventObserver", () => {
     ]);
   });
 
-  test("reports each event mapped with the session it happened in", () => {
+  test("reports each event mapped with the session it happened in", async () => {
     const { omp, reporter } = makeSUT();
     omp.sessionId = "01b7";
     omp.agent = { kind: "sub", id: "EnvFixes", name: "task", depth: 1 };
     omp.parentSession = "/sessions/-work/2026-12-14T01-03-22-562Z_01a2.jsonl";
 
-    omp.emit("session_start");
+    await omp.emit("session_start");
     omp.emit("tool_execution_start", { toolCallId: "toolu_1", toolName: "bash", args: { command: "git status" } });
 
     expect(reporter.reported).toEqual([
-      { session: "01b7", event: "session_start", folder: "/work", agent: "EnvFixes", parent: "01a2" },
+      {
+        session: "01b7",
+        event: "session_start",
+        folder: "/work",
+        process: { pid: 4242, started: "Fri Dec 18 07:30:51 2026" },
+        agent: "EnvFixes",
+        parent: "01a2",
+      },
       { session: "01b7", event: "tool_execution_start", call: "toolu_1", tool: "bash", command: "git status" },
     ]);
   });
 
-  test("reports a session switch as the start of the new session", () => {
+  test("reports the process the session runs in, with the start time the system gives it", async () => {
+    const { omp, reporter, runner } = makeSUT();
+
+    await omp.emit("session_start");
+
+    expect(runner.ran).toEqual([["/usr/bin/env", "LC_ALL=C", "TZ=UTC", "/bin/ps", "-o", "lstart=", "-p", "4242"]]);
+    expect(reporter.reported).toEqual([
+      {
+        session: "01a2",
+        event: "session_start",
+        folder: "/work",
+        process: { pid: 4242, started: "Fri Dec 18 07:30:51 2026" },
+      },
+    ]);
+  });
+
+  test("reports a session switch as the start of the new session", async () => {
     const { omp, reporter } = makeSUT();
     omp.sessionId = "01c3";
 
-    omp.emit("session_switch", { reason: "fork", previousSessionFile: "/sessions/x_01a2.jsonl" });
+    await omp.emit("session_switch", { reason: "fork", previousSessionFile: "/sessions/x_01a2.jsonl" });
 
-    expect(reporter.reported).toEqual([{ session: "01c3", event: "session_start", folder: "/work" }]);
+    expect(reporter.reported).toEqual([
+      {
+        session: "01c3",
+        event: "session_start",
+        folder: "/work",
+        process: { pid: 4242, started: "Fri Dec 18 07:30:51 2026" },
+      },
+    ]);
   });
 
   test("never throws from a handler", () => {

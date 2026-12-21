@@ -41,3 +41,10 @@ fn write_keeps_quiet_while_the_failures_read_the_same_as_the_round_before() {
 
     assert_eq!(written, vec![vec!["disk full"]]);
 }
+
+#[test]
+fn write_passes_on_that_the_failures_have_gone_and_nothing_for_a_first_round_without_any() {
+    let written = written_after(&[&[], &["disk full"], &[], &[]]);
+
+    assert_eq!(written, vec![vec!["disk full"], vec![]]);
+}

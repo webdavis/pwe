@@ -66,3 +66,19 @@ fn the_detail_lists_each_agent_waiting_on_you_oldest_first() {
         ]
     );
 }
+
+#[test]
+fn the_detail_lists_each_done_agent_newest_first() {
+    let agents = [
+        agent("/Users/me/work/site", State::Done, 50),
+        agent("/Users/me", State::Done, 5),
+        agent("/Users/me/work/idle", State::Idle, 1),
+    ];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 120, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        ["Done", "   5m  ~  finished", "  50m  ~/work/site  finished",]
+    );
+}

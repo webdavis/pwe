@@ -11,8 +11,6 @@ pub struct FileChangeInspectionTrigger {
 }
 
 impl FileChangeInspectionTrigger {
-    pub const AT_MOST_A_SECOND: Duration = Duration::from_secs(1);
-
     pub fn watching(folder: Option<&Path>, at_most: Duration) -> Self {
         let (changed, changes) = channel();
         let watcher = folder.and_then(|folder| {

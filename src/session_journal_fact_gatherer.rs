@@ -2,7 +2,7 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector, FactIdentity, FactValue,
+    EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FactValue,
     FileReader, SessionJournalEnvironmentClient, Subject,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
@@ -17,7 +17,7 @@ pub struct SessionJournalFactGatherer<'a> {
     mapper: HarnessEventEnvironmentFactMapper,
     file: PathBuf,
     session: Option<Subject>,
-    saved: &'a dyn EnvironmentInspector,
+    saved: &'a dyn EnvironmentMemory,
     current_time: &'a dyn Fn() -> SystemTime,
 }
 
@@ -25,7 +25,7 @@ impl<'a> SessionJournalFactGatherer<'a> {
     pub fn new(
         reader: &'a dyn FileReader,
         file: PathBuf,
-        saved: &'a dyn EnvironmentInspector,
+        saved: &'a dyn EnvironmentMemory,
         current_time: &'a dyn Fn() -> SystemTime,
     ) -> Self {
         let name = file
@@ -49,24 +49,14 @@ impl FactGatherer for SessionJournalFactGatherer<'_> {
             let failure = format!("{}: not named for a session", self.file.display());
             return (vec![], vec![failure.into()]);
         };
-        let saved = self.saved.inspect();
-        if !saved.failures.is_empty() {
-            let failures = saved.failures.into_iter();
-            return (
-                vec![],
-                failures
-                    .map(|failure| Box::new(failure) as Box<dyn Error>)
-                    .collect(),
-            );
-        }
-        let position = saved
-            .facts
-            .iter()
-            .find(|fact| {
-                fact.identity.subject == *session && fact.identity.key == "journal.read_position"
-            })
-            .map(|fact| &fact.value);
-        let piece = |name: &str| match position {
+        let position = match self.saved.recall(&FactIdentity {
+            subject: session.clone(),
+            key: "journal.read_position".to_string(),
+        }) {
+            Ok(position) => position.map(|fact| fact.value),
+            Err(failure) => return (vec![], vec![Box::new(failure)]),
+        };
+        let piece = |name: &str| match &position {
             Some(FactValue::Pieces(pieces)) => match pieces.get(name) {
                 Some(FactValue::Number(number)) => Some(*number as u64),
                 _ => None,

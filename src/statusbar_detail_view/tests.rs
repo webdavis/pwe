@@ -305,3 +305,17 @@ fn a_providers_account_with_no_room_beside_its_name_is_cut_to_an_ellipsis() {
 
     assert_eq!(detail_lines(&shown)[0], "Claude  …");
 }
+
+#[test]
+fn an_agent_whose_folder_was_not_reported_is_shown_by_its_session() {
+    let agents = [Agent::new(
+        "omp".to_string(),
+        "01a2".to_string(),
+        State::Done,
+        now() - 3 * MINUTE,
+    )];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 120, home());
+
+    assert_eq!(detail_lines(&shown), ["Done", "   3m  01a2  finished"]);
+}

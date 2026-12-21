@@ -74,3 +74,21 @@ fn a_service_that_never_started_is_a_failure() {
         ]
     );
 }
+
+#[test]
+fn pull_requests_not_refreshed_in_five_minutes_while_the_service_runs_are_a_failure() {
+    let running = machine("service.state", "running", now());
+    let twelve_minutes_ago = now() - Duration::from_secs(12 * 60);
+    for (facts, failure) in [
+        (
+            vec![
+                running.clone(),
+                machine("github.refreshed", "ok", twelve_minutes_ago),
+            ],
+            "pull requests were last refreshed 12m ago",
+        ),
+        (vec![running], "pull requests have never been refreshed"),
+    ] {
+        assert_eq!(gather(facts).1, ["git.branch: not a repository", failure],);
+    }
+}

@@ -106,7 +106,7 @@ fn state_word(state: &State) -> &'static str {
     }
 }
 
-fn age(now: SystemTime, since: SystemTime) -> String {
+pub fn age(now: SystemTime, since: SystemTime) -> String {
     let seconds = now.duration_since(since).map_or(0, |age| age.as_secs());
     match seconds {
         0..60 => format!("{seconds}s"),

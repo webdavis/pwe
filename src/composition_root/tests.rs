@@ -1,5 +1,6 @@
 use super::CompositionRoot;
 use crate::command::Answer;
+use crate::statusbar::plain::plain;
 use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
 use fact_gatherers::FailureLog;
 use service::Trigger;
@@ -1286,4 +1287,52 @@ fn agent_history_tells_one_agents_story_from_its_journal() {
         "{}",
         told.output
     );
+}
+
+#[test]
+fn statusbar_prints_one_row_from_the_saved_facts() {
+    let outside = Outside::new("statusbar");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    outside.reader.files.lock().unwrap().insert(
+        journal.join("omp-01a2.jsonl"),
+        Ok(include_bytes!("../../contract/omp-usage-events.jsonl").to_vec()),
+    );
+    outside.runner.answers(
+        "memory_pressure",
+        Ok(include_str!(
+            "../../engines/environment-fact-mappers/src/machine_memory_fact_mapper/memory_pressure.txt"
+        )),
+    );
+    outside.runner.answers(
+        "sysctl -n vm.swapusage",
+        Ok("total = 7168.00M  used = 5689.44M  free = 1478.56M  (encrypted)\n"),
+    );
+    outside
+        .runner
+        .answers("sysctl -n vm.loadavg", Ok("{ 6.66 10.09 24.89 }\n10\n"));
+    outside.runner.answers(
+        "df",
+        Ok(concat!(
+            "Filesystem     1K-blocks      Used Available Use% Mounted on\n",
+            "/dev/disk3s5   971298980 452333836 518965144  47% /System/Volumes/Data\n"
+        )),
+    );
+
+    outside.run(&["service", "run"]);
+    let told = outside.run(&["statusbar"]);
+    let row = plain(&told.output);
+
+    assert_eq!((told.exit_code, told.error.as_str()), (0, ""));
+    assert_eq!(row.lines().count(), 1, "{row}");
+    assert_eq!(row.trim_end_matches('\n').chars().count(), 196, "{row}");
+    for reading in [
+        "Claude 5h ━━╸━━━ 42% 1h  7d ━━━━╸━ 77% 4d",
+        "Codex 5h ━━━━━━ 31% 58m",
+        "RAM ━━━━╸━ 12/16G",
+        "Swap 6G",
+        "Disk ━━━━━━ 47% used",
+        "CPU 67%",
+    ] {
+        assert!(row.contains(reading), "{reading} in {row}");
+    }
 }

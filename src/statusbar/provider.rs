@@ -1,0 +1,81 @@
+#[cfg(test)]
+mod tests;
+
+use super::badge::{Badge, Field, badge, label, muted, secondary, usage};
+use super::colours::{self, Colour};
+use super::pieces::number;
+use super::states::is_stale;
+use crate::agent_view::age;
+use environment::{EnvironmentFact, Subject, from_milliseconds};
+use std::time::SystemTime;
+
+const WINDOWS: [&str; 2] = ["5h", "7d"];
+const RESET: &str = "";
+const BETWEEN_WINDOWS: Field = Vec::new();
+
+pub struct Provider {
+    id: &'static str,
+    name: &'static str,
+    colour: Colour,
+}
+
+pub const CLAUDE: Provider = Provider {
+    id: "anthropic",
+    name: "Claude",
+    colour: colours::CLAUDE,
+};
+
+pub const CODEX: Provider = Provider {
+    id: "openai-codex",
+    name: "Codex",
+    colour: colours::CODEX,
+};
+
+pub fn provider_badge(
+    facts: &[EnvironmentFact],
+    provider: &Provider,
+    now: SystemTime,
+) -> Option<Badge> {
+    let reported = |fact: &&EnvironmentFact| {
+        fact.identity.key.starts_with("quota.")
+            && matches!(
+                &fact.identity.subject,
+                Subject::Account { provider: id, .. } if id == provider.id
+            )
+    };
+    let account = &facts
+        .iter()
+        .filter(reported)
+        .max_by_key(|fact| fact.observed)?
+        .identity
+        .subject;
+    let mut fields = vec![label(provider.name, provider.colour)];
+    for window in WINDOWS {
+        let key = format!("quota.{window}");
+        let Some(quota) = facts
+            .iter()
+            .find(|fact| &fact.identity.subject == account && fact.identity.key == key)
+        else {
+            continue;
+        };
+        let Some(used) = number(quota, "used_percent") else {
+            continue;
+        };
+        if fields.len() > 1 {
+            fields.push(BETWEEN_WINDOWS);
+        }
+        let resets_at =
+            number(quota, "resets_at_ms").map(|resets_at| from_milliseconds(resets_at as u64));
+        if is_stale(quota.observed, now) || resets_at.is_some_and(|resets_at| resets_at <= now) {
+            fields.push(muted(window));
+            fields.push(muted(&format!("stale {}", age(now, quota.observed))));
+            continue;
+        }
+        fields.push(label(window, provider.colour));
+        fields.extend(usage(used, provider.colour));
+        if let Some(resets_at) = resets_at {
+            fields.push(secondary(&format!("{RESET}{}", age(resets_at, now))));
+        }
+    }
+    Some(badge(fields))
+}

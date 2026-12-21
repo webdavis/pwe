@@ -46,7 +46,7 @@ fn pieces(pieces: &[(&str, &str)]) -> FactValue {
     })))
 }
 
-fn make_sut<'a>(gatherer: &'a GathererStub) -> FactGathererStatusDecorator<'a> {
+fn make_sut(gatherer: &GathererStub) -> FactGathererStatusDecorator<'_, &GathererStub> {
     FactGathererStatusDecorator {
         gatherer,
         status: FactIdentity {

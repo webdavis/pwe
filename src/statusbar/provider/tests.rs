@@ -1,0 +1,49 @@
+use super::{CLAUDE, provider_badge};
+use crate::statusbar::plain::plain;
+use environment::{EnvironmentFact, FactIdentity, FactValue, Subject, to_milliseconds};
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+const MINUTE: Duration = Duration::from_secs(60);
+const HOUR: Duration = Duration::from_secs(3_600);
+const DAY: Duration = Duration::from_secs(86_400);
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_765_670_500)
+}
+
+fn quota(account: &str, window: &str, used: f64, resets_in: Duration) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Account {
+                provider: "anthropic".to_string(),
+                account: account.to_string(),
+            },
+            key: format!("quota.{window}"),
+        },
+        value: FactValue::Pieces(BTreeMap::from([
+            ("used_percent".to_string(), FactValue::Number(used)),
+            (
+                "resets_at_ms".to_string(),
+                FactValue::Number(to_milliseconds(now() + resets_in) as f64),
+            ),
+        ])),
+        observed: now() - MINUTE,
+        since: None,
+    }
+}
+
+#[test]
+fn a_provider_badge_shows_each_windows_meter_use_and_time_to_reset() {
+    let facts = [
+        quota("me@example.com", "5h", 54.0, 2 * HOUR + 10 * MINUTE),
+        quota("me@example.com", "7d", 37.0, 4 * DAY + HOUR),
+    ];
+
+    let shown = provider_badge(&facts, &CLAUDE, now()).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(
+        shown.as_deref(),
+        Some(" Claude 5h ━━━━━━ 54% 2h  7d ━━━━━━ 37% 4d ")
+    );
+}

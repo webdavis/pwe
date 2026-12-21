@@ -1,0 +1,64 @@
+#[cfg(test)]
+mod tests;
+
+use super::badge::{Badge, Field, badge, figure, label, meter_line, secondary};
+use super::colours::{self, Colour, FIGURE};
+use crate::agent_view::age;
+use environment::{EnvironmentFact, FactValue, Subject, from_milliseconds};
+use std::time::SystemTime;
+
+const WINDOWS: [&str; 2] = ["5h", "7d"];
+const RESET: &str = "";
+const BETWEEN_WINDOWS: Field = Vec::new();
+
+pub struct Provider {
+    id: &'static str,
+    name: &'static str,
+    colour: Colour,
+}
+
+pub const CLAUDE: Provider = Provider {
+    id: "anthropic",
+    name: "Claude",
+    colour: colours::CLAUDE,
+};
+
+pub fn provider_badge(
+    facts: &[EnvironmentFact],
+    provider: &Provider,
+    now: SystemTime,
+) -> Option<Badge> {
+    let mut fields = vec![label(provider.name, provider.colour)];
+    for window in WINDOWS {
+        let Some(quota) = facts.iter().find(|fact| {
+            fact.identity.key == format!("quota.{window}")
+                && matches!(&fact.identity.subject, Subject::Account { provider: id, .. } if id == provider.id)
+        }) else {
+            continue;
+        };
+        let Some(used) = number(quota, "used_percent") else {
+            continue;
+        };
+        if fields.len() > 1 {
+            fields.push(BETWEEN_WINDOWS);
+        }
+        fields.push(label(window, provider.colour));
+        fields.push(meter_line(used, provider.colour));
+        fields.push(figure(&format!("{}%", used.round()), FIGURE));
+        if let Some(resets_at) = number(quota, "resets_at_ms") {
+            let resets_at = from_milliseconds(resets_at as u64);
+            fields.push(secondary(&format!("{RESET}{}", age(resets_at, now))));
+        }
+    }
+    Some(badge(fields))
+}
+
+fn number(fact: &EnvironmentFact, piece: &str) -> Option<f64> {
+    match &fact.value {
+        FactValue::Pieces(pieces) => match pieces.get(piece)? {
+            FactValue::Number(number) => Some(*number),
+            _ => None,
+        },
+        _ => None,
+    }
+}

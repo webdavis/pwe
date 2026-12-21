@@ -42,12 +42,19 @@ fn agent(
         return None;
     }
     let heard = facts.iter().map(|fact| fact.observed).max()?;
-    let mut agent = Agent::new(harness.to_string(), session.to_string(), heard);
+    let mut agent = Agent::new(
+        harness.to_string(),
+        session.to_string(),
+        State::Unknown {
+            reason: String::new(),
+        },
+        heard,
+    );
     if policy.allows(heard, now)
         && let Some(fact) = find(facts, "agent.state")
         && let Some(state) = known_state(fact, facts)
     {
-        agent.state = Some(state);
+        agent.state = state;
         agent.since = fact.since;
     }
     agent.folder = text_of(facts, "agent.folder").map(PathBuf::from);

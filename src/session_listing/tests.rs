@@ -51,6 +51,12 @@ fn with_pieces(fact: SavedFact, pieces: &[(&str, &str)]) -> SavedFact {
     }
 }
 
+fn unknown() -> State {
+    State::Unknown {
+        reason: String::new(),
+    }
+}
+
 #[test]
 fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     let (agents, _) = session_listing(
@@ -65,15 +71,19 @@ fn a_live_session_is_listed_with_its_harness_folder_state_and_since() {
     assert_eq!(
         agents,
         [{
-            let mut agent = Agent::new("omp".to_string(), "01a2".to_string(), ago(30));
-            agent.state = Some(State::Working);
+            let mut agent = Agent::new(
+                "omp".to_string(),
+                "01a2".to_string(),
+                State::Working,
+                ago(30),
+            );
             agent.folder = Some(PathBuf::from("/work"));
             agent
         }]
     );
 }
 
-fn state_of(word: &str) -> Option<State> {
+fn state_of(word: &str) -> State {
     session_listing(
         Ok(vec![
             saved("01a2", "session.state", "live", ago(60)),
@@ -83,8 +93,8 @@ fn state_of(word: &str) -> Option<State> {
         now(),
     )
     .0
-    .first()
-    .and_then(|agent| agent.state.clone())
+    .remove(0)
+    .state
 }
 
 #[test]
@@ -102,7 +112,7 @@ fn each_state_a_harness_reports_is_the_agent_state() {
         ("done", State::Done),
         ("error", State::Error { message: None }),
     ] {
-        assert_eq!(state_of(word), Some(state), "{word}");
+        assert_eq!(state_of(word), state, "{word}");
     }
 }
 
@@ -169,7 +179,10 @@ fn a_state_pwe_does_not_know_is_unknown_since_the_session_was_last_heard_from() 
         policy(),
         now(),
     );
-    assert_eq!((agents[0].state.clone(), agents[0].since), (None, ago(5)));
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (unknown(), ago(5))
+    );
 }
 
 #[test]
@@ -179,7 +192,10 @@ fn a_live_session_with_no_agent_state_is_listed_as_unknown() {
         policy(),
         now(),
     );
-    assert_eq!((agents[0].state.clone(), agents[0].since), (None, ago(60)));
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (unknown(), ago(60))
+    );
 }
 
 #[test]
@@ -195,7 +211,7 @@ fn a_session_heard_from_too_long_ago_is_unknown_since_it_was_last_heard_from() {
     );
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),
-        (None, last_heard)
+        (unknown(), last_heard)
     );
 }
 
@@ -237,10 +253,10 @@ fn a_blocked_agent_is_listed_with_what_it_waits_for() {
     );
     assert_eq!(
         agents[0].state,
-        Some(State::Blocked {
+        State::Blocked {
             reason: Some("approval".to_string()),
             tool: Some("bash".to_string()),
-        })
+        }
     );
 }
 
@@ -257,9 +273,9 @@ fn an_agent_in_error_is_listed_with_the_error_its_harness_reported() {
     );
     assert_eq!(
         agents[0].state,
-        Some(State::Error {
+        State::Error {
             message: Some("529 overloaded".to_string())
-        })
+        }
     );
 }
 
@@ -274,5 +290,5 @@ fn the_error_of_an_earlier_run_is_not_the_error_of_this_one() {
         policy(),
         now(),
     );
-    assert_eq!(agents[0].state, Some(State::Error { message: None }));
+    assert_eq!(agents[0].state, State::Error { message: None });
 }

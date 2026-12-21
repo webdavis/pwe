@@ -12,8 +12,7 @@ fn ago(seconds: u64) -> SystemTime {
 }
 
 fn agent(harness: &str, folder: &str, state: State, since: SystemTime) -> Agent {
-    let mut agent = Agent::new(harness.to_string(), "01a2".to_string(), since);
-    agent.state = Some(state);
+    let mut agent = Agent::new(harness.to_string(), "01a2".to_string(), state, since);
     agent.folder = Some(PathBuf::from(folder));
     agent
 }
@@ -147,11 +146,17 @@ fn an_agent_in_error_shows_the_error_without_its_control_characters() {
 }
 
 #[test]
-fn an_agent_whose_state_pwe_cannot_tell_shows_when_it_was_last_heard_from() {
-    let mut unknown = agent("omp", "/a", State::Idle, ago(3 * 60 * 60));
-    unknown.state = None;
+fn an_agent_whose_state_pwe_cannot_tell_shows_why() {
+    let unknown = agent(
+        "omp",
+        "/a",
+        State::Unknown {
+            reason: "reports 3 to 4 were not received".to_string(),
+        },
+        ago(3 * 60 * 60),
+    );
     assert_eq!(
         row_of(unknown, None),
-        "unknown  3h  omp  /a  01a2  last heard 3h ago\n"
+        "unknown  3h  omp  /a  01a2  reports 3 to 4 were not received\n"
     );
 }

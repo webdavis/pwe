@@ -5,6 +5,7 @@ use crate::agent_command::AgentCommand;
 use crate::clipboard_command::ClipboardCommand;
 use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
+use crate::fact_gatherer_without_ended_sessions_decorator::FactGathererWithoutEndedSessionsDecorator;
 use crate::fallback_trigger_starter::FallbackTriggerStarter;
 use crate::omp_usage_fact_gatherer::OmpUsageFactGatherer;
 use crate::rex_command::RexCommand;
@@ -17,7 +18,6 @@ use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use crate::statusbar_command::StatusbarCommand;
-use crate::without_ended_sessions_fact_gatherer::WithoutEndedSessionsFactGatherer;
 use clipboard::ClipboardReader;
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
@@ -147,7 +147,7 @@ impl CompositionRoot<'_> {
             saved: &saved_sessions,
             fresh: &journals,
         };
-        let session_facts = WithoutEndedSessionsFactGatherer {
+        let session_facts = FactGathererWithoutEndedSessionsDecorator {
             gatherer: &session_facts,
         };
         let service_saved = ScopedEnvironmentInspector {

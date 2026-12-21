@@ -7,6 +7,7 @@ mod clipboard_command;
 mod command;
 mod composition_root;
 mod env_command;
+mod fact_gatherer_without_ended_sessions_decorator;
 mod failure_line;
 mod fallback_trigger_starter;
 mod file_change_trigger;
@@ -35,7 +36,6 @@ mod statusbar_detail_view;
 mod statusbar_view;
 mod stderr_failure_log;
 mod time_argument;
-mod without_ended_sessions_fact_gatherer;
 
 use app_kit_clipboard_reader::AppKitClipboardReader;
 use composition_root::CompositionRoot;

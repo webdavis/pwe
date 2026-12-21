@@ -10,9 +10,9 @@ fn one_agent() -> (Vec<Agent>, Vec<String>) {
             let mut agent = Agent::new(
                 "omp".to_string(),
                 "01a2".to_string(),
+                State::Working,
                 SystemTime::UNIX_EPOCH,
             );
-            agent.state = Some(State::Working);
             agent.folder = Some(PathBuf::from("/work"));
             agent
         }],

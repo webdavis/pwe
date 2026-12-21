@@ -15,7 +15,7 @@ pub fn agent_view(agents: &[Agent], now: SystemTime, home: Option<&Path>) -> Str
 
 fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS] {
     [
-        state_word(agent.state.as_ref()).to_string(),
+        state_word(&agent.state).to_string(),
         age(now, agent.since),
         printable(&agent.harness),
         agent
@@ -24,18 +24,18 @@ fn row(agent: &Agent, now: SystemTime, home: Option<&Path>) -> [String; COLUMNS]
             .map(|folder| printable(&shown_folder(folder, home)))
             .unwrap_or_default(),
         printable(&agent.session),
-        printable(&detail(agent, now)),
+        printable(&detail(agent)),
     ]
 }
 
-fn detail(agent: &Agent, now: SystemTime) -> String {
+fn detail(agent: &Agent) -> String {
     let parts: Vec<String> = [
         agent.name.clone(),
         agent
             .parent
             .as_ref()
             .map(|parent| format!("started by {parent}")),
-        state_detail(agent, now),
+        state_detail(&agent.state),
     ]
     .into_iter()
     .flatten()
@@ -43,19 +43,19 @@ fn detail(agent: &Agent, now: SystemTime) -> String {
     parts.join(", ")
 }
 
-fn state_detail(agent: &Agent, now: SystemTime) -> Option<String> {
-    match &agent.state {
-        None => Some(format!("last heard {} ago", age(now, agent.since))),
-        Some(State::Blocked {
+fn state_detail(state: &State) -> Option<String> {
+    match state {
+        State::Unknown { reason } => Some(reason.clone()),
+        State::Blocked {
             reason: Some(reason),
             tool: Some(tool),
-        }) => Some(format!("waits for {reason} of {tool}")),
-        Some(State::Blocked {
+        } => Some(format!("waits for {reason} of {tool}")),
+        State::Blocked {
             reason: Some(reason),
             tool: None,
-        }) => Some(format!("waits for {reason}")),
-        Some(State::Error { message }) => message.clone(),
-        Some(_) => None,
+        } => Some(format!("waits for {reason}")),
+        State::Error { message } => message.clone(),
+        _ => None,
     }
 }
 
@@ -80,14 +80,14 @@ fn table(rows: &[[String; COLUMNS]]) -> String {
         .collect()
 }
 
-fn state_word(state: Option<&State>) -> &'static str {
+fn state_word(state: &State) -> &'static str {
     match state {
-        Some(State::Idle) => "idle",
-        Some(State::Done) => "done",
-        Some(State::Working) => "working",
-        Some(State::Blocked { .. }) => "blocked",
-        Some(State::Error { .. }) => "error",
-        None => "unknown",
+        State::Idle => "idle",
+        State::Done => "done",
+        State::Working => "working",
+        State::Blocked { .. } => "blocked",
+        State::Error { .. } => "error",
+        State::Unknown { .. } => "unknown",
     }
 }
 

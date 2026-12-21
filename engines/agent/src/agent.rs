@@ -13,6 +13,9 @@ pub enum State {
     Error {
         message: Option<String>,
     },
+    Unknown {
+        reason: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -21,19 +24,19 @@ pub struct Agent {
     pub harness: String,
     pub session: String,
     pub folder: Option<PathBuf>,
-    pub state: Option<State>,
+    pub state: State,
     pub since: SystemTime,
     pub name: Option<String>,
     pub parent: Option<String>,
 }
 
 impl Agent {
-    pub fn new(harness: String, session: String, since: SystemTime) -> Self {
+    pub fn new(harness: String, session: String, state: State, since: SystemTime) -> Self {
         Self {
             harness,
             session,
             folder: None,
-            state: None,
+            state,
             since,
             name: None,
             parent: None,

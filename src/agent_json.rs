@@ -20,14 +20,14 @@ pub fn agent_json(agents: &[Agent], failures: &[String]) -> String {
 
 fn encode_agent(agent: &Agent) -> String {
     let (wait, error) = match &agent.state {
-        Some(State::Blocked { reason, tool }) => (
+        State::Blocked { reason, tool } => (
             Some(object(&[
                 ("reason", reason.as_deref().map(text)),
                 ("tool", tool.as_deref().map(text)),
             ])),
             None,
         ),
-        Some(State::Error { message }) => (None, message.as_deref().map(text)),
+        State::Error { message } => (None, message.as_deref().map(text)),
         _ => (None, None),
     };
     object(&[
@@ -40,7 +40,7 @@ fn encode_agent(agent: &Agent) -> String {
                 .as_ref()
                 .map(|folder| text(&folder.to_string_lossy())),
         ),
-        ("state", agent.state.as_ref().map(|state| text(word(state)))),
+        ("state", word(&agent.state).map(text)),
         ("since_ms", Some(to_milliseconds(agent.since).to_string())),
         ("name", agent.name.as_deref().map(text)),
         ("parent", agent.parent.as_deref().map(text)),
@@ -49,13 +49,14 @@ fn encode_agent(agent: &Agent) -> String {
     ])
 }
 
-fn word(state: &State) -> &'static str {
+fn word(state: &State) -> Option<&'static str> {
     match state {
-        State::Idle => "idle",
-        State::Done => "done",
-        State::Working => "working",
-        State::Blocked { .. } => "blocked",
-        State::Error { .. } => "error",
+        State::Idle => Some("idle"),
+        State::Done => Some("done"),
+        State::Working => Some("working"),
+        State::Blocked { .. } => Some("blocked"),
+        State::Error { .. } => Some("error"),
+        State::Unknown { .. } => None,
     }
 }
 

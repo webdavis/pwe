@@ -19,7 +19,7 @@ pub fn time_argument(text: &str) -> Option<SystemTime> {
     let (year, month, day) = (part(0, 4)?, part(5, 7)?, part(8, 10)?);
     let (hour, minute, second) = (part(11, 13)?, part(14, 16)?, part(17, 19)?);
     let on_the_calendar =
-        (1..=days_in(month)).contains(&day) && hour < 24 && minute < 60 && second < 60;
+        (1..=days_in(year, month)).contains(&day) && hour < 24 && minute < 60 && second < 60;
     if !on_the_calendar {
         return None;
     }
@@ -28,10 +28,12 @@ pub fn time_argument(text: &str) -> Option<SystemTime> {
     Some(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
 }
 
-fn days_in(month: u64) -> u64 {
+fn days_in(year: u64, month: u64) -> u64 {
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
         2 => 28,
         _ => 0,
     }

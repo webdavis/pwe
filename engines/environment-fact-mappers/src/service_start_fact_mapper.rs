@@ -11,6 +11,21 @@ pub struct ServiceStartEnvironmentFactMapper {
     pub pid: u64,
 }
 
+impl ServiceStartEnvironmentFactMapper {
+    pub fn command(pid: &str) -> [&str; 8] {
+        [
+            "/usr/bin/env",
+            "LC_ALL=C",
+            "TZ=UTC",
+            "/bin/ps",
+            "-o",
+            "lstart=",
+            "-p",
+            pid,
+        ]
+    }
+}
+
 impl EnvironmentFactMapper for ServiceStartEnvironmentFactMapper {
     fn sole_identity(&self) -> Option<FactIdentity> {
         Some(FactIdentity {

@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use service::Trigger;
 use std::path::Path;

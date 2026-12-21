@@ -1,0 +1,46 @@
+use super::FileChangeTrigger;
+use service::Trigger;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::channel;
+use std::time::Duration;
+
+fn folder(test: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("pwe-{}-watched-{test}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+fn append(file: &Path, text: &str) {
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .unwrap();
+    file.write_all(text.as_bytes()).unwrap();
+}
+
+fn fires_soon(sut: FileChangeTrigger) -> Option<FileChangeTrigger> {
+    let (answered, answer) = channel();
+    std::thread::spawn(move || {
+        let fired = sut.fired();
+        let _ = answered.send((fired, sut));
+    });
+    match answer.recv_timeout(Duration::from_secs(5)) {
+        Ok((true, sut)) => Some(sut),
+        _ => None,
+    }
+}
+
+#[test]
+fn fires_when_a_file_appears_in_its_folder() {
+    let folder = folder("appears");
+    let sut = FileChangeTrigger::watching(Some(&folder), Duration::from_secs(60));
+
+    append(&folder.join("omp-01a2.jsonl"), "one\n");
+    let fired = fires_soon(sut).is_some();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert!(fired);
+}

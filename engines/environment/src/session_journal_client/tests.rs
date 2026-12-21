@@ -108,3 +108,14 @@ fn position_is_the_end_of_the_last_whole_line_it_fetched() {
     assert_eq!(before, 0);
     assert_eq!(sut.position(), 4);
 }
+
+#[test]
+fn told_where_to_resume_it_fetches_from_there() {
+    let reader = ReaderFake::holding("one\ntwo\n");
+    let sut = make_sut(&reader);
+
+    sut.resume_at(4);
+
+    assert_eq!(sut.fetch(), Ok("two\n".to_string()));
+    assert_eq!(sut.position(), 8);
+}

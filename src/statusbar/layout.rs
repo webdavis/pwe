@@ -1,9 +1,11 @@
 #[cfg(test)]
 mod tests;
 
-use super::badge::Badge;
+use super::badge::{Badge, background, foreground};
+use super::colours::{BAR, THREAD};
 
-const THREAD: &str = "─";
+const THREAD_LINE: &str = "─";
+const RESET: &str = "\u{1b}[0m";
 
 pub struct Shown {
     pub badge: Badge,
@@ -20,10 +22,16 @@ pub fn row(mut left: Vec<Shown>, mut right: Vec<Shown>, width: usize) -> String 
     }
     let gap = width.saturating_sub(side_width(&left) + side_width(&right));
     let between = match gap {
-        3.. => format!(" {} ", THREAD.repeat(gap - 2)),
+        3.. => format!(" {} ", THREAD_LINE.repeat(gap - 2)),
         _ => " ".repeat(gap),
     };
-    format!("{}{between}{}", side(&left), side(&right))
+    format!(
+        "{}{}{}{between}{}{RESET}",
+        background(BAR),
+        side(&left),
+        foreground(THREAD),
+        side(&right)
+    )
 }
 
 fn side(badges: &[Shown]) -> String {

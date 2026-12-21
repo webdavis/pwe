@@ -64,3 +64,8 @@ fn a_provider_badge_reads_the_account_its_quota_was_last_reported_for() {
 
     assert_eq!(shown.as_deref(), Some(" Claude 5h ━━━━━━ 54% 2h "));
 }
+
+#[test]
+fn a_provider_badge_is_left_out_when_nothing_reported_its_quota() {
+    assert!(provider_badge(&[], &CLAUDE, now()).is_none());
+}

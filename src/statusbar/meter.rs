@@ -7,7 +7,11 @@ const HALF_LINE: &str = "╸";
 
 pub fn meter(percent: f64) -> (String, String) {
     let rounded = (percent * (CELLS * 2) as f64 / 100.0).round() as usize;
-    let steps = if percent > 0.0 { rounded.max(1) } else { 0 };
+    let steps = if percent > 0.0 {
+        rounded.clamp(1, CELLS * 2 - 1)
+    } else {
+        0
+    };
     let half = if steps % 2 == 1 { HALF_LINE } else { "" };
     (
         LINE.repeat(steps / 2) + half,

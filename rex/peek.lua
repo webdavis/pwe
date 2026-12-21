@@ -6,7 +6,10 @@ local function peek(context)
   if open then
     local layer = open.layer_id
     open = nil
-    rex.session.close_layer({ session_id = context.session_id, layer_id = layer })
+    local closed, failure = rex.session.close_layer({ session_id = context.session_id, layer_id = layer })
+    if closed == nil then
+      error(failure, 0)
+    end
     return
   end
   local failure

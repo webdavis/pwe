@@ -75,3 +75,34 @@ fn gather_adds_that_its_gatherer_was_readable_now() {
     );
     assert!(failures.is_empty());
 }
+
+#[test]
+fn gather_adds_that_its_gatherer_was_unreadable_and_why_and_still_returns_its_failures() {
+    let gatherer = GathererStub {
+        keys: vec!["a"],
+        failing: vec!["permission denied", "disk full"],
+    };
+
+    let (facts, failures) = make_sut(&gatherer).gather();
+
+    assert_eq!(
+        facts,
+        vec![
+            fact("a", FactValue::Text("value".to_string())),
+            fact(
+                "source.status",
+                pieces(&[
+                    ("state", "unreadable"),
+                    ("reason", "permission denied; disk full")
+                ])
+            ),
+        ]
+    );
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["permission denied", "disk full"]
+    );
+}

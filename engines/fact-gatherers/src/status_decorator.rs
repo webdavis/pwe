@@ -16,12 +16,16 @@ pub struct FactGathererStatusDecorator<'a> {
 impl FactGatherer for FactGathererStatusDecorator<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
         let (mut facts, failures) = self.gatherer.gather();
+        let text = |text: &str| FactValue::Text(text.to_string());
+        let mut status = BTreeMap::from([("state".to_string(), text("readable"))]);
+        if !failures.is_empty() {
+            let reasons: Vec<String> = failures.iter().map(|failure| failure.to_string()).collect();
+            status.insert("state".to_string(), text("unreadable"));
+            status.insert("reason".to_string(), text(&reasons.join("; ")));
+        }
         facts.push(EnvironmentFact {
             identity: self.status.clone(),
-            value: FactValue::Pieces(BTreeMap::from([(
-                "state".to_string(),
-                FactValue::Text("readable".to_string()),
-            )])),
+            value: FactValue::Pieces(status),
             observed: (self.current_time)(),
             since: None,
         });

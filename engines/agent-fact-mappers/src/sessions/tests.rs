@@ -426,3 +426,20 @@ fn a_wait_reason_that_is_not_text_is_not_shown() {
         }
     );
 }
+
+#[test]
+fn a_wait_reported_without_its_pieces_shows_no_reason() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "blocked", ago(10)),
+        saved("01a2", "agent.wait", "approval", ago(10)),
+    ]);
+    assert_eq!(
+        agents[0].state,
+        State::Blocked {
+            reason: None,
+            tool: None,
+        }
+    );
+}

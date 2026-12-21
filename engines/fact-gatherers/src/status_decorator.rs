@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::time::SystemTime;
 
-pub struct FactGathererStatusDecorator<'a> {
-    pub gatherer: &'a dyn FactGatherer,
+pub struct FactGathererStatusDecorator<'a, G: FactGatherer> {
+    pub gatherer: G,
     pub status: FactIdentity,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
 
-impl FactGatherer for FactGathererStatusDecorator<'_> {
+impl<G: FactGatherer> FactGatherer for FactGathererStatusDecorator<'_, G> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
         let (mut facts, failures) = self.gatherer.gather();
         let text = |text: &str| FactValue::Text(text.to_string());

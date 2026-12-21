@@ -70,11 +70,15 @@ fn read(answer: &str, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
     };
     let primary = result(2)?.pointer("/rateLimits/primary")?;
     let minutes = primary.get("windowDurationMins")?.as_u64()?;
-    let hours = minutes / 60;
+    let name = if minutes >= 1_440 {
+        format!("{}d", minutes / 1_440)
+    } else {
+        format!("{}h", minutes / 60)
+    };
     Some(vec![EnvironmentFact {
         identity: FactIdentity {
             subject,
-            key: format!("quota.{hours}h"),
+            key: format!("quota.{name}"),
         },
         value: FactValue::Pieces(BTreeMap::from([
             (

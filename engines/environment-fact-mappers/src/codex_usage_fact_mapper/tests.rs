@@ -84,3 +84,20 @@ fn a_quota_from_codex_holds_how_long_its_window_lasts_and_when_it_resets() {
         )])
     );
 }
+
+#[test]
+fn a_window_of_a_day_or_longer_is_named_in_whole_days_as_omp_names_it() {
+    let facts = mapped(&answer(chatgpt(), window(77, 10_080), Value::Null));
+
+    assert_eq!(
+        facts,
+        Ok(vec![fact(
+            "quota.7d",
+            numbers(&[
+                ("duration_ms", 604_800_000.0),
+                ("resets_at_ms", 1_765_674_000_000.0),
+                ("used_percent", 77.0),
+            ])
+        )])
+    );
+}

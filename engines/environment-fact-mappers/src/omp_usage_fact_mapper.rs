@@ -95,7 +95,9 @@ fn named(account: &Value) -> Option<String> {
     Some(format!(
         "the {} account {}",
         account.get("provider")?.as_str()?,
-        account.get("email")?.as_str()?
+        ["email", "accountId"]
+            .iter()
+            .find_map(|name| account.get(name)?.as_str())?
     ))
 }
 

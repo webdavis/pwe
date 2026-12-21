@@ -309,3 +309,22 @@ fn an_account_an_organisation_policy_rejected_is_a_failure_saying_so() {
         )]
     );
 }
+
+#[test]
+fn an_account_omp_lists_without_an_email_is_named_by_its_account_id() {
+    let answer = with(
+        &answer(vec![]),
+        "accountsWithoutUsage",
+        json!([{"provider": "anthropic", "type": "oauth", "accountId": "acct-0001"}]),
+    );
+
+    let (_, failures) = mapped(&answer);
+
+    assert_eq!(
+        failures,
+        vec![failure(
+            FailureKind::Unavailable,
+            "omp usage --json: no usage for the anthropic account acct-0001"
+        )]
+    );
+}

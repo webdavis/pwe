@@ -10,7 +10,7 @@ The environment engine, which reports facts about the owner's development enviro
 
 | Package | Path | May use |
 | --- | --- | --- |
-| program | repo root | the cores, the environment fact mappers and JSON, the service, `rusqlite`; `serde_json` in its tests |
+| program | repo root | the cores, the environment fact mappers and JSON, the service, `rusqlite`, `notify`; `serde_json` in its tests |
 | agent core | `engines/agent` | the standard library |
 | environment core | `engines/environment` | the standard library |
 | environment fact mappers | `engines/environment-fact-mappers` | the environment core, `serde_json` |

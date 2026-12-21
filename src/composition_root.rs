@@ -28,12 +28,14 @@ use environment_fact_mappers::{
 };
 use service::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
+const JOURNAL_READ_AT_MOST: Duration = Duration::from_secs(1);
 const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(15);
 
+pub type StartFileChangeTrigger =
+    dyn Fn(Option<&Path>, Duration) -> Box<dyn InspectionTrigger> + Sync;
 pub type StartIntervalTrigger = dyn Fn(Duration) -> Box<dyn InspectionTrigger> + Sync;
 
 pub struct CompositionRoot<'a> {
@@ -41,6 +43,7 @@ pub struct CompositionRoot<'a> {
     pub reader: &'a (dyn FileReader + Sync),
     pub current_time: &'a (dyn Fn() -> SystemTime + Sync),
     pub log: &'a (dyn InspectionFailureLog + Sync),
+    pub file_change_trigger: &'a StartFileChangeTrigger,
     pub interval_trigger: &'a StartIntervalTrigger,
     pub pwe: Option<PathBuf>,
     pub home: Option<PathBuf>,
@@ -140,10 +143,10 @@ impl CompositionRoot<'_> {
         };
         let record_harnesses = || {
             let facts = SQLiteFactStore::at(saved.clone());
-            let journals = JournalEnvironmentClient::new(
-                self.reader,
-                state.as_deref().map(|state| state.join("journal")),
-            );
+            let journal = state.as_deref().map(|state| state.join("journal"));
+            let journal_changed =
+                (self.file_change_trigger)(journal.as_deref(), JOURNAL_READ_AT_MOST);
+            let journals = JournalEnvironmentClient::new(self.reader, journal);
             let events = HarnessEventEnvironmentFactMapper::default();
             let harnesses = ExternalEnvironmentInspector {
                 client: &journals,
@@ -159,10 +162,9 @@ impl CompositionRoot<'_> {
                 current_time: self.current_time,
             };
             let recording = || remembered.save(reported.inspect());
-            let read_again = (self.interval_trigger)(JOURNALS_READ_EVERY);
             EnvironmentMonitor {
                 inspector: &recording,
-                trigger: read_again.as_ref(),
+                trigger: journal_changed.as_ref(),
                 log: self.log,
             }
             .run();

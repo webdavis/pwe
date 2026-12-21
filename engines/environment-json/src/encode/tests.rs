@@ -169,7 +169,7 @@ fn the_saved_example_is_what_encode_writes() {
                 message: "journal: session 01a2 lost events 2 to 3".to_string(),
             },
             InspectionFailure {
-                kind: FailureKind::Unsaved,
+                kind: FailureKind::Unavailable,
                 message: "not saved: disk full".to_string(),
                 ..failure("")
             },

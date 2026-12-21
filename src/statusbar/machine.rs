@@ -2,7 +2,7 @@
 mod tests;
 
 use super::badge::{Badge, badge, figure, label, meter_line, muted, secondary, usage};
-use super::colours::{DISK, FIGURE, RAM, SWAP};
+use super::colours::{CPU, DISK, FIGURE, RAM, SWAP};
 use super::pieces::number;
 use environment::{EnvironmentFact, Subject};
 
@@ -42,6 +42,15 @@ pub fn disk(facts: &[EnvironmentFact]) -> Option<Badge> {
     fields.extend(usage(used, DISK));
     fields.push(secondary("used"));
     Some(badge(fields))
+}
+
+pub fn cpu(facts: &[EnvironmentFact]) -> Option<Badge> {
+    let load = machine(facts, "machine.load")?;
+    let busy = number(load, "one_minute")? / number(load, "cores")? * 100.0;
+    Some(badge(vec![
+        label("CPU", CPU),
+        figure(&format!("{}%", busy.round()), FIGURE),
+    ]))
 }
 
 fn amount(bytes: f64) -> String {

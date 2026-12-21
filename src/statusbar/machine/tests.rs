@@ -1,4 +1,4 @@
-use super::{disk, ram, swap};
+use super::{cpu, disk, ram, swap};
 use crate::statusbar::plain::plain;
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::time::{Duration, SystemTime};
@@ -114,4 +114,21 @@ fn a_disk_used_at_95_percent_or_more_is_marked_as_critical() {
             ))),
         "{painted:?}"
     );
+}
+
+#[test]
+fn the_cpu_badge_shows_the_load_as_a_share_of_the_cores() {
+    let facts = [machine(
+        "machine.load",
+        &[
+            ("one_minute", 2.6),
+            ("five_minutes", 1.0),
+            ("fifteen_minutes", 1.0),
+            ("cores", 10.0),
+        ],
+    )];
+
+    let shown = cpu(&facts).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some(" CPU 26% "));
 }

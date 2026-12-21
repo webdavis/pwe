@@ -31,7 +31,7 @@ fn needs_you_counts_the_waiting_agents_and_the_age_of_the_oldest_wait() {
 
     let shown = needs_you(&agents, now()).map(|badge| plain(&badge.paint()));
 
-    assert_eq!(shown.as_deref(), Some(" Needs-you 2 · 14m "));
+    assert_eq!(shown.as_deref(), Some("Needs-you 2 · 14m"));
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn done_counts_the_agents_that_are_done() {
 
     let shown = done(&agents).map(|badge| plain(&badge.paint()));
 
-    assert_eq!(shown.as_deref(), Some(" Done 3 "));
+    assert_eq!(shown.as_deref(), Some("Done 3"));
 }
 
 #[test]

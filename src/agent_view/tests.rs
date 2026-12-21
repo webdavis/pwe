@@ -182,6 +182,16 @@ fn an_agent_whose_reported_process_pwe_cannot_understand_shows_so() {
 }
 
 #[test]
+fn an_agent_that_reported_a_state_pwe_does_not_know_shows_the_state() {
+    assert_eq!(
+        unknown_row(UnknownReason::StateNotKnown {
+            word: "retrying".to_string()
+        }),
+        "unknown  1m  omp  /a  01a2  reported a state pwe does not know: retrying\n"
+    );
+}
+
+#[test]
 fn a_story_that_ended_shows_ended_with_its_age() {
     let story = [Agent::new(
         "omp".to_string(),

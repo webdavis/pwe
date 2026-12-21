@@ -11,8 +11,8 @@ use std::time::SystemTime;
 
 const USAGE: &str = "  pwe env list --output json
                        Print the facts of this environment as JSON
-  pwe env history --output json
-                       Print every value each fact has held as JSON
+  pwe env history [--since <time>] [--until <time>] --output json
+                       Print the values each fact held between two times as JSON
 ";
 
 const EXAMPLES: &str = "  pwe env list --output json\n";

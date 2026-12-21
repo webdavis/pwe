@@ -2,6 +2,7 @@ use super::statusbar_detail_view;
 use crate::statusbar::plain::plain;
 use crate::statusbar_view::statusbar_view;
 use agent::{Agent, State};
+use environment::{EnvironmentFact, FactIdentity, FactValue, Subject, to_milliseconds};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -80,5 +81,62 @@ fn the_detail_lists_each_done_agent_newest_first() {
     assert_eq!(
         detail_lines(&shown),
         ["Done", "   5m  ~  finished", "  50m  ~/work/site  finished",]
+    );
+}
+
+fn quota(key: &str, pieces: &[(&str, f64)], minutes_ago: u32) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Account {
+                provider: "anthropic".to_string(),
+                account: "me@example.com".to_string(),
+            },
+            key: key.to_string(),
+        },
+        value: FactValue::Pieces(
+            pieces
+                .iter()
+                .map(|(name, number)| (name.to_string(), FactValue::Number(*number)))
+                .collect(),
+        ),
+        observed: now() - minutes_ago * MINUTE,
+        since: None,
+    }
+}
+
+fn resets_in(hours: u64) -> f64 {
+    to_milliseconds(now() + Duration::from_secs(hours * 3_600 + 60)) as f64
+}
+
+#[test]
+fn the_detail_shows_each_providers_account_and_every_window_it_has() {
+    let facts = [
+        quota(
+            "quota.5h",
+            &[("used_percent", 54.0), ("resets_at_ms", resets_in(2))],
+            1,
+        ),
+        quota(
+            "quota.7d",
+            &[("used_percent", 37.4), ("resets_at_ms", resets_in(96))],
+            1,
+        ),
+        quota(
+            "quota.7d.opus",
+            &[("used_percent", 81.0), ("resets_at_ms", resets_in(96))],
+            1,
+        ),
+    ];
+
+    let shown = statusbar_detail_view(&facts, &[], now(), 120, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        [
+            "Claude  me@example.com",
+            "  54%  5h  resets in 2h",
+            "  37%  7d  resets in 4d",
+            "  81%  7d opus  resets in 4d",
+        ]
     );
 }

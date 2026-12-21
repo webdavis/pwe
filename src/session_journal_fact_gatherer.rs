@@ -22,9 +22,13 @@ impl<'a> SessionJournalFactGatherer<'a> {
         file: PathBuf,
         current_time: &'a dyn Fn() -> SystemTime,
     ) -> Self {
+        let name = file
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
         Self {
             client: SessionJournalEnvironmentClient::new(reader, file),
-            mapper: HarnessEventEnvironmentFactMapper::default(),
+            mapper: HarnessEventEnvironmentFactMapper::of_journal(&name),
             current_time,
         }
     }

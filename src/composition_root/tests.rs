@@ -253,6 +253,17 @@ fn service_run_records_what_the_journals_report_for_env_list_to_show() {
 }
 
 #[test]
+fn service_run_logs_a_source_that_fails() {
+    let outside = Outside::new("service-logs");
+    outside.runner.answers("gh", Err("gh: no token"));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().join("\n");
+    assert!(written.contains("gh: no token"), "{written}");
+}
+
+#[test]
 fn rex_get_config_prints_the_config_rex_loads() {
     let outside = Outside::new("rex-config");
 
@@ -580,4 +591,26 @@ fn agent_list_shows_an_agent_not_heard_from_in_over_a_day_as_unknown() {
     let listed = two_days_later.run(&["agent".to_string(), "list".to_string()]);
 
     assert!(listed.output.contains("unknown"), "{}", listed.output);
+}
+
+#[test]
+fn env_list_lists_the_pull_requests_the_service_saved() {
+    let outside = Outside::new("pull-requests");
+    outside.runner.answers(
+        "gh",
+        Ok(include_str!(
+            "../../engines/environment-queries/src/github_pull_request_fact_mapper/pull_requests.json"
+        )),
+    );
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed.output.contains(
+            r#"{"subject":{"type":"pull_request","repository":"example-owner/lantern","number":25},"#
+        ),
+        "{}",
+        listed.output
+    );
 }

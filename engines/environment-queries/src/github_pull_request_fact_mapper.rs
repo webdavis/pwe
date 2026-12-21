@@ -15,8 +15,8 @@ const COMMAND: &[&str] = &[
     "-f",
     concat!(
         "query={",
-        r#" mine: search(type: ISSUE, first: 100, query: "is:pr is:open author:@me archived:false") { nodes { ...pull } }"#,
-        r#" reviewing: search(type: ISSUE, first: 100, query: "is:pr is:open review-requested:@me archived:false") { nodes { ...pull } }"#,
+        r#" mine: search(type: ISSUE, first: 100, query: "is:pr is:open author:@me archived:false") { issueCount nodes { ...pull } }"#,
+        r#" reviewing: search(type: ISSUE, first: 100, query: "is:pr is:open review-requested:@me archived:false") { issueCount nodes { ...pull } }"#,
         " } fragment pull on PullRequest {",
         " repository { nameWithOwner } number title url state isDraft reviewDecision mergeStateStatus",
         " commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }"
@@ -55,35 +55,53 @@ impl EnvironmentFactMapper for GitHubPullRequestEnvironmentFactMapper {
                 .collect();
             return failed(FailureKind::Refused, &messages.join("; "));
         }
-        match facts(&json, observed) {
-            Some(facts) => Inspection {
-                facts,
-                failures: vec![],
-            },
-            None => failed(FailureKind::Unreadable, "unreadable answer"),
-        }
+        read(&json, observed)
+            .unwrap_or_else(|| failed(FailureKind::Unreadable, "unreadable answer"))
+    }
+}
+
+fn failure(kind: FailureKind, message: &str) -> InspectionFailure {
+    InspectionFailure {
+        identity: None,
+        kind,
+        message: format!("gh api graphql: {message}"),
     }
 }
 
 fn failed(kind: FailureKind, message: &str) -> Inspection {
     Inspection {
         facts: vec![],
-        failures: vec![InspectionFailure {
-            identity: None,
-            kind,
-            message: format!("gh api graphql: {message}"),
-        }],
+        failures: vec![failure(kind, message)],
     }
 }
 
-fn facts(json: &Value, observed: SystemTime) -> Option<Vec<EnvironmentFact>> {
-    let mut facts = vec![];
-    for (list, requested) in [("mine", false), ("reviewing", true)] {
-        for node in json.pointer(&format!("/data/{list}/nodes"))?.as_array()? {
-            facts.extend(pull_request(node, requested, observed)?);
+fn read(json: &Value, observed: SystemTime) -> Option<Inspection> {
+    let mut inspection = Inspection::default();
+    for (list, requested, named) in [
+        ("mine", false, "of my open pull requests"),
+        (
+            "reviewing",
+            true,
+            "open pull requests where my review is requested",
+        ),
+    ] {
+        let search = json.pointer(&format!("/data/{list}"))?;
+        let nodes = search.get("nodes")?.as_array()?;
+        for node in nodes {
+            inspection
+                .facts
+                .extend(pull_request(node, requested, observed)?);
+        }
+        let total = search.get("issueCount")?.as_u64()?;
+        let read = nodes.len() as u64;
+        if read < total {
+            inspection.failures.push(failure(
+                FailureKind::Lost,
+                &format!("{} of {total} {named} left out", total - read),
+            ));
         }
     }
-    Some(facts)
+    Some(inspection)
 }
 
 fn pull_request(

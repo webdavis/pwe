@@ -19,6 +19,7 @@ use environment::{
 };
 use environment_queries::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
+    github_pull_request_fact_mapper::GitHubPullRequestEnvironmentFactMapper,
     harness_event_fact_mapper::HarnessEventEnvironmentFactMapper,
     machine_load_fact_mapper::MachineLoadEnvironmentFactMapper,
     machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper,
@@ -30,6 +31,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 const JOURNALS_READ_EVERY: Duration = Duration::from_secs(1);
+const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(60);
 
 pub type StartIntervalPause = dyn Fn(Duration) -> Box<dyn Pause> + Sync;
 
@@ -121,8 +123,17 @@ impl CompositionRoot<'_> {
             inner: &remembered,
             scope: HarnessEventEnvironmentFactMapper::reports,
         };
+        let recent = LocalEnvironmentInspector {
+            store: &facts,
+            policy: FactCachePolicy::FIVE_MINUTES,
+            clock: self.clock,
+        };
+        let pull_requests = ScopedEnvironmentInspector {
+            inner: &recent,
+            scope: GitHubPullRequestEnvironmentFactMapper::reports,
+        };
         let listed = CompositeEnvironmentInspector {
-            inspectors: &[&falling_back, &sessions],
+            inspectors: &[&falling_back, &sessions, &pull_requests],
         };
         let env = EnvCommand {
             inspector: &listed,
@@ -155,9 +166,30 @@ impl CompositionRoot<'_> {
             }
             .run();
         };
+        let record_github = || {
+            let facts = SQLiteFactStore::at(saved.clone());
+            let (github_client, github_mapper) =
+                GitHubPullRequestEnvironmentFactMapper::with_client(self.runner);
+            let github = ExternalEnvironmentInspector {
+                client: &github_client,
+                mapper: &github_mapper,
+                clock: self.clock,
+            };
+            let recording = SavingEnvironmentInspector {
+                inner: &github,
+                store: &facts,
+            };
+            let pause = (self.interval_pause)(GITHUB_ASKED_EVERY);
+            EnvironmentWatch {
+                inspector: &recording,
+                pause: pause.as_ref(),
+                log: self.log,
+            }
+            .run();
+        };
         let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
         let service = ServiceCommand {
-            watches: &[&record_harnesses],
+            watches: &[&record_harnesses, &record_github],
             pwe: self.pwe.as_deref(),
             log: service_log.as_deref(),
         };

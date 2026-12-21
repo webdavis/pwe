@@ -1,0 +1,125 @@
+use super::SessionProcessFactGatherer;
+use environment::{
+    CommandRunner, EnvironmentFact, FactIdentity, FactValue, InspectionFailure, SourceFailure,
+    Subject,
+};
+use fact_gatherers::FactGatherer;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::time::{Duration, SystemTime};
+
+const LISTING: &str = "  361 Thu Apr  1 07:48:40 1976    \n 4242 Fri Dec 18 07:30:51 2026    \n";
+
+struct RunnerSpy {
+    ran: RefCell<Vec<Vec<String>>>,
+}
+
+impl CommandRunner for RunnerSpy {
+    fn run(&self, words: &[&str]) -> Result<String, SourceFailure> {
+        self.ran
+            .borrow_mut()
+            .push(words.iter().map(|word| word.to_string()).collect());
+        Ok(LISTING.to_string())
+    }
+}
+
+fn runner() -> RunnerSpy {
+    RunnerSpy {
+        ran: RefCell::new(vec![]),
+    }
+}
+
+fn now() -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_000)
+}
+
+fn session(id: &str) -> Subject {
+    Subject::Session {
+        harness: "omp".to_string(),
+        session: id.to_string(),
+    }
+}
+
+fn fact(id: &str, key: &str, value: FactValue) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: session(id),
+            key: key.to_string(),
+        },
+        value,
+        observed: SystemTime::UNIX_EPOCH,
+        since: Some(SystemTime::UNIX_EPOCH),
+    }
+}
+
+fn text(value: &str) -> FactValue {
+    FactValue::Text(value.to_string())
+}
+
+fn live_with_process(id: &str, pid: f64, started: &str) -> Vec<EnvironmentFact> {
+    vec![
+        fact(id, "session.state", text("live")),
+        fact(
+            id,
+            "session.process",
+            FactValue::Pieces(BTreeMap::from([
+                ("pid".to_string(), FactValue::Number(pid)),
+                ("started".to_string(), text(started)),
+            ])),
+        ),
+    ]
+}
+
+fn process_state(id: &str, state: &str) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: session(id),
+            key: "session.process_state".to_string(),
+        },
+        value: text(state),
+        observed: now(),
+        since: None,
+    }
+}
+
+fn gather(saved: Vec<EnvironmentFact>, runner: &RunnerSpy) -> Vec<EnvironmentFact> {
+    let saved = move || -> Result<Vec<EnvironmentFact>, InspectionFailure> { Ok(saved.clone()) };
+    let (facts, failures) = SessionProcessFactGatherer {
+        saved: &saved,
+        runner,
+        current_time: &now,
+    }
+    .gather();
+    assert!(failures.is_empty());
+    facts
+}
+
+#[test]
+fn gathers_whether_the_process_of_each_live_session_that_reported_one_still_runs() {
+    let runner = runner();
+    let saved = [
+        live_with_process("01a2", 4242.0, "Fri Dec 18 07:30:51 2026"),
+        live_with_process("01b7", 5151.0, "Fri Dec 18 07:30:51 2026"),
+    ]
+    .concat();
+
+    assert_eq!(
+        gather(saved, &runner),
+        [
+            process_state("01a2", "running"),
+            process_state("01b7", "gone")
+        ]
+    );
+    assert_eq!(
+        *runner.ran.borrow(),
+        [[
+            "/usr/bin/env",
+            "LC_ALL=C",
+            "TZ=UTC",
+            "/bin/ps",
+            "-A",
+            "-o",
+            "pid=,lstart="
+        ]]
+    );
+}

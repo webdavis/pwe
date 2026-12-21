@@ -1,0 +1,51 @@
+#[cfg(test)]
+mod tests;
+
+use environment::{
+    CommandRunner, EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector, FactValue,
+};
+use environment_fact_mappers::session_process_fact_mapper::SessionProcessEnvironmentFactMapper;
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
+use std::error::Error;
+use std::time::SystemTime;
+
+pub struct SessionProcessFactGatherer<'a> {
+    pub saved: &'a dyn EnvironmentInspector,
+    pub runner: &'a dyn CommandRunner,
+    pub current_time: &'a dyn Fn() -> SystemTime,
+}
+
+impl FactGatherer for SessionProcessFactGatherer<'_> {
+    fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
+        let saved = match self.saved.inspect() {
+            Ok(saved) => saved,
+            Err(failure) => return (vec![], vec![Box::new(failure)]),
+        };
+        let reported = saved
+            .iter()
+            .filter(|fact| fact.identity.key == "session.process")
+            .filter_map(|fact| {
+                let FactValue::Pieces(pieces) = &fact.value else {
+                    return None;
+                };
+                let (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) =
+                    (pieces.get("pid"), pieces.get("started"))
+                else {
+                    return None;
+                };
+                Some((fact.identity.subject.clone(), *pid as u64, started.clone()))
+            })
+            .collect();
+        let (client, mapper) =
+            SessionProcessEnvironmentFactMapper::with_client(self.runner, reported);
+        let inspector = ExternalEnvironmentInspector {
+            client: &client,
+            mapper: &mapper,
+            current_time: self.current_time,
+        };
+        EnvironmentInspectorFactGathererAdapter {
+            inspector: &inspector,
+        }
+        .gather()
+    }
+}

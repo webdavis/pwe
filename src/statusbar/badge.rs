@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::colours::{Colour, SECONDARY, TRACK};
+use super::colours::{BAR, Colour, SECONDARY, SURFACE, TRACK};
 use super::meter::meter;
 
 const LEFT_CAP: &str = "";
@@ -53,8 +53,31 @@ impl Badge {
         let fields: Vec<String> = self
             .fields
             .iter()
-            .map(|field| field.iter().map(|run| run.text.as_str()).collect())
+            .map(|field| field.iter().map(Run::paint).collect())
             .collect();
-        format!("{LEFT_CAP} {} {RIGHT_CAP}", fields.join(" "))
+        let cap = format!("{}{}", background(BAR), foreground(SURFACE));
+        format!(
+            "{cap}{LEFT_CAP}{} {} {cap}{RIGHT_CAP}",
+            background(SURFACE),
+            fields.join(" ")
+        )
     }
+}
+
+impl Run {
+    fn paint(&self) -> String {
+        let ink = foreground(self.colour);
+        match self.bold {
+            true => format!("{ink}\u{1b}[1m{}\u{1b}[22m", self.text),
+            false => format!("{ink}{}", self.text),
+        }
+    }
+}
+
+pub fn foreground(Colour(red, green, blue): Colour) -> String {
+    format!("\u{1b}[38;2;{red};{green};{blue}m")
+}
+
+pub fn background(Colour(red, green, blue): Colour) -> String {
+    format!("\u{1b}[48;2;{red};{green};{blue}m")
 }

@@ -202,6 +202,16 @@ fn an_agent_with_a_report_that_could_not_be_used_shows_why() {
 }
 
 #[test]
+fn an_agent_whose_journal_cannot_be_read_shows_why() {
+    assert_eq!(
+        unknown_row(UnknownReason::JournalUnreadable {
+            detail: "permission denied".to_string()
+        }),
+        "unknown  1m  omp  /a  01a2  its journal cannot be read: permission denied\n"
+    );
+}
+
+#[test]
 fn a_story_that_ended_shows_ended_with_its_age() {
     let story = [Agent::new(
         "omp".to_string(),

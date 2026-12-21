@@ -125,7 +125,11 @@ impl Event {
 
     fn unusable(&self, unusable: Unusable) -> EnvironmentFact {
         self.fact(
-            "journal.unusable_report",
+            if unusable.about_usage {
+                "journal.unusable_usage_report"
+            } else {
+                "journal.unusable_report"
+            },
             FactValue::Pieces(BTreeMap::from([
                 (
                     "kind".to_string(),

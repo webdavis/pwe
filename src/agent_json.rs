@@ -7,15 +7,19 @@ use environment_json::encode_value;
 
 pub fn agent_json(agents: &[Agent], failures: &[String]) -> String {
     let agents: Vec<String> = agents.iter().map(encode_agent).collect();
+    format!(
+        r#"{{"version":1,"agents":[{}],"failures":[{}]}}"#,
+        agents.join(","),
+        encode_failures(failures)
+    )
+}
+
+fn encode_failures(failures: &[String]) -> String {
     let failures: Vec<String> = failures
         .iter()
         .map(|failure| object(&[("message", Some(text(failure)))]))
         .collect();
-    format!(
-        r#"{{"version":1,"agents":[{}],"failures":[{}]}}"#,
-        agents.join(","),
-        failures.join(",")
-    )
+    failures.join(",")
 }
 
 fn encode_agent(agent: &Agent) -> String {

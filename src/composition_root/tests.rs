@@ -604,6 +604,31 @@ fn service_run_logs_that_omp_could_not_say_the_usage() {
 }
 
 #[test]
+fn env_list_and_statusbar_still_show_the_saved_usage_with_its_age_when_omp_fails() {
+    let outside = Outside::new("saved-usage-when-omp-fails");
+    outside.runner.answers("omp usage --json", Ok(OMP_USAGE));
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(3_600);
+    outside
+        .runner
+        .answers("omp usage --json", Err("omp: auth broker request failed"));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+    let row = plain(&outside.run(&["statusbar"]).output);
+
+    assert!(
+        listed.contains(concat!(
+            r#"{"subject":{"type":"account","provider":"anthropic","account":"me@example.com"},"#,
+            r#""key":"quota.5h","value":{"used_percent":42},"#,
+            r#""since_ms":1765670460000,"observed_ms":1765670460000}"#
+        )),
+        "{listed}"
+    );
+    assert!(row.contains("Claude 5h stale 1h"), "{row}");
+}
+
+#[test]
 fn service_run_logs_an_account_omp_has_no_usage_for() {
     let outside = Outside::new("service-usage-missing");
     outside.runner.answers(

@@ -1,5 +1,8 @@
 use super::SessionProcessEnvironmentFactMapper;
-use environment::{EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Subject};
+use environment::{
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    InspectionFailure, Subject,
+};
 use std::time::{Duration, SystemTime};
 
 const LISTING: &str = "  361 Thu Apr  1 07:48:40 1976    \n 4242 Fri Dec 18 07:30:51 2026    \n";
@@ -27,7 +30,11 @@ fn process_state(id: &str, state: &str, observed: SystemTime) -> EnvironmentFact
 fn a_process_with_the_same_id_and_start_is_running() {
     let observed = SystemTime::UNIX_EPOCH + Duration::from_secs(60);
     let mapper = SessionProcessEnvironmentFactMapper {
-        reported: vec![(session("01a2"), 4242, "Fri Dec 18 07:30:51 2026".to_string())],
+        reported: vec![(
+            session("01a2"),
+            4242,
+            "Fri Dec 18 07:30:51 2026".to_string(),
+        )],
     };
 
     assert_eq!(
@@ -40,8 +47,16 @@ fn a_process_with_the_same_id_and_start_is_running() {
 fn a_process_with_a_different_start_or_no_such_id_is_gone() {
     let mapper = SessionProcessEnvironmentFactMapper {
         reported: vec![
-            (session("01a2"), 4242, "Thu Dec 17 09:00:00 2026".to_string()),
-            (session("01b7"), 5151, "Fri Dec 18 07:30:51 2026".to_string()),
+            (
+                session("01a2"),
+                4242,
+                "Thu Dec 17 09:00:00 2026".to_string(),
+            ),
+            (
+                session("01b7"),
+                5151,
+                "Fri Dec 18 07:30:51 2026".to_string(),
+            ),
         ],
     };
 
@@ -52,4 +67,26 @@ fn a_process_with_a_different_start_or_no_such_id_is_gone() {
             process_state("01b7", "gone", SystemTime::UNIX_EPOCH),
         ])
     );
+}
+
+#[test]
+fn an_answer_with_no_readable_line_is_one_failure_and_no_facts() {
+    let mapper = SessionProcessEnvironmentFactMapper {
+        reported: vec![(
+            session("01a2"),
+            4242,
+            "Fri Dec 18 07:30:51 2026".to_string(),
+        )],
+    };
+
+    for answer in ["", "\n", "ps: broken\n"] {
+        assert_eq!(
+            mapper.map(answer, SystemTime::UNIX_EPOCH),
+            Err(InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "ps: unreadable answer".to_string(),
+            })
+        );
+    }
 }

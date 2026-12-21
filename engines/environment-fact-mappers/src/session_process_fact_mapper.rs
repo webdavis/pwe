@@ -2,7 +2,8 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
+    InspectionFailure, Subject,
 };
 use std::time::SystemTime;
 
@@ -21,6 +22,13 @@ impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {
         observed: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         let running: Vec<(u64, &str)> = answer.lines().filter_map(process).collect();
+        if running.is_empty() {
+            return Err(InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "ps: unreadable answer".to_string(),
+            });
+        }
         Ok(self
             .reported
             .iter()

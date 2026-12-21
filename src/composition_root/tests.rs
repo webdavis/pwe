@@ -1091,3 +1091,19 @@ fn clipboard_get_kind_answers_from_a_real_pasteboard() {
 
     assert_eq!(answer, Answer::success("image\n".to_string()));
 }
+
+#[test]
+fn agent_history_says_why_when_the_saved_facts_cannot_be_read() {
+    let mut outside = Outside::new("agent-history-unsaved");
+    outside.state = None;
+
+    let told = outside.run(&["agent", "history", "01a2"]);
+
+    assert!(
+        told.error
+            .contains("pwe: saved facts: no folder to keep them in\n"),
+        "{}",
+        told.error
+    );
+    assert_eq!(told.exit_code, 1);
+}

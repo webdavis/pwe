@@ -24,7 +24,6 @@ rex = {
     bindings[key] = target
   end,
   action = function() end,
-  on = function() end,
 }
 
 local function keys_with(options)

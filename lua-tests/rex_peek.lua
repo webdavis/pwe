@@ -3,7 +3,8 @@ local opened
 local closed
 local open_answer
 local open_failure
-local handlers
+local shown
+local viewed
 local close_failure
 local bindings
 
@@ -14,17 +15,25 @@ rex = {
   bind = function(key, target)
     bindings[key] = target
   end,
-  on = function(event, handler)
-    handlers[event] = handler
-  end,
   layout = {
     block = function(block)
       return { block = block }
     end,
   },
   session = {
+    view = function(arguments)
+      viewed = arguments.session_id
+      local layers = { { layer_id = "layer:tiled", kind = "tiled" } }
+      for layer_id in pairs(shown) do
+        layers[#layers + 1] = { layer_id = layer_id, kind = "floating" }
+      end
+      return { windows = { { window_id = "window:other", layers = {} }, { layers = layers } } }
+    end,
     new_layer = function(arguments)
       opened[#opened + 1] = arguments
+      if open_answer then
+        shown[open_answer.layer_id] = true
+      end
       return open_answer, open_failure
     end,
     close_layer = function(arguments)
@@ -32,6 +41,7 @@ rex = {
       if close_failure then
         return nil, close_failure
       end
+      shown[arguments.layer_id] = nil
       return {}, nil
     end,
   },
@@ -42,7 +52,8 @@ local function load_with(options)
   opened = {}
   open_answer = { layer_id = "layer:peek", block_ids = { "block:peek" } }
   closed = {}
-  handlers = {}
+  shown = {}
+  viewed = nil
   bindings = {}
   open_failure = nil
   close_failure = nil
@@ -89,14 +100,11 @@ expect("the peek run after it closed opens a layer again", #opened, 2)
 
 load_with({})
 peek()
-handlers.block_closed({ origin = "block_closed" }, { block_id = "block:other" })
+shown = {}
 peek()
-expect("another block closing leaves the peek open", #closed, 1)
-peek()
-handlers.block_closed({ origin = "block_closed" }, { block_id = "block:peek" })
-peek()
-expect("the peek whose block closed by itself has nothing to close", #closed, 1)
-expect("the peek whose block closed by itself opens again", #opened, 3)
+expect("the peek whose layer closed by itself has nothing to close", #closed, 0)
+expect("the peek whose layer closed by itself opens again", #opened, 2)
+expect("the peek looks for its layer in the pressed session", viewed, "session:pressed")
 
 load_with({})
 open_answer, open_failure = nil, "conflict: the session has no windows"

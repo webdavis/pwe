@@ -98,3 +98,21 @@ fn get_launch_agent_says_why_it_cannot_tell_where_pwe_is_installed() {
         ))
     );
 }
+
+#[test]
+fn get_launch_agent_fails_when_there_is_no_folder_for_its_log() {
+    let sut = ServiceCommand {
+        jobs: &[],
+        pwe: Ok(Path::new("/bin/pwe")),
+        log: None,
+    };
+
+    let answer = sut.run(&["get", "launch-agent"]);
+
+    assert_eq!(
+        answer,
+        Some(Answer::runtime_failure(
+            "pwe: cannot tell where it is installed\n".to_string()
+        ))
+    );
+}

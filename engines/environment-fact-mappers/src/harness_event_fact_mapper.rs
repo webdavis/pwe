@@ -86,15 +86,13 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                     .last_report
                     .get()
                     .map(|before| before + Duration::from_millis(1));
-                let just_before_the_next = || {
+                let with_the_next = || {
                     let next = lines[place..]
                         .iter()
                         .find_map(|(_, event)| event.as_ref())?;
-                    next.observed.checked_sub(Duration::from_millis(1))
+                    Some(next.observed)
                 };
-                let observed = just_after_the_last
-                    .or_else(just_before_the_next)
-                    .unwrap_or(read);
+                let observed = just_after_the_last.or_else(with_the_next).unwrap_or(read);
                 facts.push(EnvironmentFact {
                     identity: FactIdentity {
                         subject: self.session(),

@@ -97,7 +97,7 @@ fn a_line_without_a_harness_is_an_unusable_report_and_the_other_lines_are_still_
                 "01a2",
                 "unreadable_line",
                 r#"unreadable line: {"version":1,"sequence":1,"at_ms":6000,"session":"01a2","event":"agent_start"}"#,
-                6_099
+                6_100
             ),
             fact("01a2", "agent.state", text("done"), 6_100),
         ])
@@ -388,7 +388,7 @@ fn a_line_it_cannot_read_is_an_unusable_report_on_its_journals_session_just_afte
 }
 
 #[test]
-fn a_line_it_cannot_read_before_any_report_is_placed_just_before_the_report_after_it() {
+fn a_line_it_cannot_read_before_any_report_takes_the_time_of_the_report_after_it() {
     let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl").unwrap();
     let lines =
         "{\"version\":1,\"sequ\n".to_string() + &line(1, 6_000, "01a2", r#""event":"agent_start""#);
@@ -402,7 +402,7 @@ fn a_line_it_cannot_read_before_any_report_is_placed_just_before_the_report_afte
                 "01a2",
                 "unreadable_line",
                 r#"unreadable line: {"version":1,"sequ"#,
-                5_999
+                6_000
             ),
             fact("01a2", "agent.state", text("working"), 6_000),
         ])

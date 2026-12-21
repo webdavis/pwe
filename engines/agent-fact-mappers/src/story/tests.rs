@@ -48,3 +48,15 @@ fn one_state_said_is_a_story_of_one_entry_from_when_it_began() {
 
     assert_eq!(story(&facts, "01a2"), [entry(State::Working, at(10))]);
 }
+
+#[test]
+fn a_later_state_is_a_second_entry_from_when_it_began() {
+    let mut facts = started(at(10));
+    facts.push(text("agent.state", "idle", at(10)));
+    facts.push(text("agent.state", "working", at(20)));
+
+    assert_eq!(
+        story(&facts, "01a2"),
+        [entry(State::Idle, at(10)), entry(State::Working, at(20))]
+    );
+}

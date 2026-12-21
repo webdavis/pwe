@@ -3,8 +3,7 @@ mod tests;
 
 use crate::command::{Answer, Command};
 use crate::failure_line::failure_line;
-use crate::printable::printable;
-use crate::time_argument::time_argument;
+use crate::history_flags::history_flags;
 use environment::EnvironmentHistory;
 use environment_json::{encode, encode_history};
 use fact_gatherers::FactGatherer;
@@ -58,33 +57,15 @@ impl Command for EnvCommand<'_> {
 }
 
 impl EnvCommand<'_> {
-    fn history(&self, range: &[&str]) -> Option<Answer> {
-        let now = (self.current_time)();
-        let (mut since, mut until, mut json) = (SystemTime::UNIX_EPOCH, now, false);
-        for flag in range.chunks(2) {
-            let (edge, time) = match flag {
-                ["--since", time] => (&mut since, time),
-                ["--until", time] => (&mut until, time),
-                ["--output", "json"] => {
-                    json = true;
-                    continue;
-                }
-                _ => return None,
-            };
-            match time_argument(time, now) {
-                Some(read) => *edge = read,
-                None => return Some(not_a_time(time)),
-            }
-        }
-        if !json {
+    fn history(&self, flags: &[&str]) -> Option<Answer> {
+        let read = match history_flags("env history", flags, (self.current_time)())? {
+            Ok(read) => read,
+            Err(usage) => return Some(usage),
+        };
+        if !read.json {
             return Some(no_plain_listing("history"));
         }
-        if since > until {
-            return Some(Answer::usage_failure(
-                "pwe: env history --since is later than --until\n".to_string(),
-            ));
-        }
-        Some(match self.history.inspect_between(since, until) {
+        Some(match self.history.inspect_between(read.since, read.until) {
             Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
             Err(failure) => Answer::runtime_failure(failure_line(&failure)),
         })
@@ -94,16 +75,5 @@ impl EnvCommand<'_> {
 fn no_plain_listing(verb: &str) -> Answer {
     Answer::usage_failure(format!(
         "pwe: env {verb} has no plain listing yet\nRun: pwe env {verb} --output json\n"
-    ))
-}
-
-fn not_a_time(text: &str) -> Answer {
-    Answer::usage_failure(format!(
-        concat!(
-            "pwe: env history cannot read \"{}\" as a time\n",
-            "Write an exact time like 2026-12-19T14:00:00Z, ",
-            "or how long ago like 30s, 10m, 3h, 2d or 1w\n"
-        ),
-        printable(text)
     ))
 }

@@ -1,7 +1,7 @@
 use super::SessionProcessFactGatherer;
 use environment::{
-    CommandRunner, EnvironmentFact, FactIdentity, FactValue, InspectionFailure, SourceFailure,
-    Subject,
+    CommandRunner, EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure,
+    SourceFailure, Subject,
 };
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
@@ -151,4 +151,33 @@ fn leaves_out_sessions_already_ended_or_whose_process_is_already_gone() {
     .concat();
 
     assert_eq!(gather(saved, &runner), [process_state("01a2", "running")]);
+}
+
+#[test]
+fn a_failure_to_read_the_saved_facts_is_its_one_failure_and_runs_nothing() {
+    let runner = runner();
+    let saved = || -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk full".to_string(),
+        })
+    };
+
+    let (facts, failures) = SessionProcessFactGatherer {
+        saved: &saved,
+        runner: &runner,
+        current_time: &now,
+    }
+    .gather();
+
+    assert!(facts.is_empty());
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        ["saved facts: disk full"]
+    );
+    assert!(runner.ran.borrow().is_empty());
 }

@@ -510,3 +510,31 @@ fn agent_list_leaves_out_a_session_whose_harness_process_is_gone() {
 
     assert!(!listed.contains("01a2"), "{listed}");
 }
+
+#[test]
+fn agent_list_shows_what_a_journal_reported_without_the_service_having_run() {
+    let outside = Outside::new("agent-without-service");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let reports = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
+        "\n",
+        r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"agent_start"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01a2.jsonl"), Ok(reports.into()));
+
+    let listed = outside.run(&["agent", "list"]).output;
+
+    assert!(
+        listed.contains("01a2") && listed.contains("working"),
+        "{listed}"
+    );
+}

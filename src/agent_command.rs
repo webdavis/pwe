@@ -19,9 +19,11 @@ const USAGE: &str = "  pwe agent list       List the coding agents running on th
 const EXAMPLES: &str =
     "  pwe agent list\n  pwe agent list --output json\n  pwe agent history 01a2\n";
 
+type Told = (Vec<Agent>, Vec<String>);
+
 pub struct AgentCommand<'a> {
-    pub list: &'a dyn Fn() -> (Vec<Agent>, Vec<String>),
-    pub history: &'a dyn Fn(&str, SystemTime, SystemTime) -> (Vec<Agent>, Vec<String>),
+    pub list: &'a dyn Fn() -> Told,
+    pub history: &'a dyn Fn(&str, SystemTime, SystemTime) -> Told,
     pub current_time: &'a dyn Fn() -> SystemTime,
     pub home: Option<&'a Path>,
 }

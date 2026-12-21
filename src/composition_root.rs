@@ -1,0 +1,59 @@
+use crate::agent_command::AgentCommand;
+use crate::command::{Answer, Commands};
+use crate::env_command::EnvCommand;
+use crate::rex_command::RexCommand;
+use crate::rex_config::EmbeddedRexConfig;
+use crate::sqlite_fact_store::SQLiteFactStore;
+use environment::{
+    Clock, CommandEnvironmentClient, CommandRunner, CompositeEnvironmentInspector,
+    ExternalEnvironmentInspector, SavingEnvironmentInspector, Subject, git_branch_fact_mapper,
+};
+use std::path::PathBuf;
+
+pub struct CompositionRoot<'a> {
+    pub runner: &'a dyn CommandRunner,
+    pub clock: &'a dyn Clock,
+    pub pwe: Option<PathBuf>,
+    pub home: Option<PathBuf>,
+    pub folder: String,
+}
+
+impl CompositionRoot<'_> {
+    pub fn run(&self, arguments: &[String]) -> Answer {
+        let runner: &dyn CommandRunner = self.runner;
+        let home = self.home.as_deref();
+        let rex = RexCommand {
+            config: &EmbeddedRexConfig,
+            pwe: self.pwe.as_deref(),
+        };
+        let list = || agent::list(&[], &[], self.clock.now());
+        let agents = AgentCommand { list: &list, home };
+        let branch_client = CommandEnvironmentClient {
+            runner,
+            command: git_branch_fact_mapper::COMMAND,
+        };
+        let branch = ExternalEnvironmentInspector {
+            client: &branch_client,
+            subject: Subject::Folder {
+                path: self.folder.clone(),
+            },
+            key: git_branch_fact_mapper::KEY,
+            map: git_branch_fact_mapper::map,
+            clock: self.clock,
+        };
+        let environment = CompositeEnvironmentInspector {
+            inspectors: &[&branch],
+        };
+        let facts =
+            SQLiteFactStore::at(home.map(|home| home.join(".local/state/pwe/environment.sqlite")));
+        let saving = SavingEnvironmentInspector {
+            inner: &environment,
+            store: &facts,
+        };
+        let env = EnvCommand { inspector: &saving };
+        Commands {
+            nouns: &[&rex, &agents, &env],
+        }
+        .run(arguments)
+    }
+}

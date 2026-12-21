@@ -1,15 +1,35 @@
 #[cfg(test)]
 mod tests;
 
-use crate::EnvironmentFact;
+use crate::{EnvironmentFact, FactValue};
+use std::time::SystemTime;
+
+pub(crate) enum Freshness {
+    NothingNew,
+    Continued,
+    Began,
+}
+
+pub(crate) fn freshness(
+    saved: Option<(&FactValue, SystemTime)>,
+    fresh: &EnvironmentFact,
+) -> Freshness {
+    match saved {
+        Some((_, observed)) if fresh.observed <= observed => Freshness::NothingNew,
+        Some((value, _)) if *value == fresh.value => Freshness::Continued,
+        _ => Freshness::Began,
+    }
+}
 
 pub fn joined(mut saved: Vec<EnvironmentFact>, fresh: &[EnvironmentFact]) -> Vec<EnvironmentFact> {
     for fact in fresh {
-        match saved.iter_mut().find(|held| held.identity == fact.identity) {
-            Some(held) if fact.observed <= held.observed => {}
-            Some(held) if held.value == fact.value => held.observed = fact.observed,
-            Some(held) => *held = began(fact),
-            None => saved.push(began(fact)),
+        let held = saved.iter().position(|held| held.identity == fact.identity);
+        let against = held.map(|held| (&saved[held].value, saved[held].observed));
+        match (held, freshness(against, fact)) {
+            (_, Freshness::NothingNew) => {}
+            (Some(held), Freshness::Continued) => saved[held].observed = fact.observed,
+            (Some(held), Freshness::Began) => saved[held] = began(fact),
+            (None, _) => saved.push(began(fact)),
         }
     }
     saved

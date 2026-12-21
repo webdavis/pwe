@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::joined::{Freshness, freshness};
 use crate::{
     EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentMemory,
     EnvironmentRecord, FactCachePolicy, FactChange, FactIdentity, FactStore, FactValue,
@@ -40,13 +41,16 @@ fn changes(saved: Vec<SavedFact>, facts: &[EnvironmentFact]) -> Vec<FactChange> 
         .collect();
     let mut changes = vec![];
     for fact in facts {
-        match newest.get(&fact.identity) {
-            Some((_, observed)) if fact.observed <= *observed => continue,
-            Some((value, _)) if *value == fact.value => changes.push(FactChange::Continued {
+        let against = newest
+            .get(&fact.identity)
+            .map(|(value, observed)| (value, *observed));
+        match freshness(against, fact) {
+            Freshness::NothingNew => continue,
+            Freshness::Continued => changes.push(FactChange::Continued {
                 identity: fact.identity.clone(),
                 observed: fact.observed,
             }),
-            _ => changes.push(FactChange::Began(fact.clone())),
+            Freshness::Began => changes.push(FactChange::Began(fact.clone())),
         }
         newest.insert(fact.identity.clone(), (fact.value.clone(), fact.observed));
     }

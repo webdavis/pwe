@@ -288,6 +288,33 @@ fn env_list_says_when_the_background_service_has_never_run() {
 }
 
 #[test]
+fn env_list_says_the_background_service_is_not_running_when_it_stopped_more_than_a_day_ago() {
+    let outside = Outside::new("env-service-stopped-long-ago");
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -o lstart= -p 777",
+        Ok("Fri Dec 18 07:30:51 2026\n"),
+    );
+    outside.run(&["service", "run"]);
+    *outside.clock.lock().unwrap() += Duration::from_secs(2 * 24 * 60 * 60);
+    outside.runner.answers(
+        "/usr/bin/env LC_ALL=C TZ=UTC /bin/ps -A",
+        Ok("  361 Thu Apr  1 07:48:40 1976    \n"),
+    );
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed.error.contains(concat!(
+            "pwe: the background service is not running: ",
+            "pull requests and agent processes are not being refreshed\n"
+        )),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}
+
+#[test]
 fn env_list_says_when_pull_requests_were_not_refreshed() {
     let outside = Outside::new("env-pull-requests-stale");
     outside.runner.answers(

@@ -1,67 +1,46 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{
-    CommandRunner, EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity,
-    FactValue, Subject,
+use background_service::{Record, UnreadableRecord, service};
+use background_service_fact_mappers::{
+    process_to_check, record, running, service_fact, unreadable_record,
 };
-use environment_fact_mappers::service_process_fact_mapper::ServiceProcessEnvironmentFactMapper;
-use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
+use environment::{EnvironmentFact, EnvironmentMemory};
+use environment_fact_mappers::process_state_fact_mapper::ProcessStateEnvironmentFactMapper;
+use fact_gatherers::FactGatherer;
 use std::error::Error;
 use std::time::SystemTime;
 
 pub struct ServiceStateFactGatherer<'a> {
     pub saved: &'a dyn EnvironmentMemory,
-    pub runner: &'a dyn CommandRunner,
+    pub processes: &'a ProcessStateEnvironmentFactMapper,
+    pub check: &'a dyn FactGatherer,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
 
 impl FactGatherer for ServiceStateFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        let process = FactIdentity {
-            subject: Subject::Machine,
-            key: "service.process".to_string(),
-        };
-        let saved = match self.saved.recall(&process) {
-            Ok(saved) => saved,
+        let kept = match self.saved.recall(&record()) {
+            Ok(kept) => kept,
             Err(failure) => return (vec![], vec![Box::new(failure)]),
         };
-        let Some((pid, started)) = saved.and_then(pid_and_start) else {
-            return (
-                vec![EnvironmentFact {
-                    identity: FactIdentity {
-                        subject: Subject::Machine,
-                        key: "service.state".to_string(),
-                    },
-                    value: FactValue::Text("never_started".to_string()),
-                    observed: (self.current_time)(),
-                    since: None,
-                }],
-                vec![],
-            );
+        let record = match kept.as_ref().map(process_to_check) {
+            None => Record::Missing,
+            Some(None) => Record::Unreadable,
+            Some(Some(process)) => {
+                self.processes.check(vec![process]);
+                let (checked, failures) = self.check.gather();
+                if !failures.is_empty() {
+                    return (vec![], failures);
+                }
+                Record::Kept {
+                    running: running(&checked),
+                }
+            }
         };
-        let (client, mapper) =
-            ServiceProcessEnvironmentFactMapper::with_client(self.runner, pid, started);
-        let inspector = ExternalEnvironmentInspector {
-            client: &client,
-            mapper: &mapper,
-            current_time: self.current_time,
-        };
-        EnvironmentInspectorFactGathererAdapter {
-            inspector: &inspector,
+        match service(record) {
+            Ok(service) => (vec![service_fact(service, (self.current_time)())], vec![]),
+            Err(UnreadableRecord) => (vec![], vec![Box::new(unreadable_record())]),
         }
-        .gather()
-    }
-}
-
-fn pid_and_start(fact: EnvironmentFact) -> Option<(u64, String)> {
-    let FactValue::Pieces(mut pieces) = fact.value else {
-        return None;
-    };
-    match (pieces.remove("pid"), pieces.remove("started")) {
-        (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) => {
-            Some((pid as u64, started))
-        }
-        _ => None,
     }
 }

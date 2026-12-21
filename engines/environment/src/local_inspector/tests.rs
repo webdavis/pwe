@@ -567,7 +567,7 @@ fn recall_returns_the_saved_fact_of_the_identity_it_is_asked_for_with_when_it_be
 }
 
 #[test]
-fn recall_leaves_out_a_saved_fact_older_than_the_policy_allows_for_what_it_is_about() {
+fn recall_returns_a_saved_fact_however_old_whatever_it_is_about() {
     let old_session = about(session(), at(1));
     let old_folder = about(folder(), at(1));
     let store = StoreStub {
@@ -583,7 +583,11 @@ fn recall_leaves_out_a_saved_fact_older_than_the_policy_allows_for_what_it_is_ab
             .map(|fact| fact.map(|fact| fact.identity.subject)),
         Ok(Some(session()))
     );
-    assert_eq!(sut.recall(&old_folder.identity), Ok(None));
+    assert_eq!(
+        sut.recall(&old_folder.identity)
+            .map(|fact| fact.map(|fact| fact.identity.subject)),
+        Ok(Some(folder()))
+    );
 }
 
 #[test]

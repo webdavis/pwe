@@ -4,30 +4,33 @@ mod tests;
 use crate::process_listing::{COMMAND, processes};
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
-    FactValue, InspectionFailure, Subject,
+    FactValue, InspectionFailure,
 };
+use std::cell::RefCell;
 use std::time::SystemTime;
 
-pub struct SessionProcessEnvironmentFactMapper {
-    pub reported: Vec<(Subject, u64, String)>,
+#[derive(Default)]
+pub struct ProcessStateEnvironmentFactMapper {
+    reported: RefCell<Vec<(FactIdentity, u64, String)>>,
 }
 
-impl SessionProcessEnvironmentFactMapper {
-    pub fn with_client(
-        runner: &dyn CommandRunner,
-        reported: Vec<(Subject, u64, String)>,
-    ) -> (CommandEnvironmentClient<'_>, Self) {
+impl ProcessStateEnvironmentFactMapper {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
         (
             CommandEnvironmentClient {
                 runner,
                 command: COMMAND,
             },
-            Self { reported },
+            Self::default(),
         )
+    }
+
+    pub fn check(&self, reported: Vec<(FactIdentity, u64, String)>) {
+        *self.reported.borrow_mut() = reported;
     }
 }
 
-impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {
+impl EnvironmentFactMapper for ProcessStateEnvironmentFactMapper {
     fn sole_identity(&self) -> Option<FactIdentity> {
         None
     }
@@ -40,12 +43,10 @@ impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {
         let running = processes(answer)?;
         Ok(self
             .reported
+            .borrow()
             .iter()
-            .map(|(subject, pid, started)| EnvironmentFact {
-                identity: FactIdentity {
-                    subject: subject.clone(),
-                    key: "session.process_state".to_string(),
-                },
+            .map(|(identity, pid, started)| EnvironmentFact {
+                identity: identity.clone(),
                 value: FactValue::Text(
                     if running.contains(&(*pid, started.as_str())) {
                         "running"

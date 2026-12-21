@@ -5,6 +5,9 @@ use crate::agent_command::AgentCommand;
 use crate::clipboard_command::ClipboardCommand;
 use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
+use crate::fact_gatherer_refresh_warning_decorator::FactGathererRefreshWarningDecorator;
+use crate::fact_gatherer_service_warning_decorator::FactGathererServiceWarningDecorator;
+use crate::fact_gatherer_without_ended_sessions_decorator::FactGathererWithoutEndedSessionsDecorator;
 use crate::fallback_trigger_starter::FallbackTriggerStarter;
 use crate::omp_usage_fact_gatherer::OmpUsageFactGatherer;
 use crate::rex_command::RexCommand;
@@ -12,17 +15,17 @@ use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
 use crate::service_state_fact_gatherer::ServiceStateFactGatherer;
-use crate::service_warning_fact_gatherer::ServiceWarningFactGatherer;
+use crate::service_warning_view::service_warning_view;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use crate::statusbar_command::StatusbarCommand;
-use crate::without_ended_sessions_fact_gatherer::WithoutEndedSessionsFactGatherer;
 use clipboard::ClipboardReader;
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
     EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
-    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
+    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector,
+    SessionJournalEnvironmentClient, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -33,6 +36,7 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
     omp_usage_fact_mapper::OmpUsageEnvironmentFactMapper,
+    process_state_fact_mapper::ProcessStateEnvironmentFactMapper,
     service_start_fact_mapper::ServiceStartEnvironmentFactMapper,
 };
 use fact_gatherers::{
@@ -145,7 +149,7 @@ impl CompositionRoot<'_> {
             saved: &saved_sessions,
             fresh: &journals,
         };
-        let session_facts = WithoutEndedSessionsFactGatherer {
+        let session_facts = FactGathererWithoutEndedSessionsDecorator {
             gatherer: &session_facts,
         };
         let service_saved = ScopedEnvironmentInspector {
@@ -161,9 +165,20 @@ impl CompositionRoot<'_> {
         let service_saved = EnvironmentInspectorFactGathererAdapter {
             inspector: &service_saved,
         };
+        let (process_client, process_mapper) =
+            ProcessStateEnvironmentFactMapper::with_client(runner);
+        let process_check = ExternalEnvironmentInspector {
+            client: &process_client,
+            mapper: &process_mapper,
+            current_time,
+        };
+        let process_check = EnvironmentInspectorFactGathererAdapter {
+            inspector: &process_check,
+        };
         let service_state = ServiceStateFactGatherer {
             saved: &remembered,
-            runner,
+            processes: &process_mapper,
+            check: &process_check,
             current_time,
         };
         let service = FactGathererComposite {
@@ -172,10 +187,14 @@ impl CompositionRoot<'_> {
         let listed_agents = FactGathererComposite {
             gatherers: &[&session_facts, &service],
         };
-        let listed_agents = ServiceWarningFactGatherer {
+        let listed_agents = FactGathererServiceWarningDecorator {
+            gatherer: &listed_agents,
+            words: &service_warning_view,
+        };
+        let listed_agents = FactGathererRefreshWarningDecorator {
             gatherer: &listed_agents,
             current_time,
-            warns_about_refresh: true,
+            words: &service_warning_view,
         };
         let list = || {
             let (facts, failures) = listed_agents.gather();
@@ -283,10 +302,14 @@ impl CompositionRoot<'_> {
         let listed = FactGathererComposite {
             gatherers: &[&recorded, &session_facts, &pull_requests, &service],
         };
-        let listed = ServiceWarningFactGatherer {
+        let listed = FactGathererServiceWarningDecorator {
+            gatherer: &listed,
+            words: &service_warning_view,
+        };
+        let listed = FactGathererRefreshWarningDecorator {
             gatherer: &listed,
             current_time,
-            warns_about_refresh: true,
+            words: &service_warning_view,
         };
         let (github_client, github_mapper) =
             GitHubPullRequestEnvironmentFactMapper::with_client(runner);
@@ -328,10 +351,9 @@ impl CompositionRoot<'_> {
                 &service_without_refreshed,
             ],
         };
-        let listed_fetching_remote = ServiceWarningFactGatherer {
+        let listed_fetching_remote = FactGathererServiceWarningDecorator {
             gatherer: &listed_fetching_remote,
-            current_time,
-            warns_about_refresh: false,
+            words: &service_warning_view,
         };
         let env = EnvCommand {
             list: &listed,
@@ -403,10 +425,20 @@ impl CompositionRoot<'_> {
                 gatherer: &github,
                 record: &remembered,
             };
+            let (process_client, process_mapper) =
+                ProcessStateEnvironmentFactMapper::with_client(self.runner);
+            let process_check = ExternalEnvironmentInspector {
+                client: &process_client,
+                mapper: &process_mapper,
+                current_time: self.current_time,
+            };
+            let process_check = EnvironmentInspectorFactGathererAdapter {
+                inspector: &process_check,
+            };
             let processes = SessionProcessFactGatherer {
                 saved: &remembered,
-                runner: self.runner,
-                current_time: self.current_time,
+                processes: &process_mapper,
+                check: &process_check,
             };
             let processes = FactGathererRecordDecorator {
                 gatherer: &processes,
@@ -506,15 +538,23 @@ fn journal_gatherer<'a>(
     current_time: &'a dyn Fn() -> SystemTime,
     file: &Path,
 ) -> Box<dyn FactGatherer + 'a> {
-    let gatherer = SessionJournalFactGatherer::new(reader, file.to_path_buf(), saved, current_time);
     let name = file.file_name().unwrap_or_default().to_string_lossy();
-    match HarnessEventEnvironmentFactMapper::of_journal(&name) {
-        Some(mapper) => Box::new(FactGathererStatusDecorator {
+    let mapper = HarnessEventEnvironmentFactMapper::of_journal(&name);
+    let status = mapper.as_ref().map(|mapper| FactIdentity {
+        subject: mapper.session(),
+        key: "journal.status".to_string(),
+    });
+    let gatherer = SessionJournalFactGatherer::new(
+        SessionJournalEnvironmentClient::new(reader, file.to_path_buf()),
+        mapper,
+        file.to_path_buf(),
+        saved,
+        current_time,
+    );
+    match status {
+        Some(status) => Box::new(FactGathererStatusDecorator {
             gatherer,
-            status: FactIdentity {
-                subject: mapper.session(),
-                key: "journal.status".to_string(),
-            },
+            status,
             current_time,
         }),
         None => Box::new(gatherer),

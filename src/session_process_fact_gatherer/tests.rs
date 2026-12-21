@@ -1,9 +1,10 @@
 use super::SessionProcessFactGatherer;
 use environment::{
-    CommandRunner, EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure,
-    SourceFailure, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector,
+    FactIdentity, FactValue, FailureKind, InspectionFailure, SourceFailure, Subject,
 };
-use fact_gatherers::FactGatherer;
+use environment_fact_mappers::process_state_fact_mapper::ProcessStateEnvironmentFactMapper;
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -82,14 +83,34 @@ fn process_state(id: &str, state: &str) -> EnvironmentFact {
     }
 }
 
-fn gather(saved: Vec<EnvironmentFact>, runner: &RunnerSpy) -> Vec<EnvironmentFact> {
-    let saved = move || -> Result<Vec<EnvironmentFact>, InspectionFailure> { Ok(saved.clone()) };
-    let (facts, failures) = SessionProcessFactGatherer {
-        saved: &saved,
-        runner,
+fn gathered(
+    saved: &dyn EnvironmentInspector,
+    runner: &RunnerSpy,
+) -> (Vec<EnvironmentFact>, Vec<String>) {
+    let (client, processes) = ProcessStateEnvironmentFactMapper::with_client(runner);
+    let inspector = ExternalEnvironmentInspector {
+        client: &client,
+        mapper: &processes,
         current_time: &now,
+    };
+    let check = EnvironmentInspectorFactGathererAdapter {
+        inspector: &inspector,
+    };
+    let (facts, failures) = SessionProcessFactGatherer {
+        saved,
+        processes: &processes,
+        check: &check,
     }
     .gather();
+    (
+        facts,
+        failures.iter().map(|failure| failure.to_string()).collect(),
+    )
+}
+
+fn gather(saved: Vec<EnvironmentFact>, runner: &RunnerSpy) -> Vec<EnvironmentFact> {
+    let saved = move || -> Result<Vec<EnvironmentFact>, InspectionFailure> { Ok(saved.clone()) };
+    let (facts, failures) = gathered(&saved, runner);
     assert!(failures.is_empty());
     facts
 }
@@ -164,20 +185,32 @@ fn a_failure_to_read_the_saved_facts_is_its_one_failure_and_runs_nothing() {
         })
     };
 
-    let (facts, failures) = SessionProcessFactGatherer {
-        saved: &saved,
-        runner: &runner,
-        current_time: &now,
-    }
-    .gather();
+    let (facts, failures) = gathered(&saved, &runner);
 
     assert!(facts.is_empty());
-    assert_eq!(
-        failures
-            .iter()
-            .map(|failure| failure.to_string())
-            .collect::<Vec<_>>(),
-        ["saved facts: disk full"]
-    );
+    assert_eq!(failures, ["saved facts: disk full"]);
     assert!(runner.ran.borrow().is_empty());
+}
+
+#[test]
+fn a_reported_process_it_cannot_understand_is_a_failure_naming_its_session_and_the_others_are_checked()
+ {
+    let runner = runner();
+    let saved = [
+        live_with_process("01a2", 4242.0, "Fri Dec 18 07:30:51 2026"),
+        vec![
+            fact("01b7", "session.state", text("live")),
+            fact("01b7", "session.process", text("4242")),
+        ],
+    ]
+    .concat();
+    let saved = move || -> Result<Vec<EnvironmentFact>, InspectionFailure> { Ok(saved.clone()) };
+
+    let (facts, failures) = gathered(&saved, &runner);
+
+    assert_eq!(facts, [process_state("01a2", "running")]);
+    assert_eq!(
+        failures,
+        ["session.process: omp session 01b7: unreadable value"]
+    );
 }

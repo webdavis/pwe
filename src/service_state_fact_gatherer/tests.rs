@@ -1,9 +1,10 @@
 use super::ServiceStateFactGatherer;
 use environment::{
-    CommandRunner, EnvironmentFact, EnvironmentMemory, FactIdentity, FactValue, FailureKind,
-    InspectionFailure, SourceFailure, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity,
+    FactValue, FailureKind, InspectionFailure, SourceFailure, Subject,
 };
-use fact_gatherers::FactGatherer;
+use environment_fact_mappers::process_state_fact_mapper::ProcessStateEnvironmentFactMapper;
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -61,17 +62,38 @@ fn service_state(state: &str) -> EnvironmentFact {
     }
 }
 
+fn gathered(
+    saved: &dyn EnvironmentMemory,
+    runner: &RunnerSpy,
+) -> (Vec<EnvironmentFact>, Vec<String>) {
+    let (client, processes) = ProcessStateEnvironmentFactMapper::with_client(runner);
+    let inspector = ExternalEnvironmentInspector {
+        client: &client,
+        mapper: &processes,
+        current_time: &now,
+    };
+    let check = EnvironmentInspectorFactGathererAdapter {
+        inspector: &inspector,
+    };
+    let (facts, failures) = ServiceStateFactGatherer {
+        saved,
+        processes: &processes,
+        check: &check,
+        current_time: &now,
+    }
+    .gather();
+    (
+        facts,
+        failures.iter().map(|failure| failure.to_string()).collect(),
+    )
+}
+
 #[test]
 fn a_service_that_never_saved_its_process_has_never_started_and_nothing_is_run() {
     let runner = runner();
     let saved = MemoryStub { recalled: Ok(None) };
 
-    let (facts, failures) = ServiceStateFactGatherer {
-        saved: &saved,
-        runner: &runner,
-        current_time: &now,
-    }
-    .gather();
+    let (facts, failures) = gathered(&saved, &runner);
 
     assert_eq!(facts, [service_state("never_started")]);
     assert!(failures.is_empty());
@@ -96,12 +118,7 @@ fn a_service_that_saved_its_process_is_checked_against_the_process_listing() {
         })),
     };
 
-    let (facts, failures) = ServiceStateFactGatherer {
-        saved: &saved,
-        runner: &runner,
-        current_time: &now,
-    }
-    .gather();
+    let (facts, failures) = gathered(&saved, &runner);
 
     assert_eq!(facts, [service_state("running")]);
     assert!(failures.is_empty());
@@ -130,20 +147,28 @@ fn a_failure_to_recall_the_saved_process_is_its_one_failure_and_runs_nothing() {
         }),
     };
 
-    let (facts, failures) = ServiceStateFactGatherer {
-        saved: &saved,
-        runner: &runner,
-        current_time: &now,
-    }
-    .gather();
+    let (facts, failures) = gathered(&saved, &runner);
 
     assert!(facts.is_empty());
-    assert_eq!(
-        failures
-            .iter()
-            .map(|failure| failure.to_string())
-            .collect::<Vec<_>>(),
-        ["saved facts: disk full"]
-    );
+    assert_eq!(failures, ["saved facts: disk full"]);
+    assert!(runner.ran.borrow().is_empty());
+}
+
+#[test]
+fn a_saved_process_it_cannot_understand_is_a_failure_naming_it_and_runs_nothing() {
+    let runner = runner();
+    let saved = MemoryStub {
+        recalled: Ok(Some(EnvironmentFact {
+            identity: machine("service.process"),
+            value: FactValue::Text("777".to_string()),
+            observed: SystemTime::UNIX_EPOCH,
+            since: Some(SystemTime::UNIX_EPOCH),
+        })),
+    };
+
+    let (facts, failures) = gathered(&saved, &runner);
+
+    assert!(facts.is_empty());
+    assert_eq!(failures, ["service.process: unreadable value"]);
     assert!(runner.ran.borrow().is_empty());
 }

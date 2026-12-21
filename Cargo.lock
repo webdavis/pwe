@@ -15,6 +15,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "background-service"
+version = "0.1.0"
+
+[[package]]
+name = "background-service-fact-mappers"
+version = "0.1.0"
+dependencies = [
+ "background-service",
+ "environment",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -279,6 +291,8 @@ version = "0.1.0"
 dependencies = [
  "agent",
  "agent-fact-mappers",
+ "background-service",
+ "background-service-fact-mappers",
  "clipboard",
  "environment",
  "environment-fact-mappers",

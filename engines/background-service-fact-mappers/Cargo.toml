@@ -1,0 +1,8 @@
+[package]
+name = "background-service-fact-mappers"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+background-service = { path = "../background-service" }
+environment = { path = "../environment" }

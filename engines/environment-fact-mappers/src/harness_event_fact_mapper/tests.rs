@@ -527,3 +527,27 @@ fn a_session_that_ends_in_the_millisecond_it_starts_is_ended() {
 
     assert_eq!(newest(&lines, "session.state"), Some(text("ended")));
 }
+
+#[test]
+fn the_later_of_two_waits_begun_in_one_millisecond_is_the_wait() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"approval","call":"toolu_1","tool":"bash""#,
+    ) + &line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"user_wait_start","reason":"question","call":"toolu_2","tool":"ask""#,
+    );
+
+    assert_eq!(
+        newest(&lines, "agent.wait"),
+        Some(FactValue::Pieces(
+            [("call", "toolu_2"), ("reason", "question"), ("tool", "ask")]
+                .map(|(name, piece)| (name.to_string(), text(piece)))
+                .into()
+        ))
+    );
+}

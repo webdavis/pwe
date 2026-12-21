@@ -498,7 +498,7 @@ impl CompositionRoot<'_> {
         };
         let rex = RexCommand {
             config: &EmbeddedRexConfig,
-            pwe: self.pwe.as_deref().ok(),
+            pwe: self.pwe.as_deref(),
             session_start: &session_start,
         };
         Commands {

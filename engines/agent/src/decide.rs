@@ -23,6 +23,7 @@ pub struct Session {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Process {
     Unreported,
+    Unreadable,
     Running,
     Gone { since: SystemTime },
 }
@@ -68,6 +69,12 @@ fn state(session: &Session) -> (State, SystemTime) {
     if session.process == Process::Unreported {
         return (
             unknown("its harness did not say which process runs it"),
+            session.heard,
+        );
+    }
+    if session.process == Process::Unreadable {
+        return (
+            unknown("pwe cannot understand which process its harness said runs it"),
             session.heard,
         );
     }

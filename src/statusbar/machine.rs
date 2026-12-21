@@ -2,7 +2,7 @@
 mod tests;
 
 use super::badge::{Badge, badge, figure, label, meter_line};
-use super::colours::{FIGURE, RAM};
+use super::colours::{FIGURE, RAM, SWAP};
 use super::pieces::number;
 use environment::{EnvironmentFact, Subject};
 
@@ -23,6 +23,14 @@ pub fn ram(facts: &[EnvironmentFact]) -> Option<Badge> {
             ),
             FIGURE,
         ),
+    ]))
+}
+
+pub fn swap(facts: &[EnvironmentFact]) -> Option<Badge> {
+    let used = number(machine(facts, "machine.swap")?, "used_bytes")?;
+    Some(badge(vec![
+        label("Swap", SWAP),
+        figure(&format!("{}G", (used / GIGABYTE).round()), FIGURE),
     ]))
 }
 

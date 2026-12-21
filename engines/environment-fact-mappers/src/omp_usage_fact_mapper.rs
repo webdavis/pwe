@@ -40,7 +40,13 @@ impl OmpUsageEnvironmentFactMapper {
 fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
     let subject = Subject::Account {
         provider: report.get("provider")?.as_str()?.to_string(),
-        account: report.pointer("/metadata/email")?.as_str()?.to_string(),
+        account: match report.pointer("/metadata/email").and_then(Value::as_str) {
+            Some(email) => email.to_string(),
+            None => format!(
+                "credential {}",
+                report.pointer("/metadata/credentialId")?.as_u64()?
+            ),
+        },
     };
     let observed = from_milliseconds(report.get("fetchedAt")?.as_u64()?);
     let about = |key: String, value: FactValue| EnvironmentFact {

@@ -126,3 +126,23 @@ fn the_plan_of_an_account_without_a_subscription_plan_is_its_plan_type() {
         vec![fact("quota.plan", FactValue::Text("pro".to_string()))]
     );
 }
+
+#[test]
+fn an_account_omp_gives_no_email_for_is_named_by_its_credential() {
+    let mut unnamed = report(vec![limit("5h", 0.42)]);
+    unnamed["metadata"] = json!({"credentialId": 3});
+
+    let (facts, _) = mapped(&answer(vec![unnamed]));
+
+    let subjects: Vec<Subject> = facts
+        .into_iter()
+        .map(|fact| fact.identity.subject)
+        .collect();
+    assert_eq!(
+        subjects,
+        [Subject::Account {
+            provider: "anthropic".to_string(),
+            account: "credential 3".to_string(),
+        }]
+    );
+}

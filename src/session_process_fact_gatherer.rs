@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod tests;
 
+use agent_fact_mappers::processes_to_check;
 use environment::{
     CommandRunner, EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector,
-    FactIdentity, FactValue,
 };
 use environment_fact_mappers::session_process_fact_mapper::SessionProcessEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
@@ -22,40 +22,7 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
             Ok(saved) => saved,
             Err(failure) => return (vec![], vec![Box::new(failure)]),
         };
-        let reported: Vec<_> = saved
-            .iter()
-            .filter(|fact| fact.identity.key == "session.process")
-            .filter(|fact| {
-                let text_of = |key: &str| {
-                    saved.iter().find_map(|other| match &other.value {
-                        FactValue::Text(text)
-                            if other.identity.subject == fact.identity.subject
-                                && other.identity.key == key =>
-                        {
-                            Some(text.as_str())
-                        }
-                        _ => None,
-                    })
-                };
-                text_of("session.state") == Some("live")
-                    && text_of("session.process_state") != Some("gone")
-            })
-            .filter_map(|fact| {
-                let FactValue::Pieces(pieces) = &fact.value else {
-                    return None;
-                };
-                let (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) =
-                    (pieces.get("pid"), pieces.get("started"))
-                else {
-                    return None;
-                };
-                let identity = FactIdentity {
-                    subject: fact.identity.subject.clone(),
-                    key: "session.process_state".to_string(),
-                };
-                Some((identity, *pid as u64, started.clone()))
-            })
-            .collect();
+        let reported = processes_to_check(&saved);
         if reported.is_empty() {
             return (vec![], vec![]);
         }

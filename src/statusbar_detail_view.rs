@@ -5,7 +5,7 @@ use crate::agent_view::{age, shown_folder, state_detail};
 use crate::printable::printable;
 use crate::statusbar::badge::foreground;
 use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, RAM, SECONDARY, UNAVAILABLE};
-use crate::statusbar::fit::{cells, cut};
+use crate::statusbar::fit::{cells, fit};
 use crate::statusbar::machine::{amount, machine};
 use crate::statusbar::pieces::number;
 use crate::statusbar::provider::{CLAUDE, CODEX, Provider, account};
@@ -181,18 +181,15 @@ fn folder(agent: &Agent, home: Option<&Path>) -> String {
 
 fn item(width: usize, figure: &str, colour: Colour, name: &str, words: &str) -> String {
     let figure = format!("{figure:>3}");
-    let words_cells = match words.is_empty() {
+    let gap = match words.is_empty() {
         true => 0,
-        false => cells(words) + 2,
+        false => 2,
     };
-    let room = width.saturating_sub(2 + cells(&figure) + 2 + words_cells);
-    let mut line = format!(
-        "  {}  {}",
-        paint(&figure, colour),
-        paint(&cut(name, room), FIGURE)
-    );
+    let room = width.saturating_sub(2 + cells(&figure) + 2 + gap);
+    let [name, words] = fit([name, words], room);
+    let mut line = format!("  {}  {}", paint(&figure, colour), paint(&name, FIGURE));
     if !words.is_empty() {
-        line = format!("{line}  {}", paint(words, SECONDARY));
+        line = format!("{line}  {}", paint(&words, SECONDARY));
     }
     line
 }

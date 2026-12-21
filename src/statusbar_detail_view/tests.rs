@@ -234,3 +234,22 @@ fn a_detail_line_too_wide_for_the_width_has_its_folder_cut_ending_in_an_ellipsis
         ["Needs you", "   3m  /srv/a-very-long-…  waits for you"]
     );
 }
+
+#[test]
+fn the_longest_free_text_of_a_detail_line_is_cut_first_and_the_words_before_the_folder_on_a_tie() {
+    let agents = [agent(
+        "/srv/one-long-folder-name",
+        State::Blocked {
+            reason: Some("approval".to_string()),
+            tool: Some("a-tool-with-a-long-name".to_string()),
+        },
+        3,
+    )];
+
+    let shown = statusbar_detail_view(&[], &agents, now(), 40, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        ["Needs you", "   3m  /srv/one-long-f…  waits for appr…"]
+    );
+}

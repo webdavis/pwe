@@ -140,3 +140,30 @@ fn the_detail_shows_each_providers_account_and_every_window_it_has() {
         ]
     );
 }
+
+#[test]
+fn a_stale_window_in_the_detail_says_stale_and_how_old() {
+    let facts = [
+        quota(
+            "quota.5h",
+            &[("used_percent", 54.0), ("resets_at_ms", resets_in(2))],
+            20,
+        ),
+        quota(
+            "quota.7d",
+            &[("used_percent", 37.0), ("resets_at_ms", 0.0)],
+            1,
+        ),
+    ];
+
+    let shown = statusbar_detail_view(&facts, &[], now(), 120, home());
+
+    assert_eq!(
+        detail_lines(&shown),
+        [
+            "Claude  me@example.com",
+            "  54%  5h  stale, last read 20m ago",
+            "  37%  7d  stale, last read 1m ago",
+        ]
+    );
+}

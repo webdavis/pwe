@@ -307,19 +307,7 @@ impl CompositionRoot<'_> {
             current_time,
             words: &service_warning_view,
         };
-        let (github_client, github_mapper) =
-            GitHubPullRequestEnvironmentFactMapper::with_client(runner);
-        let github = ExternalEnvironmentInspector {
-            client: &github_client,
-            mapper: &github_mapper,
-            current_time,
-        };
-        let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
-        let github = FactGathererRefreshedDecorator {
-            gatherer: &github,
-            refreshed: background_service_fact_mappers::refresh_record(),
-            current_time,
-        };
+        let github = github_gatherer(runner, current_time);
         let github = FactGathererRecordDecorator {
             gatherer: &github,
             record: &remembered,
@@ -391,21 +379,9 @@ impl CompositionRoot<'_> {
         };
         let record_github = || {
             let facts = SQLiteFactStore::at(saved.clone());
-            let (github_client, github_mapper) =
-                GitHubPullRequestEnvironmentFactMapper::with_client(self.runner);
-            let github = ExternalEnvironmentInspector {
-                client: &github_client,
-                mapper: &github_mapper,
-                current_time: self.current_time,
-            };
+            let github = github_gatherer(self.runner, self.current_time);
             let remembered = LocalEnvironmentInspector {
                 store: &facts,
-                current_time: self.current_time,
-            };
-            let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
-            let github = FactGathererRefreshedDecorator {
-                gatherer: &github,
-                refreshed: background_service_fact_mappers::refresh_record(),
                 current_time: self.current_time,
             };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
@@ -555,4 +531,22 @@ fn journal_gatherer<'a>(
         gatherer: SessionJournalFactGatherer::new(journal, client, mapper, saved, current_time),
         current_time,
     }))
+}
+
+fn github_gatherer<'a>(
+    runner: &'a dyn CommandRunner,
+    current_time: &'a dyn Fn() -> SystemTime,
+) -> impl FactGatherer + 'a {
+    let (client, mapper) = GitHubPullRequestEnvironmentFactMapper::with_client(runner);
+    FactGathererRefreshedDecorator {
+        gatherer: EnvironmentInspectorFactGathererAdapter {
+            inspector: ExternalEnvironmentInspector {
+                client,
+                mapper,
+                current_time,
+            },
+        },
+        refreshed: background_service_fact_mappers::refresh_record(),
+        current_time,
+    }
 }

@@ -33,3 +33,10 @@ fn needs_you_counts_the_waiting_agents_and_the_age_of_the_oldest_wait() {
 
     assert_eq!(shown.as_deref(), Some(" Needs-you 2 · 14m "));
 }
+
+#[test]
+fn needs_you_is_left_out_when_no_agent_waits() {
+    let agents = [agent("01b7", State::Working, now() - 30 * MINUTE)];
+
+    assert!(needs_you(&agents, now()).is_none());
+}

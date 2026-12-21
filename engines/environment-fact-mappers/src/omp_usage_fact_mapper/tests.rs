@@ -113,3 +113,16 @@ fn the_plan_of_an_account_is_the_subscription_plan_omp_names() {
         vec![fact("quota.plan", FactValue::Text("Max 20x".to_string()))]
     );
 }
+
+#[test]
+fn the_plan_of_an_account_without_a_subscription_plan_is_its_plan_type() {
+    let mut planned = report(vec![]);
+    planned["metadata"]["planType"] = json!("pro");
+
+    let (facts, _) = mapped(&answer(vec![planned]));
+
+    assert_eq!(
+        facts,
+        vec![fact("quota.plan", FactValue::Text("pro".to_string()))]
+    );
+}

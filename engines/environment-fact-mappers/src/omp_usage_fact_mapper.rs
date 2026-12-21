@@ -52,9 +52,9 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
         observed,
         since: None,
     };
-    let plan = report
-        .pointer("/metadata/subscriptionPlan")
-        .and_then(Value::as_str)
+    let plan = ["subscriptionPlan", "planType"]
+        .iter()
+        .find_map(|name| report["metadata"].get(name)?.as_str())
         .map(|plan| about("quota.plan".to_string(), FactValue::Text(plan.to_string())));
     let quotas: Vec<EnvironmentFact> = report
         .get("limits")?

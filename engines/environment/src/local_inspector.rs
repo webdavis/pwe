@@ -22,7 +22,9 @@ impl EnvironmentInspector for LocalEnvironmentInspector<'_> {
         match self.store.retrieve() {
             Ok(saved) => Ok(saved
                 .into_iter()
-                .filter(|saved| self.policy.allows_age(saved.observed, now))
+                .filter(|saved| {
+                    FactCachePolicy::allows(&saved.identity.subject, saved.observed, now)
+                })
                 .map(held)
                 .collect()),
             Err(failure) => Err(InspectionFailure {

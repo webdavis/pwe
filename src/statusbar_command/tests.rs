@@ -84,3 +84,22 @@ fn statusbar_says_nothing_about_failed_sources_and_exits_0() {
 
     assert_eq!(answer, Some((String::new(), 0)));
 }
+
+#[test]
+fn statusbar_detail_prints_the_row_first() {
+    let gatherer = GathererStub { failing: vec![] };
+    let command = StatusbarCommand {
+        list: &gatherer,
+        agents: &no_agents,
+        current_time: &now,
+    };
+
+    let answer = command
+        .run(&["--detail"])
+        .map(|answer| (plain(&answer.output), answer.exit_code));
+
+    assert_eq!(
+        answer,
+        Some((format!(" {}  Swap ? \n", "─".repeat(184)), 0))
+    );
+}

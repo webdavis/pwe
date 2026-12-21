@@ -7,8 +7,9 @@ use agent::Agent;
 use fact_gatherers::FactGatherer;
 use std::time::SystemTime;
 
-const USAGE: &str = "  pwe statusbar [--width <columns>]
-                       Print one row of usage, waiting agents and this machine for a status bar
+const USAGE: &str = "  pwe statusbar [--detail] [--width <columns>]
+                       Print one row of usage, waiting agents and this machine for a status bar,
+                       with --detail followed by the detail behind it
 ";
 
 const EXAMPLES: &str = "  pwe statusbar --width 120\n";
@@ -36,7 +37,7 @@ impl Command for StatusbarCommand<'_> {
 
     fn run(&self, words: &[&str]) -> Option<Answer> {
         let width = match words {
-            [] => GRID,
+            [] | ["--detail"] => GRID,
             ["--width", columns] => columns.parse().ok()?,
             _ => return None,
         };

@@ -183,3 +183,16 @@ fn a_window_whose_use_is_not_a_number_is_left_out() {
 
     assert_eq!(shown.as_deref(), Some("Claude 5h ━━━━━━ 54% 2h"));
 }
+
+#[test]
+fn a_window_with_no_reset_time_shows_no_time_to_reset() {
+    let mut window = quota("me@example.com", "5h", 54.0, HOUR);
+    window.value = FactValue::Pieces(BTreeMap::from([(
+        "used_percent".to_string(),
+        FactValue::Number(54.0),
+    )]));
+
+    let shown = provider_badge(&[window], &CLAUDE, now()).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some("Claude 5h ━━━━━━ 54%"));
+}

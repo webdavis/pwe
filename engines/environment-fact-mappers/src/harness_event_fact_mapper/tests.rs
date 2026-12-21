@@ -392,3 +392,26 @@ fn a_report_of_an_event_it_does_not_know_is_an_unusable_report_naming_the_event(
         )]
     );
 }
+
+#[test]
+fn a_line_it_cannot_read_is_an_unusable_report_on_its_journals_session_just_after_the_report_before()
+ {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#) + "{\"version\":1,\"sequ\n";
+
+    let inspection = sut.map(&lines, SystemTime::UNIX_EPOCH);
+
+    assert_eq!(
+        inspection.facts,
+        vec![
+            fact("01a2", "agent.state", text("working"), 6_000),
+            unusable(
+                "01a2",
+                "unreadable_line",
+                r#"unreadable line: {"version":1,"sequ"#,
+                6_001
+            ),
+        ]
+    );
+    assert_eq!(inspection.failures, vec![]);
+}

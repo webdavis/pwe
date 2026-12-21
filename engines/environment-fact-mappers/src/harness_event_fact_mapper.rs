@@ -10,17 +10,33 @@ use environment::{
 };
 use open_waits::OpenWaits;
 use serde_json::Value;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 #[derive(Default)]
 pub struct HarnessEventEnvironmentFactMapper {
     numbered: RefCell<HashMap<(String, String), u64>>,
     waits: RefCell<OpenWaits>,
+    journal: Option<Subject>,
+    last_report: Cell<Option<SystemTime>>,
 }
 
 impl HarnessEventEnvironmentFactMapper {
+    pub fn of_journal(file_name: &str) -> Self {
+        let journal = file_name
+            .strip_suffix(".jsonl")
+            .and_then(|name| name.split_once('-'))
+            .map(|(harness, session)| Subject::Session {
+                harness: harness.to_string(),
+                session: session.to_string(),
+            });
+        Self {
+            journal,
+            ..Self::default()
+        }
+    }
+
     pub fn reports(subject: &Subject) -> bool {
         matches!(subject, Subject::Session { .. } | Subject::Account { .. })
     }
@@ -37,13 +53,31 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
         let mut waits = self.waits.borrow_mut();
         for line in answer.lines().filter(|line| !line.trim().is_empty()) {
             let Some(event) = Event::read(line) else {
-                inspection.failures.push(InspectionFailure {
-                    identity: None,
-                    kind: FailureKind::Unreadable,
-                    message: format!("journal: unreadable line: {line}"),
-                });
+                let detail = format!("unreadable line: {line}");
+                match (&self.journal, self.last_report.get()) {
+                    (Some(subject), Some(before)) => inspection.facts.push(EnvironmentFact {
+                        identity: FactIdentity {
+                            subject: subject.clone(),
+                            key: "journal.unusable_report".to_string(),
+                        },
+                        value: Unusable {
+                            kind: "unreadable_line",
+                            detail,
+                            about_usage: false,
+                        }
+                        .value(),
+                        observed: before + Duration::from_millis(1),
+                        since: None,
+                    }),
+                    _ => inspection.failures.push(InspectionFailure {
+                        identity: None,
+                        kind: FailureKind::Unreadable,
+                        message: format!("journal: {detail}"),
+                    }),
+                }
                 continue;
             };
+            self.last_report.set(Some(event.observed));
             let last = numbered.insert(
                 (event.harness.clone(), event.session.clone()),
                 event.sequence,
@@ -72,6 +106,15 @@ struct Unusable {
     kind: &'static str,
     detail: String,
     about_usage: bool,
+}
+
+impl Unusable {
+    fn value(self) -> FactValue {
+        FactValue::Pieces(BTreeMap::from([
+            ("kind".to_string(), FactValue::Text(self.kind.to_string())),
+            ("detail".to_string(), FactValue::Text(self.detail)),
+        ]))
+    }
 }
 
 struct Event {
@@ -130,13 +173,7 @@ impl Event {
             } else {
                 "journal.unusable_report"
             },
-            FactValue::Pieces(BTreeMap::from([
-                (
-                    "kind".to_string(),
-                    FactValue::Text(unusable.kind.to_string()),
-                ),
-                ("detail".to_string(), FactValue::Text(unusable.detail)),
-            ])),
+            unusable.value(),
         )
     }
 

@@ -30,6 +30,10 @@ fn encode_agent(agent: &Agent) -> String {
         State::Error { message } => (None, message.as_deref().map(text)),
         _ => (None, None),
     };
+    let unknown_reason = match &agent.state {
+        State::Unknown { reason } => Some(reason.as_str()),
+        _ => None,
+    };
     object(&[
         ("harness", Some(text(&agent.harness))),
         ("session", Some(text(&agent.session))),
@@ -40,8 +44,9 @@ fn encode_agent(agent: &Agent) -> String {
                 .as_ref()
                 .map(|folder| text(&folder.to_string_lossy())),
         ),
-        ("state", word(&agent.state).map(text)),
+        ("state", Some(text(word(&agent.state)))),
         ("since_ms", Some(to_milliseconds(agent.since).to_string())),
+        ("unknown_reason", unknown_reason.map(text)),
         ("name", agent.name.as_deref().map(text)),
         ("parent", agent.parent.as_deref().map(text)),
         ("wait", wait),
@@ -49,14 +54,14 @@ fn encode_agent(agent: &Agent) -> String {
     ])
 }
 
-fn word(state: &State) -> Option<&'static str> {
+fn word(state: &State) -> &'static str {
     match state {
-        State::Idle => Some("idle"),
-        State::Done => Some("done"),
-        State::Working => Some("working"),
-        State::Blocked { .. } => Some("blocked"),
-        State::Error { .. } => Some("error"),
-        State::Unknown { .. } => None,
+        State::Idle => "idle",
+        State::Done => "done",
+        State::Working => "working",
+        State::Blocked { .. } => "blocked",
+        State::Error { .. } => "error",
+        State::Unknown { .. } => "unknown",
     }
 }
 

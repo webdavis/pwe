@@ -161,6 +161,18 @@ fn an_agent_whose_state_pwe_cannot_tell_shows_why() {
     );
 }
 
+fn unknown_row(reason: UnknownReason) -> String {
+    row_of(agent("omp", "/a", State::Unknown { reason }, ago(60)), None)
+}
+
+#[test]
+fn an_agent_whose_harness_did_not_say_its_process_shows_so() {
+    assert_eq!(
+        unknown_row(UnknownReason::ProcessUnreported),
+        "unknown  1m  omp  /a  01a2  its harness did not say which process runs it\n"
+    );
+}
+
 #[test]
 fn a_story_that_ended_shows_ended_with_its_age() {
     let story = [Agent::new(

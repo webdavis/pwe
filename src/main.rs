@@ -27,6 +27,7 @@ mod statusbar_detail_view;
 mod statusbar_view;
 mod stderr_failure_log;
 mod time_argument;
+mod without_ended_sessions_fact_gatherer;
 
 use composition_root::CompositionRoot;
 use file_change_trigger::FileChangeTrigger;

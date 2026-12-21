@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::refreshed::refresh_record;
 use environment::{
     EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
 };
@@ -12,6 +13,10 @@ pub fn record() -> FactIdentity {
         subject: Subject::Machine,
         key: "service.process".to_string(),
     }
+}
+
+pub fn reports(identity: &FactIdentity) -> bool {
+    *identity == record() || *identity == refresh_record()
 }
 
 pub fn unreadable_record() -> InspectionFailure {

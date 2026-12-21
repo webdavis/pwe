@@ -157,13 +157,7 @@ impl CompositionRoot<'_> {
         };
         let service_saved = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: &|identity| {
-                identity.subject == Subject::Machine
-                    && matches!(
-                        identity.key.as_str(),
-                        "service.process" | "github.refreshed"
-                    )
-            },
+            scope: &background_service_fact_mappers::reports,
         };
         let service_saved = EnvironmentInspectorFactGathererAdapter {
             inspector: &service_saved,
@@ -324,10 +318,7 @@ impl CompositionRoot<'_> {
         let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
         let github = FactGathererRefreshedDecorator {
             gatherer: &github,
-            refreshed: FactIdentity {
-                subject: Subject::Machine,
-                key: "github.refreshed".to_string(),
-            },
+            refreshed: background_service_fact_mappers::refresh_record(),
             current_time,
         };
         let github = FactGathererRecordDecorator {
@@ -336,9 +327,7 @@ impl CompositionRoot<'_> {
         };
         let service_process_saved = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: &|identity| {
-                identity.subject == Subject::Machine && identity.key == "service.process"
-            },
+            scope: &|identity| *identity == background_service_fact_mappers::record(),
         };
         let service_process_saved = EnvironmentInspectorFactGathererAdapter {
             inspector: &service_process_saved,
@@ -417,10 +406,7 @@ impl CompositionRoot<'_> {
             let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
             let github = FactGathererRefreshedDecorator {
                 gatherer: &github,
-                refreshed: FactIdentity {
-                    subject: Subject::Machine,
-                    key: "github.refreshed".to_string(),
-                },
+                refreshed: background_service_fact_mappers::refresh_record(),
                 current_time: self.current_time,
             };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);

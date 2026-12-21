@@ -11,6 +11,7 @@ use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_listing::session_listing;
+use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
     CommandRunner, EnvironmentFactMapper, ExternalEnvironmentInspector, FactCachePolicy,
@@ -288,9 +289,33 @@ impl CompositionRoot<'_> {
             };
             let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
-            let recorded = FactGathererRecordDecorator {
+            let github = FactGathererRecordDecorator {
                 gatherer: &github,
                 record: &recent,
+            };
+            let every_saved = LocalEnvironmentInspector {
+                store: &facts,
+                policy: FactCachePolicy {
+                    max_age: Duration::MAX,
+                },
+                current_time: self.current_time,
+            };
+            let processes = SessionProcessFactGatherer {
+                saved: &every_saved,
+                runner: self.runner,
+                current_time: self.current_time,
+            };
+            let remembered = LocalEnvironmentInspector {
+                store: &facts,
+                policy: FactCachePolicy::ONE_DAY,
+                current_time: self.current_time,
+            };
+            let processes = FactGathererRecordDecorator {
+                gatherer: &processes,
+                record: &remembered,
+            };
+            let recorded = FactGathererComposite {
+                gatherers: &[&github, &processes],
             };
             let changed_failures = FailureLogChangeDecorator::new(self.log);
             EnvironmentMonitor {

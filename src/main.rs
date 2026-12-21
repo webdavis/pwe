@@ -20,6 +20,7 @@ mod omp_usage_fact_gatherer;
 mod printable;
 #[cfg(test)]
 mod private_pasteboard;
+mod process_command_conversation;
 mod process_command_runner;
 mod rex_command;
 mod rex_config;

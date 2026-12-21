@@ -1,0 +1,8 @@
+[package]
+name = "usage-fact-mappers"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+environment = { path = "../environment" }
+usage = { path = "../usage" }

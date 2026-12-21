@@ -7,6 +7,7 @@ mod env_command;
 mod failure_line;
 mod fallback_trigger_starter;
 mod file_change_trigger;
+mod history_flags;
 mod interval_trigger;
 mod local_file_reader;
 mod printable;

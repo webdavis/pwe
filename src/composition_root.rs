@@ -13,9 +13,9 @@ use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, EnvironmentFactMapper, EnvironmentMemory, ExternalEnvironmentInspector,
-    FactCachePolicy, FactIdentity, FileReader, LocalEnvironmentInspector, SQLiteFactStore,
-    ScopedEnvironmentInspector, Subject,
+    CommandRunner, EnvironmentFactMapper, EnvironmentHistory, EnvironmentMemory,
+    ExternalEnvironmentInspector, FactCachePolicy, FactIdentity, FileReader,
+    LocalEnvironmentInspector, SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -148,8 +148,15 @@ impl CompositionRoot<'_> {
                 failures.iter().map(|failure| failure.to_string()).collect(),
             )
         };
+        let history = |session: &str, since: SystemTime, until: SystemTime| match every_saved
+            .inspect_between(since, until)
+        {
+            Ok(facts) => (agent_fact_mappers::story(&facts, session), vec![]),
+            Err(failure) => (vec![], vec![failure.to_string()]),
+        };
         let agents = AgentCommand {
             list: &list,
+            history: &history,
             current_time,
             home,
         };

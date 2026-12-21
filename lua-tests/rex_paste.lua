@@ -5,6 +5,7 @@ local foreground
 local kind
 local process_failure
 local run_failure
+local kind_failure
 
 rex = {
   action = function(action)
@@ -36,6 +37,9 @@ rex = {
     if run_failure then
       return nil, run_failure
     end
+    if kind_failure then
+      return { ok = false, code = 1, stdout = "", stderr = kind_failure }
+    end
     return { ok = true, code = 0, stdout = kind .. "\n", stderr = "" }
   end,
 }
@@ -48,6 +52,7 @@ local function load_paste()
   kind = nil
   process_failure = nil
   run_failure = nil
+  kind_failure = nil
   assert(loadfile("rex/paste.lua"))({}, "/Users/me/.cargo/bin/pwe")
 end
 
@@ -113,5 +118,19 @@ expect(
 )
 expect("the paste in omp that cannot run pwe raises", pasted, false)
 expect("the raised failure is Rex's own words", failure, "/Users/me/.cargo/bin/pwe: No such file or directory")
+
+load_paste()
+foreground = "omp"
+kind_failure = "pwe: clipboard: the pasteboard cannot be read\n"
+
+local pasted_anyway, why = pcall(paste)
+
+expect(
+  "the paste in omp whose pwe failed still presses ctrl+shift+v",
+  sent[1] and sent[1].arguments.parts[1].key,
+  "ctrl+shift+v"
+)
+expect("the paste in omp whose pwe failed raises", pasted_anyway, false)
+expect("the raised failure is what pwe printed", why, "pwe: clipboard: the pasteboard cannot be read\n")
 
 print("rex paste: ok")

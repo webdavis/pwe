@@ -20,6 +20,9 @@ local function paste(context)
   if answer == nil then
     error(failure, 0)
   end
+  if not answer.ok then
+    error(answer.stderr, 0)
+  end
 end
 
 rex.action({ name = "pwe_paste", title = "pwe: Paste", run = paste })

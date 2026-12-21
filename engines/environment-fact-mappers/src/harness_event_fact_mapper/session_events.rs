@@ -22,6 +22,7 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
                     facts.push(event.fact(key, FactValue::Text(text.to_string())));
                 }
             }
+            facts.extend(process(event));
             facts
         }
         Some("tool_execution_start") => vec![tool_call(event, "running")],
@@ -72,6 +73,19 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
             });
         }
     })
+}
+
+fn process(event: &Event) -> Option<EnvironmentFact> {
+    let process = event.json.get("process")?;
+    let pid = process.get("pid")?.as_u64()?;
+    let started = process.get("started")?.as_str()?;
+    Some(event.fact(
+        "session.process",
+        FactValue::Pieces(BTreeMap::from([
+            ("pid".to_string(), FactValue::Number(pid as f64)),
+            ("started".to_string(), FactValue::Text(started.to_string())),
+        ])),
+    ))
 }
 
 pub fn state(event: &Event, state: &str) -> EnvironmentFact {

@@ -47,3 +47,20 @@ fn a_provider_badge_shows_each_windows_meter_use_and_time_to_reset() {
         Some(" Claude 5h ━━━━━━ 54% 2h  7d ━━━━━━ 37% 4d ")
     );
 }
+
+#[test]
+fn a_provider_badge_reads_the_account_its_quota_was_last_reported_for() {
+    let mut earlier_5h = quota("old@example.com", "5h", 10.0, HOUR);
+    earlier_5h.observed = now() - 2 * HOUR;
+    let mut earlier_7d = quota("old@example.com", "7d", 20.0, DAY);
+    earlier_7d.observed = now() - 2 * HOUR;
+    let facts = [
+        earlier_5h,
+        earlier_7d,
+        quota("me@example.com", "5h", 54.0, 2 * HOUR + 10 * MINUTE),
+    ];
+
+    let shown = provider_badge(&facts, &CLAUDE, now()).map(|badge| plain(&badge.paint()));
+
+    assert_eq!(shown.as_deref(), Some(" Claude 5h ━━━━━━ 54% 2h "));
+}

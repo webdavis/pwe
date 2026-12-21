@@ -28,3 +28,22 @@ fn a_program_that_cannot_be_started_is_unavailable() {
 
     assert_eq!(failure.kind, FailureKind::Unavailable);
 }
+
+#[test]
+fn no_words_is_no_command_to_run() {
+    assert_eq!(
+        ProcessCommandRunner.run(&[]),
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "no command to run".to_string()
+        })
+    );
+}
+
+#[test]
+fn a_program_that_ran_answers_with_what_it_printed() {
+    assert_eq!(
+        ProcessCommandRunner.run(&["/bin/echo", "pwe", "ran"]),
+        Ok("pwe ran\n".to_string())
+    );
+}

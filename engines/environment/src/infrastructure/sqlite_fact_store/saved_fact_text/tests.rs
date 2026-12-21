@@ -119,3 +119,15 @@ fn a_pull_request_subject_names_its_repository_and_its_number_and_is_read_back()
     assert_eq!(encode_subject(&subject), json);
     assert_eq!(decode_subject(json), Ok(subject));
 }
+
+#[test]
+fn a_number_that_is_not_finite_is_written_as_json_null() {
+    assert_eq!(encode_value(&FactValue::Number(f64::INFINITY)), "null");
+}
+
+#[test]
+fn a_text_value_holding_a_backslash_is_read_back_from_what_encode_value_wrote() {
+    let value = FactValue::Text("C:\\work\\pwe".to_string());
+
+    assert_eq!(decode_value(&encode_value(&value)), Ok(value));
+}

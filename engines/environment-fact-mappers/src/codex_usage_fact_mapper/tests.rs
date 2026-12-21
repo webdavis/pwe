@@ -220,6 +220,16 @@ fn an_answer_pwe_cannot_understand_is_unreadable() {
 }
 
 #[test]
+fn an_answer_with_a_window_codex_gives_no_use_for_is_unreadable() {
+    let without_use = json!({"usedPercent": null, "windowDurationMins": 300, "resetsAt": RESETS_S});
+
+    assert_eq!(
+        mapped(&answer(chatgpt(), without_use, Value::Null)),
+        Err(failure(FailureKind::Unreadable, "unreadable answer"))
+    );
+}
+
+#[test]
 fn an_error_answer_from_codex_is_a_failure_carrying_its_message() {
     let refused = [
         json!({"id": 0, "result": {"userAgent": "codex"}}),

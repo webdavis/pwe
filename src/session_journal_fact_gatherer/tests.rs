@@ -233,6 +233,43 @@ fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
 }
 
 #[test]
+fn gather_resumes_after_a_saved_position_that_names_no_report() {
+    let first = report(1, "session_start");
+    let reader = ReaderFake {
+        content: RefCell::new(first.clone() + &report(2, "agent_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([(
+            "bytes".to_string(),
+            FactValue::Number(first.len() as f64),
+        )])),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        vec!["journal.hole", "agent.state", "journal.read_position"]
+    );
+    assert!(failures.is_empty());
+}
+
+#[test]
 fn gather_reads_again_what_was_not_saved() {
     let reader = ReaderFake {
         content: RefCell::new(report(1, "session_start")),
@@ -326,6 +363,76 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_position_cannot_be_und
         keys,
         vec!["session.state", "agent.state", "journal.read_position"]
     );
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
+    );
+}
+
+#[test]
+fn gather_reads_from_the_start_and_says_so_when_the_saved_position_is_not_a_number() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([(
+            "bytes".to_string(),
+            FactValue::Text("40".to_string()),
+        )])),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts[0].identity.key, "session.state");
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
+    );
+}
+
+#[test]
+fn gather_reads_from_the_start_and_says_so_when_the_saved_last_report_is_not_a_number() {
+    let reader = ReaderFake {
+        content: RefCell::new(report(1, "session_start")),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([
+            ("bytes".to_string(), FactValue::Number(0.0)),
+            ("report".to_string(), FactValue::Text("1".to_string())),
+        ])),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts[0].identity.key, "session.state");
     assert_eq!(
         failures
             .iter()

@@ -431,3 +431,81 @@ fn a_check_of_the_harness_process_is_not_hearing_from_the_session() {
         (unknown("no report has said its state"), ago(60))
     );
 }
+
+#[test]
+fn a_wait_reason_that_is_not_text_is_not_shown() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "blocked", ago(10)),
+        with_numbers(
+            saved("01a2", "agent.wait", "", ago(10)),
+            &[("reason", 7.0), ("tool", 8.0)],
+        ),
+    ]);
+    assert_eq!(
+        agents[0].state,
+        State::Blocked {
+            reason: None,
+            tool: None,
+        }
+    );
+}
+
+#[test]
+fn a_wait_reported_without_its_pieces_shows_no_reason() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "blocked", ago(10)),
+        saved("01a2", "agent.wait", "approval", ago(10)),
+    ]);
+    assert_eq!(
+        agents[0].state,
+        State::Blocked {
+            reason: None,
+            tool: None,
+        }
+    );
+}
+
+#[test]
+fn a_hole_whose_report_numbers_are_not_numbers_leaves_the_state_known() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "working", ago(30)),
+        with_pieces(
+            saved("01a2", "journal.hole", "", ago(10)),
+            &[("first", "3"), ("last", "4")],
+        ),
+    ]);
+    assert_eq!(agents[0].state, State::Working);
+}
+
+#[test]
+fn a_hole_reported_without_its_pieces_leaves_the_state_known() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "working", ago(30)),
+        saved("01a2", "journal.hole", "3 to 4", ago(10)),
+    ]);
+    assert_eq!(agents[0].state, State::Working);
+}
+
+#[test]
+fn a_state_reported_as_pieces_is_a_state_pwe_does_not_know() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        with_pieces(
+            saved("01a2", "agent.state", "", ago(30)),
+            &[("state", "idle")],
+        ),
+    ]);
+    assert_eq!(
+        agents[0].state,
+        unknown("reported a state pwe does not know: ")
+    );
+}

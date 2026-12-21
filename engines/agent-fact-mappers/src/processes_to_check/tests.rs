@@ -1,5 +1,7 @@
 use crate::processes_to_check;
-use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
+use environment::{
+    EnvironmentFact, FactIdentity, FactValue, FailureKind, InspectionFailure, Subject,
+};
 use std::collections::BTreeMap;
 use std::time::SystemTime;
 
@@ -60,6 +62,36 @@ fn the_processes_to_check_are_those_of_the_sessions_that_need_a_check_under_thei
                 "Fri Dec 18 07:30:51 2026".to_string()
             )],
             vec![]
+        )
+    );
+}
+
+#[test]
+fn a_process_reported_without_when_it_started_is_not_checked_and_is_a_failure_naming_its_session() {
+    let facts = [
+        fact("01a2", "session.state", text("live")),
+        fact(
+            "01a2",
+            "session.process",
+            FactValue::Pieces(BTreeMap::from([(
+                "pid".to_string(),
+                FactValue::Number(4242.0),
+            )])),
+        ),
+    ];
+
+    assert_eq!(
+        processes_to_check(&facts),
+        (
+            vec![],
+            vec![InspectionFailure {
+                identity: Some(FactIdentity {
+                    subject: session("01a2"),
+                    key: "session.process".to_string(),
+                }),
+                kind: FailureKind::Unreadable,
+                message: "omp session 01a2: unreadable value".to_string(),
+            }]
         )
     );
 }

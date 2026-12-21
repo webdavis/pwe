@@ -1,6 +1,7 @@
 use super::FileChangeTrigger;
 use service::Trigger;
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::channel;
 use std::time::Duration;
@@ -102,4 +103,24 @@ fn stays_quiet_while_nothing_in_its_folder_changes() {
     let _ = std::fs::remove_dir_all(&folder);
 
     assert!(!fired);
+}
+
+#[test]
+fn a_folder_it_cannot_read_is_a_failure_that_names_the_folder() {
+    let folder = folder("unreadable");
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o000)).unwrap();
+
+    let failure = FileChangeTrigger::watching(Some(&folder))
+        .err()
+        .map(|failure| failure.to_string());
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    let expected = format!("cannot watch {}: ", folder.display());
+    assert!(
+        failure
+            .as_deref()
+            .is_some_and(|failure| failure.starts_with(&expected)),
+        "{failure:?}"
+    );
 }

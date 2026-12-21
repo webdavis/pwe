@@ -145,3 +145,11 @@ fn the_story_of_an_ended_session_ends_with_ended() {
         [entry(State::Working, at(10)), entry(State::Ended, at(20))]
     );
 }
+
+#[test]
+fn a_state_said_before_the_session_began_is_told_from_when_it_began() {
+    let mut facts = vec![text("agent.state", "working", at(5))];
+    facts.extend(started(at(10)));
+
+    assert_eq!(story(&facts, "01a2"), [entry(State::Working, at(10))]);
+}

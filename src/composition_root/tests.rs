@@ -183,7 +183,7 @@ fn env_list_shows_what_it_remembers_and_the_failure_when_a_source_fails() {
     assert!(
         listed
             .output
-            .contains(r#""key":"git.branch","kind":"refused","message":"git: not a repository"}"#),
+            .contains(r#"{"message":"git.branch: git: not a repository"}"#),
         "{}",
         listed.output
     );

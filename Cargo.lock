@@ -233,6 +233,7 @@ dependencies = [
  "environment",
  "environment-fact-mappers",
  "environment-json",
+ "fact-gatherers",
  "notify",
  "serde_json",
  "service",

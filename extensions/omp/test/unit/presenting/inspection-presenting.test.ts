@@ -75,53 +75,34 @@ describe("presentInspection", () => {
     expect(lines).toEqual(['unknown subject type container {"type":"container","id":"c1"}', "  image  alpine"]);
   });
 
-  test("keeps two unknown subjects of one type apart, marking only the one a failure names", () => {
+  test("keeps two unknown subjects of one type apart", () => {
     const c1 = { type: "unknown", name: "container", raw: '{"type":"container","id":"c1"}' } as const;
     const c2 = { type: "unknown", name: "container", raw: '{"type":"container","id":"c2"}' } as const;
 
     const lines = presentInspection({
       facts: [fact("image", "alpine", c1), fact("image", "debian", c2)],
-      failures: [{ subject: c1, key: "image", kind: "refused", message: "gone" }],
+      failures: [],
     });
 
     expect(lines).toEqual([
       'unknown subject type container {"type":"container","id":"c1"}',
-      "  image  alpine  (remembered)",
+      "  image  alpine",
       'unknown subject type container {"type":"container","id":"c2"}',
       "  image  debian",
-      'failed: unknown subject type container {"type":"container","id":"c1"} image: gone',
     ]);
   });
 
-  test("shows each failure on its own line after the facts, naming its fact when it has one", () => {
+  test("shows each failure on its own line after the facts", () => {
     const lines = presentInspection({
       facts: [fact("cpu.count", 8)],
-      failures: [
-        { subject: work, key: "git.branch", kind: "refused", message: "git: not a repository\n" },
-        { kind: "unavailable", message: "saved facts: disk full" },
-      ],
+      failures: [{ message: "git.branch: git: not a repository\n" }, { message: "saved facts: disk full" }],
     });
 
     expect(lines).toEqual([
       "folder /work",
       "  cpu.count  8",
-      "failed: folder /work git.branch: git: not a repository",
+      "failed: git.branch: git: not a repository",
       "failed: saved facts: disk full",
-    ]);
-  });
-
-  test("marks a fact as remembered when a failure names it", () => {
-    const lines = presentInspection({
-      facts: [fact("git.branch", "main"), fact("git.branch", "dev", { type: "folder", path: "/other" })],
-      failures: [{ subject: work, key: "git.branch", kind: "refused", message: "git: not a repository" }],
-    });
-
-    expect(lines).toEqual([
-      "folder /work",
-      "  git.branch  main  (remembered)",
-      "folder /other",
-      "  git.branch  dev",
-      "failed: folder /work git.branch: git: not a repository",
     ]);
   });
 

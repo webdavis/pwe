@@ -157,7 +157,17 @@ fn the_saved_example_usage_reports_map_to_the_saved_example_facts() {
     ));
 
     assert_eq!(
-        format!("{}\n", environment_json::encode(&inspection)),
+        format!(
+            "{}\n",
+            environment_json::encode(
+                &inspection.facts,
+                &inspection
+                    .failures
+                    .into_iter()
+                    .map(|failure| Box::new(failure) as Box<dyn std::error::Error>)
+                    .collect::<Vec<_>>()
+            )
+        ),
         include_str!("../../../../../contract/omp-usage-facts.json")
     );
 }

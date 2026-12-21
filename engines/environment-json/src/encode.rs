@@ -1,14 +1,15 @@
 #[cfg(test)]
 mod tests;
 
-use environment::{
-    EnvironmentFact, FactValue, FailureKind, Inspection, InspectionFailure, Subject,
-    to_milliseconds,
-};
+use environment::{EnvironmentFact, FactValue, Subject, to_milliseconds};
+use std::error::Error;
 
-pub fn encode(inspection: &Inspection) -> String {
-    let facts: Vec<String> = inspection.facts.iter().map(encode_fact).collect();
-    let failures: Vec<String> = inspection.failures.iter().map(encode_failure).collect();
+pub fn encode(facts: &[EnvironmentFact], failures: &[Box<dyn Error>]) -> String {
+    let facts: Vec<String> = facts.iter().map(encode_fact).collect();
+    let failures: Vec<String> = failures
+        .iter()
+        .map(|failure| format!(r#"{{"message":{}}}"#, text(&failure.to_string())))
+        .collect();
     format!(
         r#"{{"version":1,"facts":[{}],"failures":[{}]}}"#,
         facts.join(","),
@@ -33,29 +34,6 @@ fn encode_fact(fact: &EnvironmentFact) -> String {
         encode_value(&fact.value),
         to_milliseconds(fact.observed)
     )
-}
-
-fn encode_failure(failure: &InspectionFailure) -> String {
-    let kind = text(kind_name(failure.kind));
-    match &failure.identity {
-        Some(identity) => format!(
-            r#"{{"subject":{},"key":{},"kind":{kind},"message":{}}}"#,
-            encode_subject(&identity.subject),
-            text(&identity.key),
-            text(&failure.message)
-        ),
-        None => format!(r#"{{"kind":{kind},"message":{}}}"#, text(&failure.message)),
-    }
-}
-
-fn kind_name(kind: FailureKind) -> &'static str {
-    match kind {
-        FailureKind::Unavailable => "unavailable",
-        FailureKind::Refused => "refused",
-        FailureKind::Unreadable => "unreadable",
-        FailureKind::Lost => "lost",
-        FailureKind::Unsaved => "unsaved",
-    }
 }
 
 pub fn encode_value(value: &FactValue) -> String {

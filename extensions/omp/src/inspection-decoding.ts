@@ -1,8 +1,6 @@
-import type { EnvironmentFact, FactValue, FailureKind, Inspection, InspectionFailure, Subject } from "./inspection.ts";
+import type { EnvironmentFact, FactValue, Inspection, Subject } from "./inspection.ts";
 
 type Json = Record<string, unknown>;
-
-const kinds: FailureKind[] = ["unavailable", "refused", "unreadable", "lost", "unsaved"];
 
 export function decodeInspection(text: string): Inspection {
   let answer: Json;
@@ -13,14 +11,17 @@ export function decodeInspection(text: string): Inspection {
   }
   try {
     if (answer.version !== 1) return unreadable(`pwe answered in version ${answer.version}; only version 1 is read`);
-    return { facts: (answer.facts as Json[]).map(factOf), failures: (answer.failures as Json[]).map(failureOf) };
+    return {
+      facts: (answer.facts as Json[]).map(factOf),
+      failures: (answer.failures as Json[]).map((failure) => ({ message: failure.message as string })),
+    };
   } catch (error) {
     return unreadable(`pwe's answer is not readable: ${(error as Error).message}`);
   }
 }
 
 function unreadable(message: string): Inspection {
-  return { facts: [], failures: [{ kind: "unreadable", message }] };
+  return { facts: [], failures: [{ message }] };
 }
 
 function factOf(fact: Json): EnvironmentFact {
@@ -29,17 +30,6 @@ function factOf(fact: Json): EnvironmentFact {
     key: fact.key as string,
     value: fact.value as FactValue,
     observedMs: fact.observed_ms as number,
-  };
-}
-
-function failureOf(failure: Json): InspectionFailure {
-  const kind = kinds.includes(failure.kind as FailureKind) ? (failure.kind as FailureKind) : "unknown";
-  if (failure.subject === undefined) return { kind, message: failure.message as string };
-  return {
-    subject: subjectOf(failure.subject as Json),
-    key: failure.key as string,
-    kind,
-    message: failure.message as string,
   };
 }
 

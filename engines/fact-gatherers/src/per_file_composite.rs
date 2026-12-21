@@ -2,7 +2,7 @@
 mod tests;
 
 use crate::FactGatherer;
-use environment::{EnvironmentFact, FileReader};
+use environment::{EnvironmentFact, FileReader, InspectionFailure};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -38,7 +38,17 @@ impl FactGatherer for FactGathererPerFileComposite<'_> {
         let Some(folder) = &self.folder else {
             return (all_facts, all_failures);
         };
-        let names = self.reader.entries(folder).unwrap_or_default();
+        let names = match self.reader.entries(folder) {
+            Ok(names) => names,
+            Err(failure) => {
+                let failure = InspectionFailure {
+                    identity: None,
+                    kind: failure.kind,
+                    message: failure.message,
+                };
+                return (all_facts, vec![Box::new(failure)]);
+            }
+        };
         let mut started = self.started.borrow_mut();
         started.retain(|name, _| names.contains(name));
         for name in names {

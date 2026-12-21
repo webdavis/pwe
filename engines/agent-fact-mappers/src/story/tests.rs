@@ -62,6 +62,29 @@ fn a_later_state_is_a_second_entry_from_when_it_began() {
 }
 
 #[test]
+fn two_states_said_in_one_moment_are_two_entries_in_the_order_said() {
+    let mut facts = started(at(10));
+    facts.push(text("agent.state", "idle", at(10)));
+    facts.push(text("agent.state", "working", at(20)));
+    facts.push(text("agent.state", "blocked", at(20)));
+
+    assert_eq!(
+        story(&facts, "01a2"),
+        [
+            entry(State::Idle, at(10)),
+            entry(State::Working, at(20)),
+            entry(
+                State::Blocked {
+                    reason: None,
+                    tool: None
+                },
+                at(20)
+            ),
+        ]
+    );
+}
+
+#[test]
 fn a_moment_that_does_not_change_the_state_adds_no_entry() {
     let mut facts = started(at(10));
     facts.push(text("agent.state", "working", at(10)));

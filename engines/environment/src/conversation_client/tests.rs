@@ -3,8 +3,16 @@ use crate::{CommandConversation, EnvironmentClient, FailureKind, SourceFailure};
 use std::cell::RefCell;
 use std::time::Duration;
 
+#[derive(Debug, PartialEq)]
+struct Conversation {
+    words: Vec<String>,
+    said: Vec<String>,
+    heard_enough_of_the_answer: bool,
+    within: Duration,
+}
+
 struct ConversationSpy {
-    conversations: RefCell<Vec<(Vec<String>, Vec<String>, bool, Duration)>>,
+    conversations: RefCell<Vec<Conversation>>,
     answer: Result<Vec<String>, SourceFailure>,
 }
 
@@ -17,10 +25,12 @@ impl CommandConversation for ConversationSpy {
         within: Duration,
     ) -> Result<Vec<String>, SourceFailure> {
         let lines = |words: &[&str]| words.iter().map(|word| word.to_string()).collect();
-        let enough = heard_enough(self.answer.as_deref().unwrap_or_default());
-        self.conversations
-            .borrow_mut()
-            .push((lines(words), lines(said), enough, within));
+        self.conversations.borrow_mut().push(Conversation {
+            words: lines(words),
+            said: lines(said),
+            heard_enough_of_the_answer: heard_enough(self.answer.as_deref().unwrap_or_default()),
+            within,
+        });
         self.answer.clone()
     }
 }
@@ -57,12 +67,12 @@ fn fetch_has_its_conversation_with_its_command_and_returns_the_lines_it_heard() 
     assert_eq!(answer, Ok("hi\na program".to_string()));
     assert_eq!(
         *conversation.conversations.borrow(),
-        vec![(
-            vec!["talk".to_string()],
-            vec!["hello".to_string(), "who are you".to_string()],
-            true,
-            Duration::from_secs(3)
-        )]
+        vec![Conversation {
+            words: vec!["talk".to_string()],
+            said: vec!["hello".to_string(), "who are you".to_string()],
+            heard_enough_of_the_answer: true,
+            within: Duration::from_secs(3)
+        }]
     );
 }
 

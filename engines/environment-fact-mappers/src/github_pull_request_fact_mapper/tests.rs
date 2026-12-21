@@ -230,31 +230,24 @@ fn what_github_reports_is_about_pull_requests() {
 }
 
 #[test]
-fn pull_requests_beyond_what_one_answer_holds_are_reported_as_lost_beside_those_read() {
-    let one = answer(vec![pull_request(25)], vec![]);
-    let mut counted: Value = serde_json::from_str(&one).unwrap();
-    counted["data"]["mine"]["issueCount"] = json!(112);
-    counted["data"]["reviewing"]["issueCount"] = json!(3);
+fn fewer_pull_requests_than_github_counted_fail_the_whole_answer() {
+    let short = page(
+        Some((112, vec![pull_request(25)])),
+        Some((1, vec![pull_request(7)])),
+    );
 
-    let inspection = mapped(&counted.to_string());
+    let inspection = mapped(&short);
 
-    assert_eq!(inspection.facts, mapped(&one).facts);
     assert_eq!(
-        inspection.failures,
-        vec![
-            InspectionFailure {
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
                 identity: None,
                 kind: FailureKind::Lost,
-                message: "gh api graphql: 111 of 112 of my open pull requests left out"
-                    .to_string(),
-            },
-            InspectionFailure {
-                identity: None,
-                kind: FailureKind::Lost,
-                message: "gh api graphql: 3 of 3 open pull requests where my review is requested left out"
-                    .to_string(),
-            },
-        ]
+                message: "gh api graphql: read 1 of 112 open pull requests of mine".to_string(),
+            }],
+        }
     );
 }
 

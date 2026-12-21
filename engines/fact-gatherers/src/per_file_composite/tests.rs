@@ -116,3 +116,29 @@ fn gather_keeps_the_gatherer_it_started_for_a_file_and_starts_one_for_a_file_tha
         ]
     );
 }
+
+#[test]
+fn gather_drops_the_gatherer_of_a_file_that_is_gone() {
+    let reader = holding(&["a.jsonl", "b.jsonl"]);
+    let started = Started {
+        files: RefCell::new(vec![]),
+    };
+    let start = |file: &Path| started.starting(file);
+    let sut = FactGathererPerFileComposite::new(&reader, Some(PathBuf::from("/journal")), &start);
+    sut.gather();
+    *reader.names.borrow_mut() = Ok(vec!["b.jsonl"]);
+    let (facts, _) = sut.gather();
+    *reader.names.borrow_mut() = Ok(vec!["a.jsonl", "b.jsonl"]);
+
+    sut.gather();
+
+    assert_eq!(facts, vec![fact("/journal/b.jsonl")]);
+    assert_eq!(
+        started.files.borrow().clone(),
+        vec![
+            PathBuf::from("/journal/a.jsonl"),
+            PathBuf::from("/journal/b.jsonl"),
+            PathBuf::from("/journal/a.jsonl")
+        ]
+    );
+}

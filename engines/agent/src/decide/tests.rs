@@ -135,3 +135,19 @@ fn an_agent_whose_harness_process_is_gone_has_ended_since_it_was_found_gone() {
     });
     assert_eq!((agent.state, agent.since), (State::Ended, at(120)));
 }
+
+#[test]
+fn an_agent_whose_harness_did_not_say_its_process_is_unknown_since_it_was_last_heard_from() {
+    let agent = decide(Session {
+        said: said(State::Working, 90, 80),
+        process: Process::Unreported,
+        ..session()
+    });
+    assert_eq!(
+        (agent.state, agent.since),
+        (
+            unknown("its harness did not say which process runs it"),
+            at(100)
+        )
+    );
+}

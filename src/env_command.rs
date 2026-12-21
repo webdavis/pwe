@@ -11,11 +11,14 @@ use std::time::SystemTime;
 
 const USAGE: &str = "  pwe env list --output json
                        Print the facts of this environment as JSON
+  pwe env list --fetch-remote --output json
+                       Ask GitHub for pull requests now, save them and print the facts as JSON, -r for short
   pwe env history [--since <time>] [--until <time>] --output json
                        Print the values each fact held between two times as JSON
 ";
 
-const EXAMPLES: &str = "  pwe env list --output json\n";
+const EXAMPLES: &str =
+    "  pwe env list --output json\n  pwe env list --fetch-remote --output json\n";
 
 pub struct EnvCommand<'a> {
     pub list: &'a dyn FactGatherer,

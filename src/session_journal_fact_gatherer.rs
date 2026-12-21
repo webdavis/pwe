@@ -2,11 +2,12 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, ExternalEnvironmentInspector, FileReader, SessionJournalEnvironmentClient,
-    Subject,
+    EnvironmentFact, ExternalEnvironmentInspector, FactIdentity, FactValue, FileReader,
+    SessionJournalEnvironmentClient, Subject,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -41,18 +42,37 @@ impl<'a> SessionJournalFactGatherer<'a> {
 
 impl FactGatherer for SessionJournalFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        if self.session.is_none() {
+        let Some(session) = &self.session else {
             let failure = format!("{}: not named for a session", self.file.display());
             return (vec![], vec![failure.into()]);
-        }
+        };
         let inspector = ExternalEnvironmentInspector {
             client: &self.client,
             mapper: &self.mapper,
             current_time: self.current_time,
         };
-        EnvironmentInspectorFactGathererAdapter {
+        let (mut facts, failures) = EnvironmentInspectorFactGathererAdapter {
             inspector: &inspector,
         }
-        .gather()
+        .gather();
+        if failures.is_empty() {
+            let mut position = BTreeMap::from([(
+                "bytes".to_string(),
+                FactValue::Number(self.client.position() as f64),
+            )]);
+            if let Some(report) = self.mapper.last_report() {
+                position.insert("report".to_string(), FactValue::Number(report as f64));
+            }
+            facts.push(EnvironmentFact {
+                identity: FactIdentity {
+                    subject: session.clone(),
+                    key: "journal.read_position".to_string(),
+                },
+                value: FactValue::Pieces(position),
+                observed: (self.current_time)(),
+                since: None,
+            });
+        }
+        (facts, failures)
     }
 }

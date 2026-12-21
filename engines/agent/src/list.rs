@@ -7,8 +7,8 @@ use std::cmp::Reverse;
 pub fn list(sessions: Vec<Session>) -> Vec<Agent> {
     let mut agents: Vec<Agent> = sessions
         .into_iter()
-        .filter(|session| !session.ended)
         .map(decide)
+        .filter(|agent| agent.state != State::Ended)
         .collect();
     agents.sort_by_key(|agent| (need(&agent.state), Reverse(agent.since)));
     agents

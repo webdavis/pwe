@@ -5,8 +5,8 @@ mod tests;
 mod usage_events;
 
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject, from_milliseconds,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
+    from_milliseconds,
 };
 use open_waits::OpenWaits;
 use serde_json::Value;
@@ -14,47 +14,42 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, SystemTime};
 
-#[derive(Default)]
 pub struct HarnessEventEnvironmentFactMapper {
     numbered: RefCell<HashMap<(String, String), u64>>,
     waits: RefCell<OpenWaits>,
-    journal: Option<Subject>,
+    harness: String,
+    session: String,
     last_report: Cell<Option<SystemTime>>,
 }
 
 impl HarnessEventEnvironmentFactMapper {
-    pub fn of_journal(file_name: &str) -> Self {
-        Self {
-            journal: Self::session_of(file_name),
-            ..Self::default()
+    pub fn of_journal(file_name: &str) -> Option<Self> {
+        let (harness, session) = file_name.strip_suffix(".jsonl")?.split_once('-')?;
+        Some(Self {
+            numbered: RefCell::default(),
+            waits: RefCell::default(),
+            harness: harness.to_string(),
+            session: session.to_string(),
+            last_report: Cell::default(),
+        })
+    }
+
+    pub fn session(&self) -> Subject {
+        Subject::Session {
+            harness: self.harness.clone(),
+            session: self.session.clone(),
         }
     }
 
-    pub fn session_of(file_name: &str) -> Option<Subject> {
-        file_name
-            .strip_suffix(".jsonl")
-            .and_then(|name| name.split_once('-'))
-            .map(|(harness, session)| Subject::Session {
-                harness: harness.to_string(),
-                session: session.to_string(),
-            })
-    }
-
     pub fn last_report(&self) -> Option<u64> {
-        let Some(Subject::Session { harness, session }) = &self.journal else {
-            return None;
-        };
         self.numbered
             .borrow()
-            .get(&(harness.clone(), session.clone()))
+            .get(&(self.harness.clone(), self.session.clone()))
             .copied()
     }
 
     pub fn continue_after(&self, report: Option<u64>) {
-        let Some(Subject::Session { harness, session }) = &self.journal else {
-            return;
-        };
-        let journal = (harness.clone(), session.clone());
+        let journal = (self.harness.clone(), self.session.clone());
         match report {
             Some(report) => self.numbered.borrow_mut().insert(journal, report),
             None => self.numbered.borrow_mut().remove(&journal),
@@ -96,27 +91,20 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                 let observed = just_after_the_last
                     .or_else(just_before_the_next)
                     .unwrap_or(read);
-                match &self.journal {
-                    Some(subject) => inspection.facts.push(EnvironmentFact {
-                        identity: FactIdentity {
-                            subject: subject.clone(),
-                            key: "journal.unusable_report".to_string(),
-                        },
-                        value: Unusable {
-                            kind: "unreadable_line",
-                            detail,
-                            about_usage: false,
-                        }
-                        .value(),
-                        observed,
-                        since: None,
-                    }),
-                    None => inspection.failures.push(InspectionFailure {
-                        identity: None,
-                        kind: FailureKind::Unreadable,
-                        message: format!("journal: {detail}"),
-                    }),
-                }
+                inspection.facts.push(EnvironmentFact {
+                    identity: FactIdentity {
+                        subject: self.session(),
+                        key: "journal.unusable_report".to_string(),
+                    },
+                    value: Unusable {
+                        kind: "unreadable_line",
+                        detail,
+                        about_usage: false,
+                    }
+                    .value(),
+                    observed,
+                    since: None,
+                });
                 continue;
             };
             self.last_report.set(Some(event.observed));

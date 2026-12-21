@@ -3,7 +3,7 @@ mod tests;
 
 use environment::{
     EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FactValue,
-    FileReader, SessionJournalEnvironmentClient, Subject,
+    FileReader, SessionJournalEnvironmentClient,
 };
 use environment_fact_mappers::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
@@ -14,9 +14,8 @@ use std::time::SystemTime;
 
 pub struct SessionJournalFactGatherer<'a> {
     client: SessionJournalEnvironmentClient<'a>,
-    mapper: HarnessEventEnvironmentFactMapper,
+    mapper: Option<HarnessEventEnvironmentFactMapper>,
     file: PathBuf,
-    session: Option<Subject>,
     saved: &'a dyn EnvironmentMemory,
     current_time: &'a dyn Fn() -> SystemTime,
 }
@@ -35,7 +34,6 @@ impl<'a> SessionJournalFactGatherer<'a> {
         Self {
             client: SessionJournalEnvironmentClient::new(reader, file.clone()),
             mapper: HarnessEventEnvironmentFactMapper::of_journal(&name),
-            session: HarnessEventEnvironmentFactMapper::session_of(&name),
             file,
             saved,
             current_time,
@@ -45,10 +43,11 @@ impl<'a> SessionJournalFactGatherer<'a> {
 
 impl FactGatherer for SessionJournalFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        let Some(session) = &self.session else {
+        let Some(mapper) = &self.mapper else {
             let failure = format!("{}: not named for a session", self.file.display());
             return (vec![], vec![failure.into()]);
         };
+        let session = mapper.session();
         let position = match self.saved.recall(&FactIdentity {
             subject: session.clone(),
             key: "journal.read_position".to_string(),
@@ -64,10 +63,10 @@ impl FactGatherer for SessionJournalFactGatherer<'_> {
             _ => None,
         };
         self.client.resume_at(piece("bytes").unwrap_or(0));
-        self.mapper.continue_after(piece("report"));
+        mapper.continue_after(piece("report"));
         let inspector = ExternalEnvironmentInspector {
             client: &self.client,
-            mapper: &self.mapper,
+            mapper,
             current_time: self.current_time,
         };
         let (mut facts, failures) = EnvironmentInspectorFactGathererAdapter {
@@ -79,12 +78,12 @@ impl FactGatherer for SessionJournalFactGatherer<'_> {
                 "bytes".to_string(),
                 FactValue::Number(self.client.position() as f64),
             )]);
-            if let Some(report) = self.mapper.last_report() {
+            if let Some(report) = mapper.last_report() {
                 position.insert("report".to_string(), FactValue::Number(report as f64));
             }
             facts.push(EnvironmentFact {
                 identity: FactIdentity {
-                    subject: session.clone(),
+                    subject: session,
                     key: "journal.read_position".to_string(),
                 },
                 value: FactValue::Pieces(position),

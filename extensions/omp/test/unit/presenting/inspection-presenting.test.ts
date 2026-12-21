@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { EnvironmentFact } from "../../../src/inspection.ts";
-import { presentInspection } from "../../../src/inspection-presenting.ts";
+import type { EnvironmentFact, Inspection } from "../../../src/inspection.ts";
+import { presentInspection as presentAt } from "../../../src/inspection-presenting.ts";
+
+const presentInspection = (inspection: Inspection) => presentAt(inspection, 1000);
 
 const work = { type: "folder", path: "/work" } as const;
 
@@ -73,53 +75,57 @@ describe("presentInspection", () => {
     expect(lines).toEqual(['unknown subject type container {"type":"container","id":"c1"}', "  image  alpine"]);
   });
 
-  test("keeps two unknown subjects of one type apart, marking only the one a failure names", () => {
+  test("keeps two unknown subjects of one type apart", () => {
     const c1 = { type: "unknown", name: "container", raw: '{"type":"container","id":"c1"}' } as const;
     const c2 = { type: "unknown", name: "container", raw: '{"type":"container","id":"c2"}' } as const;
 
     const lines = presentInspection({
       facts: [fact("image", "alpine", c1), fact("image", "debian", c2)],
-      failures: [{ subject: c1, key: "image", kind: "refused", message: "gone" }],
+      failures: [],
     });
 
     expect(lines).toEqual([
       'unknown subject type container {"type":"container","id":"c1"}',
-      "  image  alpine  (remembered)",
+      "  image  alpine",
       'unknown subject type container {"type":"container","id":"c2"}',
       "  image  debian",
-      'failed: unknown subject type container {"type":"container","id":"c1"} image: gone',
     ]);
   });
 
-  test("shows each failure on its own line after the facts, naming its fact when it has one", () => {
+  test("shows each failure on its own line after the facts", () => {
     const lines = presentInspection({
       facts: [fact("cpu.count", 8)],
-      failures: [
-        { subject: work, key: "git.branch", kind: "refused", message: "git: not a repository\n" },
-        { kind: "unavailable", message: "saved facts: disk full" },
-      ],
+      failures: [{ message: "git.branch: git: not a repository\n" }, { message: "saved facts: disk full" }],
     });
 
     expect(lines).toEqual([
       "folder /work",
       "  cpu.count  8",
-      "failed: folder /work git.branch: git: not a repository",
+      "failed: git.branch: git: not a repository",
       "failed: saved facts: disk full",
     ]);
   });
 
-  test("marks a fact as remembered when a failure names it", () => {
-    const lines = presentInspection({
-      facts: [fact("git.branch", "main"), fact("git.branch", "dev", { type: "folder", path: "/other" })],
-      failures: [{ subject: work, key: "git.branch", kind: "refused", message: "git: not a repository" }],
-    });
+  test("says how long ago a fact was seen once that is a minute or more", () => {
+    const minute = 60_000;
+    const seen = (key: string, ago: number) => ({ ...fact(key, "x"), observedMs: 1_000_000_000 - ago });
+    const facts = [
+      seen("now", 0),
+      seen("almost", minute - 1),
+      seen("minute", minute),
+      seen("hours", 3 * 60 * minute),
+      seen("days", 49 * 60 * minute),
+    ];
+
+    const lines = presentAt({ facts, failures: [] }, 1_000_000_000);
 
     expect(lines).toEqual([
       "folder /work",
-      "  git.branch  main  (remembered)",
-      "folder /other",
-      "  git.branch  dev",
-      "failed: folder /work git.branch: git: not a repository",
+      "  now  x",
+      "  almost  x",
+      "  minute  x  (seen 1m ago)",
+      "  hours  x  (seen 3h ago)",
+      "  days  x  (seen 2d ago)",
     ]);
   });
 });

@@ -3,6 +3,7 @@ use environment::{
     EnvironmentFact, FactIdentity, FactValue, FailureKind, Inspection, InspectionFailure, Subject,
 };
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::time::{Duration, SystemTime};
 
 fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
@@ -17,6 +18,15 @@ fn fact(key: &str, value: &str, observed_ms: u64) -> EnvironmentFact {
         observed: SystemTime::UNIX_EPOCH + Duration::from_millis(observed_ms),
         since: None,
     }
+}
+
+fn encoded(inspection: Inspection) -> String {
+    let failures: Vec<Box<dyn Error>> = inspection
+        .failures
+        .into_iter()
+        .map(|failure| Box::new(failure) as Box<dyn Error>)
+        .collect();
+    encode(&inspection.facts, &failures)
 }
 
 fn failure(message: &str) -> InspectionFailure {
@@ -35,7 +45,7 @@ fn failure(message: &str) -> InspectionFailure {
 #[test]
 fn an_empty_inspection_is_a_versioned_object_with_no_facts_and_no_failures() {
     assert_eq!(
-        encode(&Inspection::default()),
+        encoded(Inspection::default()),
         r#"{"version":1,"facts":[],"failures":[]}"#
     );
 }
@@ -48,7 +58,7 @@ fn each_fact_carries_its_subject_its_key_its_value_and_when_it_was_observed() {
     };
 
     assert_eq!(
-        encode(&inspection),
+        encoded(inspection),
         concat!(
             r#"{"version":1,"facts":["#,
             r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"main","observed_ms":1500},"#,
@@ -69,7 +79,7 @@ fn a_fact_that_says_when_its_value_began_carries_it_before_when_it_was_observed(
     };
 
     assert_eq!(
-        encode(&inspection),
+        encoded(inspection),
         concat!(
             r#"{"version":1,"facts":["#,
             r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","value":"main","since_ms":1000,"observed_ms":1500}"#,
@@ -79,18 +89,18 @@ fn a_fact_that_says_when_its_value_began_carries_it_before_when_it_was_observed(
 }
 
 #[test]
-fn each_failure_carries_the_fact_it_names_its_kind_and_its_message() {
+fn each_failure_carries_its_message() {
     let inspection = Inspection {
         facts: vec![],
         failures: vec![failure("git: not found"), failure("gh: no token")],
     };
 
     assert_eq!(
-        encode(&inspection),
+        encoded(inspection),
         concat!(
             r#"{"version":1,"facts":[],"failures":["#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"git: not found"},"#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"gh: no token"}"#,
+            r#"{"message":"git.branch: git: not found"},"#,
+            r#"{"message":"git.branch: gh: no token"}"#,
             r#"]}"#
         )
     );
@@ -104,12 +114,12 @@ fn quotes_backslashes_and_control_characters_are_escaped() {
     };
 
     assert_eq!(
-        encode(&inspection),
+        encoded(inspection),
         concat!(
             r#"{"version":1,"facts":["#,
             r#"{"subject":{"type":"folder","path":"/work"},"key":"a\"b","value":"c\\d\u000a","observed_ms":0}"#,
             r#"],"failures":["#,
-            r#"{"subject":{"type":"folder","path":"/work"},"key":"git.branch","kind":"refused","message":"tab\u0009and\u0001"}"#,
+            r#"{"message":"git.branch: tab\u0009and\u0001"}"#,
             r#"]}"#
         )
     );
@@ -167,25 +177,8 @@ fn the_saved_example_is_what_encode_writes() {
     };
 
     assert_eq!(
-        format!("{}\n", encode(&inspection)),
+        format!("{}\n", encoded(inspection)),
         include_str!("../../../../contract/environment-facts.json")
-    );
-}
-
-#[test]
-fn a_failure_that_names_no_fact_carries_only_its_kind_and_its_message() {
-    let inspection = Inspection {
-        facts: vec![],
-        failures: vec![InspectionFailure {
-            identity: None,
-            kind: FailureKind::Unavailable,
-            message: "saved facts: disk full".to_string(),
-        }],
-    };
-
-    assert_eq!(
-        encode(&inspection),
-        r#"{"version":1,"facts":[],"failures":[{"kind":"unavailable","message":"saved facts: disk full"}]}"#
     );
 }
 

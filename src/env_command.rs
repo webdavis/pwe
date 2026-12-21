@@ -5,8 +5,9 @@ use crate::command::{Answer, Command};
 use crate::failure_line::failure_line;
 use crate::printable::printable;
 use crate::time_argument::time_argument;
-use environment::{EnvironmentHistory, EnvironmentInspector};
+use environment::EnvironmentHistory;
 use environment_json::{encode, encode_history};
+use fact_gatherers::FactGatherer;
 use std::time::SystemTime;
 
 const USAGE: &str = "  pwe env list --output json
@@ -18,7 +19,7 @@ const USAGE: &str = "  pwe env list --output json
 const EXAMPLES: &str = "  pwe env list --output json\n";
 
 pub struct EnvCommand<'a> {
-    pub inspector: &'a dyn EnvironmentInspector,
+    pub gatherer: &'a dyn FactGatherer,
     pub history: &'a dyn EnvironmentHistory,
     pub current_time: &'a dyn Fn() -> SystemTime,
 }
@@ -43,10 +44,13 @@ impl Command for EnvCommand<'_> {
             ["list"] => return Some(no_plain_listing("list")),
             _ => return None,
         }
-        let inspection = self.inspector.inspect();
-        let error: String = inspection.failures.iter().map(failure_line).collect();
+        let (facts, failures) = self.gatherer.gather();
+        let error: String = failures
+            .iter()
+            .map(|failure| failure_line(failure.as_ref()))
+            .collect();
         Some(Answer {
-            output: format!("{}\n", encode(&inspection)),
+            output: format!("{}\n", encode(&facts, &failures)),
             exit_code: if error.is_empty() { 0 } else { 1 },
             error,
         })

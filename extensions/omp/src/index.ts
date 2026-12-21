@@ -29,6 +29,6 @@ export default function (omp: ExtensionAPI): void {
     (ctx) => new OmpUsageReader(ctx),
   ).observe(omp);
   const runner = new OmpCommandRunner(omp);
-  new PweEnvCommand(new PweEnvironmentInspector(runner)).register(omp);
+  new PweEnvCommand(new PweEnvironmentInspector(runner), Date.now).register(omp);
   new OmpRexSessionStartObserver(new CachedRexSessionStart(new PweRexSessionStart(runner), Date.now)).observe(omp);
 }

@@ -47,6 +47,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fact-gatherers"
+version = "0.1.0"
+dependencies = [
+ "environment",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -226,6 +233,7 @@ dependencies = [
  "environment",
  "environment-fact-mappers",
  "environment-json",
+ "fact-gatherers",
  "notify",
  "serde_json",
  "service",
@@ -319,6 +327,7 @@ name = "service"
 version = "0.1.0"
 dependencies = [
  "environment",
+ "fact-gatherers",
 ]
 
 [[package]]

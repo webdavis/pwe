@@ -1,10 +1,6 @@
 use crate::printable::printable;
-use environment::InspectionFailure;
+use std::error::Error;
 
-pub fn failure_line(failure: &InspectionFailure) -> String {
-    let message = printable(&failure.message);
-    match &failure.identity {
-        Some(identity) => format!("pwe: {}: {message}\n", printable(&identity.key)),
-        None => format!("pwe: {message}\n"),
-    }
+pub fn failure_line(failure: &dyn Error) -> String {
+    format!("pwe: {}\n", printable(&failure.to_string()))
 }

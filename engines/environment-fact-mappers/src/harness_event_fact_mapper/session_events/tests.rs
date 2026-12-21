@@ -165,7 +165,17 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
     let inspection = map(include_str!("../../../../../contract/omp-events.jsonl"));
 
     assert_eq!(
-        format!("{}\n", environment_json::encode(&inspection)),
+        format!(
+            "{}\n",
+            environment_json::encode(
+                &inspection.facts,
+                &inspection
+                    .failures
+                    .into_iter()
+                    .map(|failure| Box::new(failure) as Box<dyn std::error::Error>)
+                    .collect::<Vec<_>>()
+            )
+        ),
         include_str!("../../../../../contract/omp-events-facts.json")
     );
 }

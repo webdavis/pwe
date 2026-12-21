@@ -1,8 +1,9 @@
 use super::CompositionRoot;
 use crate::command::Answer;
-use environment::{CommandRunner, FailureKind, FileReader, InspectionFailure, SourceFailure};
+use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
 use service::{InspectionFailureLog, InspectionTrigger};
 use std::collections::HashMap;
+use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
@@ -65,11 +66,11 @@ struct LogSpy {
 }
 
 impl InspectionFailureLog for LogSpy {
-    fn record(&self, failures: &[InspectionFailure]) {
+    fn record(&self, failures: &[Box<dyn Error>]) {
         self.written
             .lock()
             .unwrap()
-            .extend(failures.iter().map(|failure| failure.message.clone()));
+            .extend(failures.iter().map(|failure| failure.to_string()));
     }
 }
 
@@ -183,7 +184,7 @@ fn env_list_shows_what_it_remembers_and_the_failure_when_a_source_fails() {
     assert!(
         listed
             .output
-            .contains(r#""key":"git.branch","kind":"refused","message":"git: not a repository"}"#),
+            .contains(r#"{"message":"git.branch: git: not a repository"}"#),
         "{}",
         listed.output
     );

@@ -8,7 +8,7 @@ function makeSUT() {
   const inspector = new EnvironmentInspectorStub();
   const commands = new Map<string, Handler>();
   const notified: [string, string | undefined][] = [];
-  new PweEnvCommand(inspector).register({
+  new PweEnvCommand(inspector, () => 1000).register({
     registerCommand: (name: string, options: { handler: Handler }) => commands.set(name, options.handler),
   });
   const ctx = { ui: { notify: (message: string, type?: string) => notified.push([message, type]) } };
@@ -21,7 +21,7 @@ describe("PweEnvCommand", () => {
     const { inspector, notified, run } = makeSUT();
     inspector.inspection = {
       facts: [{ subject: { type: "folder", path: "/work" }, key: "git.branch", value: "main", observedMs: 1000 }],
-      failures: [{ kind: "unavailable", message: "saved facts: disk full" }],
+      failures: [{ message: "saved facts: disk full" }],
     };
 
     await run();

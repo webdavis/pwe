@@ -25,6 +25,7 @@ use environment_fact_mappers::{
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGathererComposite};
 use service::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -133,11 +134,20 @@ impl CompositionRoot<'_> {
             inner: &recent,
             scope: GitHubPullRequestEnvironmentFactMapper::reports,
         };
-        let listed = CompositeEnvironmentInspector {
-            inspectors: &[&falling_back, &sessions, &pull_requests],
+        let falling_back = EnvironmentInspectorFactGathererAdapter {
+            inspector: &falling_back,
+        };
+        let sessions = EnvironmentInspectorFactGathererAdapter {
+            inspector: &sessions,
+        };
+        let pull_requests = EnvironmentInspectorFactGathererAdapter {
+            inspector: &pull_requests,
+        };
+        let listed = FactGathererComposite {
+            gatherers: &[&falling_back, &sessions, &pull_requests],
         };
         let env = EnvCommand {
-            inspector: &listed,
+            gatherer: &listed,
             history: &remembered,
             current_time,
         };
@@ -163,7 +173,9 @@ impl CompositionRoot<'_> {
             };
             let recording = || remembered.save(reported.inspect());
             EnvironmentMonitor {
-                inspector: &recording,
+                gatherer: &EnvironmentInspectorFactGathererAdapter {
+                    inspector: &recording,
+                },
                 trigger: journal_changed.as_ref(),
                 log: self.log,
             }
@@ -186,7 +198,9 @@ impl CompositionRoot<'_> {
             let recording = || recent.save(github.inspect());
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
             EnvironmentMonitor {
-                inspector: &recording,
+                gatherer: &EnvironmentInspectorFactGathererAdapter {
+                    inspector: &recording,
+                },
                 trigger: asked_again.as_ref(),
                 log: self.log,
             }

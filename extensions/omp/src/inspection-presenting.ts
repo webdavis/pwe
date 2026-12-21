@@ -1,24 +1,24 @@
-import type { FactValue, Inspection, InspectionFailure, Subject } from "./inspection.ts";
+import type { FactValue, Inspection, Subject } from "./inspection.ts";
 
-export function presentInspection(inspection: Inspection): string[] {
-  const failed = new Set(inspection.failures.flatMap((f) => ("subject" in f ? [factName(f.subject, f.key)] : [])));
+export function presentInspection(inspection: Inspection, nowMs: number): string[] {
   const groups = new Map<string, string[]>();
   for (const fact of inspection.facts) {
     const heading = subjectLine(fact.subject);
     const lines = groups.get(heading) ?? groups.set(heading, []).get(heading)!;
-    const remembered = failed.has(factName(fact.subject, fact.key)) ? "  (remembered)" : "";
-    lines.push(`  ${fact.key}  ${valueText(fact.value)}${remembered}`);
+    lines.push(`  ${fact.key}  ${valueText(fact.value)}${seenAgo(nowMs - fact.observedMs)}`);
   }
-  return [...[...groups].flatMap(([heading, lines]) => [heading, ...lines]), ...inspection.failures.map(failureLine)];
+  return [
+    ...[...groups].flatMap(([heading, lines]) => [heading, ...lines]),
+    ...inspection.failures.map((failure) => `failed: ${failure.message.trim()}`),
+  ];
 }
 
-function factName(subject: Subject, key: string): string {
-  return `${subjectLine(subject)} ${key}`;
-}
-
-function failureLine(failure: InspectionFailure): string {
-  const named = "subject" in failure ? `${factName(failure.subject, failure.key)}: ` : "";
-  return `failed: ${named}${failure.message.trim()}`;
+function seenAgo(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "";
+  if (minutes < 60) return `  (seen ${minutes}m ago)`;
+  if (minutes < 1440) return `  (seen ${Math.floor(minutes / 60)}h ago)`;
+  return `  (seen ${Math.floor(minutes / 1440)}d ago)`;
 }
 
 function valueText(value: FactValue): string {

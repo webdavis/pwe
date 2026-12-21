@@ -1,26 +1,26 @@
 use super::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};
-use environment::{EnvironmentInspector, FailureKind, Inspection, InspectionFailure};
+use environment::EnvironmentFact;
+use fact_gatherers::FactGatherer;
 use std::cell::{Cell, RefCell};
+use std::error::Error;
 
-struct InspectorSpy {
-    inspections: Cell<usize>,
+struct GathererSpy {
+    rounds: Cell<usize>,
     failing: Vec<Vec<&'static str>>,
 }
 
-impl EnvironmentInspector for InspectorSpy {
-    fn inspect(&self) -> Inspection {
-        let round = self.inspections.get();
-        self.inspections.set(round + 1);
-        Inspection {
-            facts: vec![],
-            failures: self
-                .failing
-                .get(round)
-                .into_iter()
-                .flatten()
-                .map(|message| failure(message))
-                .collect(),
-        }
+impl FactGatherer for GathererSpy {
+    fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
+        let round = self.rounds.get();
+        self.rounds.set(round + 1);
+        let failures = self
+            .failing
+            .get(round)
+            .into_iter()
+            .flatten()
+            .map(|message| (*message).into())
+            .collect();
+        (vec![], failures)
     }
 }
 
@@ -37,26 +37,20 @@ impl InspectionTrigger for InspectionTriggerFake {
 }
 
 struct LogSpy {
-    recorded: RefCell<Vec<Vec<InspectionFailure>>>,
+    recorded: RefCell<Vec<Vec<String>>>,
 }
 
 impl InspectionFailureLog for LogSpy {
-    fn record(&self, failures: &[InspectionFailure]) {
-        self.recorded.borrow_mut().push(failures.to_vec());
+    fn record(&self, failures: &[Box<dyn Error>]) {
+        self.recorded
+            .borrow_mut()
+            .push(failures.iter().map(|failure| failure.to_string()).collect());
     }
 }
 
-fn failure(message: &str) -> InspectionFailure {
-    InspectionFailure {
-        identity: None,
-        kind: FailureKind::Unavailable,
-        message: message.to_string(),
-    }
-}
-
-fn run(failing: Vec<Vec<&'static str>>, waits: usize) -> (usize, Vec<Vec<InspectionFailure>>) {
-    let inspector = InspectorSpy {
-        inspections: Cell::new(0),
+fn run(failing: Vec<Vec<&'static str>>, waits: usize) -> (usize, Vec<Vec<String>>) {
+    let gatherer = GathererSpy {
+        rounds: Cell::new(0),
         failing,
     };
     let trigger = InspectionTriggerFake {
@@ -66,21 +60,21 @@ fn run(failing: Vec<Vec<&'static str>>, waits: usize) -> (usize, Vec<Vec<Inspect
         recorded: RefCell::new(vec![]),
     };
     let sut = EnvironmentMonitor {
-        inspector: &inspector,
+        gatherer: &gatherer,
         trigger: &trigger,
         log: &log,
     };
 
     sut.run();
 
-    (inspector.inspections.get(), log.recorded.into_inner())
+    (gatherer.rounds.get(), log.recorded.into_inner())
 }
 
 #[test]
-fn run_inspects_once_and_again_after_each_trigger_until_the_trigger_says_stop() {
-    let (inspections, _) = run(vec![], 2);
+fn run_gathers_once_and_again_after_each_trigger_until_the_trigger_says_stop() {
+    let (rounds, _) = run(vec![], 2);
 
-    assert_eq!(inspections, 3);
+    assert_eq!(rounds, 3);
 }
 
 #[test]
@@ -90,5 +84,5 @@ fn run_records_the_failures_of_a_round_only_when_they_differ_from_the_round_befo
         4,
     );
 
-    assert_eq!(recorded, vec![vec![failure("disk full")], vec![]]);
+    assert_eq!(recorded, vec![vec!["disk full".to_string()], vec![]]);
 }

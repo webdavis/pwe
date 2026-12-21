@@ -29,3 +29,21 @@ fn a_process_with_the_same_id_and_start_is_the_service_running() {
         Ok(vec![service_state("running", observed)])
     );
 }
+
+#[test]
+fn a_process_with_a_different_start_or_no_such_id_is_the_service_stopped() {
+    for (pid, started) in [
+        (777, "Thu Dec 17 09:00:00 2026"),
+        (5151, "Fri Dec 18 07:30:51 2026"),
+    ] {
+        let mapper = ServiceProcessEnvironmentFactMapper {
+            pid,
+            started: started.to_string(),
+        };
+
+        assert_eq!(
+            mapper.map(LISTING, SystemTime::UNIX_EPOCH),
+            Ok(vec![service_state("stopped", SystemTime::UNIX_EPOCH)])
+        );
+    }
+}

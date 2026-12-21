@@ -551,3 +551,20 @@ fn the_later_of_two_waits_begun_in_one_millisecond_is_the_wait() {
         ))
     );
 }
+
+#[test]
+fn the_later_of_two_errors_in_one_millisecond_is_the_error() {
+    let lines = line(
+        1,
+        6_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"error","error":"rate limited""#,
+    ) + &line(
+        2,
+        6_000,
+        "01a2",
+        r#""event":"agent_end","outcome":"error","error":"overloaded""#,
+    );
+
+    assert_eq!(newest(&lines, "agent.error"), Some(text("overloaded")));
+}

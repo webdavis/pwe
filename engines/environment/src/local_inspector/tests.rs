@@ -509,3 +509,13 @@ fn recall_returns_the_saved_fact_of_the_identity_it_is_asked_for_with_when_it_be
     );
     assert_eq!(sut.recall(&identity("git.tag")), Ok(None));
 }
+
+#[test]
+fn recall_of_a_saved_fact_older_than_its_policy_allows_is_nothing() {
+    let store = StoreStub {
+        saved: Ok(vec![saved("git.branch", 800)]),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(sut.recall(&identity("git.branch")), Ok(None));
+}

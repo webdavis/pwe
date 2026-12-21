@@ -101,3 +101,15 @@ fn a_hole_after_the_state_is_an_unknown_entry_until_a_state_is_said_again() {
         ]
     );
 }
+
+#[test]
+fn the_story_of_an_ended_session_ends_with_ended() {
+    let mut facts = started(at(10));
+    facts.push(text("agent.state", "working", at(10)));
+    facts.push(text("session.state", "ended", at(20)));
+
+    assert_eq!(
+        story(&facts, "01a2"),
+        [entry(State::Working, at(10)), entry(State::Ended, at(20))]
+    );
+}

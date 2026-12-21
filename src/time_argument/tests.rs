@@ -1,4 +1,5 @@
 use super::time_argument;
+use std::time::{Duration, SystemTime};
 
 #[test]
 fn text_that_is_not_a_moment_on_the_calendar_is_not_read() {
@@ -22,4 +23,12 @@ fn text_that_is_not_a_moment_on_the_calendar_is_not_read() {
     ] {
         assert_eq!(time_argument(text), None, "{text}");
     }
+}
+
+#[test]
+fn the_last_day_of_february_in_a_leap_year_is_read() {
+    assert_eq!(
+        time_argument("2024-02-29T23:59:59Z"),
+        Some(SystemTime::UNIX_EPOCH + Duration::from_secs(1_709_251_199))
+    );
 }

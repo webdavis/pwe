@@ -468,3 +468,17 @@ fn a_wait_reported_without_its_pieces_shows_no_reason() {
         }
     );
 }
+
+#[test]
+fn a_hole_whose_report_numbers_are_not_numbers_leaves_the_state_known() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "working", ago(30)),
+        with_pieces(
+            saved("01a2", "journal.hole", "", ago(10)),
+            &[("first", "3"), ("last", "4")],
+        ),
+    ]);
+    assert_eq!(agents[0].state, State::Working);
+}

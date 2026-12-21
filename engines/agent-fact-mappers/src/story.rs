@@ -24,8 +24,13 @@ pub fn story(facts: &[EnvironmentFact], harness_session: &str) -> Vec<Agent> {
         let facts: Vec<&EnvironmentFact> = standing.values().copied().collect();
         if let Some(session) = session(&facts) {
             let mut agent = decide(session);
-            agent.since = since(moment[0]);
-            story.push(agent);
+            if story
+                .last()
+                .is_none_or(|told: &Agent| told.state != agent.state)
+            {
+                agent.since = since(moment[0]);
+                story.push(agent);
+            }
         }
     }
     story

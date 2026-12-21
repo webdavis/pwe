@@ -60,3 +60,12 @@ fn a_later_state_is_a_second_entry_from_when_it_began() {
         [entry(State::Idle, at(10)), entry(State::Working, at(20))]
     );
 }
+
+#[test]
+fn a_moment_that_does_not_change_the_state_adds_no_entry() {
+    let mut facts = started(at(10));
+    facts.push(text("agent.state", "working", at(10)));
+    facts.push(text("agent.tool_call", "running", at(20)));
+
+    assert_eq!(story(&facts, "01a2"), [entry(State::Working, at(10))]);
+}

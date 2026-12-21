@@ -137,6 +137,23 @@ impl CompositionRoot<'_> {
             saved: &saved_sessions,
             fresh: &journals,
         };
+        let service_saved = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &|identity| {
+                identity.subject == Subject::Machine && identity.key == "service.process"
+            },
+        };
+        let service_saved = EnvironmentInspectorFactGathererAdapter {
+            inspector: &service_saved,
+        };
+        let service_state = ServiceStateFactGatherer {
+            saved: &remembered,
+            runner,
+            current_time,
+        };
+        let service = FactGathererComposite {
+            gatherers: &[&service_saved, &service_state],
+        };
         let list = || {
             let (facts, failures) = session_facts.gather();
             (
@@ -240,25 +257,8 @@ impl CompositionRoot<'_> {
         let pull_requests = EnvironmentInspectorFactGathererAdapter {
             inspector: &pull_requests,
         };
-        let service_saved = ScopedEnvironmentInspector {
-            inner: &remembered,
-            scope: &|identity| {
-                identity.subject == Subject::Machine && identity.key == "service.process"
-            },
-        };
-        let service_saved = EnvironmentInspectorFactGathererAdapter {
-            inspector: &service_saved,
-        };
         let listed = FactGathererComposite {
-            gatherers: &[&recorded, &session_facts, &pull_requests, &service_saved],
-        };
-        let service_state = ServiceStateFactGatherer {
-            saved: &remembered,
-            runner,
-            current_time,
-        };
-        let listed = FactGathererComposite {
-            gatherers: &[&listed, &service_state],
+            gatherers: &[&recorded, &session_facts, &pull_requests, &service],
         };
         let listed = ServiceWarningFactGatherer {
             gatherer: &listed,

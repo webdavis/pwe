@@ -18,6 +18,7 @@ mod milliseconds;
 mod record;
 mod saved_fact;
 mod scoped_inspector;
+mod session_journal_client;
 mod subject;
 
 pub use client::EnvironmentClient;
@@ -40,4 +41,5 @@ pub use milliseconds::{from_milliseconds, to_milliseconds};
 pub use record::{EnvironmentRecord, SaveFailure};
 pub use saved_fact::{FactChange, SavedFact};
 pub use scoped_inspector::ScopedEnvironmentInspector;
+pub use session_journal_client::SessionJournalEnvironmentClient;
 pub use subject::Subject;

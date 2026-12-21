@@ -1,0 +1,51 @@
+use super::SessionJournalEnvironmentClient;
+use crate::{EnvironmentClient, FailureKind, FileReader, SourceFailure};
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+
+struct ReaderFake {
+    content: RefCell<Result<String, String>>,
+}
+
+impl ReaderFake {
+    fn holding(content: &str) -> Self {
+        Self {
+            content: RefCell::new(Ok(content.to_string())),
+        }
+    }
+
+    fn write(&self, content: &str) {
+        *self.content.borrow_mut() = Ok(content.to_string());
+    }
+}
+
+impl FileReader for ReaderFake {
+    fn entries(&self, _folder: &Path) -> Result<Vec<String>, SourceFailure> {
+        Ok(vec![])
+    }
+
+    fn read_from(&self, file: &Path, offset: u64) -> Result<Vec<u8>, SourceFailure> {
+        assert_eq!(file, Path::new("/journal/omp-01a2.jsonl"));
+        let content = self
+            .content
+            .borrow()
+            .clone()
+            .map_err(|message| SourceFailure {
+                kind: FailureKind::Unavailable,
+                message,
+            })?;
+        Ok(content.as_bytes()[offset as usize..].to_vec())
+    }
+}
+
+fn make_sut(reader: &ReaderFake) -> SessionJournalEnvironmentClient<'_> {
+    SessionJournalEnvironmentClient::new(reader, PathBuf::from("/journal/omp-01a2.jsonl"))
+}
+
+#[test]
+fn fetch_returns_the_lines_of_its_journal() {
+    let reader = ReaderFake::holding("one\ntwo\n");
+    let sut = make_sut(&reader);
+
+    assert_eq!(sut.fetch(), Ok("one\ntwo\n".to_string()));
+}

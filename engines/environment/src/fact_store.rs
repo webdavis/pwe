@@ -13,7 +13,3 @@ pub trait FactStore {
         until: SystemTime,
     ) -> Result<Vec<SavedFact>, SourceFailure>;
 }
-
-pub trait FactHistory {
-    fn retrieve(&self, since: SystemTime) -> Result<Vec<SavedFact>, SourceFailure>;
-}

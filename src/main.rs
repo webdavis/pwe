@@ -142,7 +142,8 @@ fn main() -> ExitCode {
     };
     let env = EnvCommand {
         inspector: &listed,
-        history: &facts,
+        history: &remembered,
+        current_time: &SystemTime::now,
     };
     let reader = LocalFileReader;
     let record_harnesses = || {

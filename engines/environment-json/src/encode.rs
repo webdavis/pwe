@@ -2,7 +2,7 @@
 mod tests;
 
 use environment::{
-    EnvironmentFact, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact, Subject,
+    EnvironmentFact, FactValue, FailureKind, Inspection, InspectionFailure, Subject,
     to_milliseconds,
 };
 
@@ -16,21 +16,9 @@ pub fn encode(inspection: &Inspection) -> String {
     )
 }
 
-pub fn encode_history(history: &[SavedFact]) -> String {
-    let saved: Vec<String> = history
-        .iter()
-        .map(|saved| {
-            format!(
-                r#"{{"subject":{},"key":{},"value":{},"since_ms":{},"observed_ms":{}}}"#,
-                encode_subject(&saved.identity.subject),
-                text(&saved.identity.key),
-                encode_value(&saved.value),
-                to_milliseconds(saved.since),
-                to_milliseconds(saved.observed)
-            )
-        })
-        .collect();
-    format!(r#"{{"version":1,"history":[{}]}}"#, saved.join(","))
+pub fn encode_history(history: &[EnvironmentFact]) -> String {
+    let held: Vec<String> = history.iter().map(encode_fact).collect();
+    format!(r#"{{"version":1,"history":[{}]}}"#, held.join(","))
 }
 
 fn encode_fact(fact: &EnvironmentFact) -> String {

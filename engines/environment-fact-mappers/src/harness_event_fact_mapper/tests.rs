@@ -458,3 +458,17 @@ fn a_line_it_cannot_read_with_no_report_around_it_takes_the_time_it_was_read() {
     );
     assert_eq!(inspection.failures, vec![]);
 }
+
+#[test]
+fn it_says_the_number_of_the_last_report_it_read_from_its_journal() {
+    let sut = HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl");
+    let before = sut.last_report();
+    sut.map(
+        &(line(1, 6_000, "01a2", r#""event":"agent_start""#)
+            + &line(2, 6_100, "01a2", r#""event":"agent_start""#)),
+        SystemTime::UNIX_EPOCH,
+    );
+
+    assert_eq!(before, None);
+    assert_eq!(sut.last_report(), Some(2));
+}

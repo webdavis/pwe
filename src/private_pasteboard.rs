@@ -1,7 +1,13 @@
+#[cfg(test)]
+mod tests;
+
 use objc2::msg_send;
 use objc2::rc::Retained;
 use objc2_app_kit::NSPasteboard;
 use objc2_foundation::{NSData, NSString};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static MADE: AtomicUsize = AtomicUsize::new(0);
 
 pub struct PrivatePasteboard {
     pasteboard: Retained<NSPasteboard>,
@@ -9,7 +15,12 @@ pub struct PrivatePasteboard {
 
 impl PrivatePasteboard {
     pub fn holding(types: &[&str]) -> Self {
-        let pasteboard = NSPasteboard::pasteboardWithUniqueName();
+        let name = format!(
+            "pwe-test-{}-{}",
+            std::process::id(),
+            MADE.fetch_add(1, Ordering::Relaxed)
+        );
+        let pasteboard = NSPasteboard::pasteboardWithName(&NSString::from_str(&name));
         pasteboard.clearContents();
         for kind in types {
             pasteboard

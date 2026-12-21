@@ -457,3 +457,14 @@ fn a_hole_whose_report_numbers_are_not_numbers_leaves_the_state_known() {
     ]);
     assert_eq!(agents[0].state, State::Working);
 }
+
+#[test]
+fn a_hole_reported_without_its_pieces_leaves_the_state_known() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        saved("01a2", "agent.state", "working", ago(30)),
+        saved("01a2", "journal.hole", "3 to 4", ago(10)),
+    ]);
+    assert_eq!(agents[0].state, State::Working);
+}

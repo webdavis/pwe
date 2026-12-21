@@ -14,3 +14,8 @@ fn an_odd_step_ends_the_active_run_with_a_half_line() {
 fn a_reading_halfway_between_two_steps_rounds_up() {
     assert_eq!(meter(37.5), ("━━╸".to_string(), "━━━".to_string()));
 }
+
+#[test]
+fn a_reading_just_above_nothing_shows_a_half_step() {
+    assert_eq!(meter(1.0), ("╸".to_string(), "━━━━━".to_string()));
+}

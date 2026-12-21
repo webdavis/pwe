@@ -42,3 +42,27 @@ fn a_session_fact_is_allowed_however_old() {
         now()
     ));
 }
+
+#[test]
+fn any_other_fact_is_allowed_for_a_day() {
+    let day = 24 * 60 * 60;
+    for subject in [
+        Subject::Folder {
+            path: "/work".to_string(),
+        },
+        Subject::Machine,
+        Subject::Account {
+            provider: "github".to_string(),
+            account: "example-owner".to_string(),
+        },
+    ] {
+        assert!(
+            FactCachePolicy::allows(&subject, ago(day), now()),
+            "{subject:?}"
+        );
+        assert!(
+            !FactCachePolicy::allows(&subject, ago(day + 1), now()),
+            "{subject:?}"
+        );
+    }
+}

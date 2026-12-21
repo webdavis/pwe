@@ -20,8 +20,9 @@ impl FactCachePolicy {
 
     pub fn allows(subject: &Subject, observed: SystemTime, now: SystemTime) -> bool {
         match subject {
+            Subject::PullRequest { .. } => Self::FIVE_MINUTES.allows_age(observed, now),
             Subject::Session { .. } => true,
-            _ => Self::FIVE_MINUTES.allows_age(observed, now),
+            _ => Self::ONE_DAY.allows_age(observed, now),
         }
     }
 

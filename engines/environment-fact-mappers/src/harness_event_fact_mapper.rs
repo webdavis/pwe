@@ -62,8 +62,13 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                     inspection.facts.extend(waits.follow(&event));
                 }
                 Err(unusable)
-                    if ["unknown_version", "report_failed", "unknown_outcome"]
-                        .contains(&unusable.kind) =>
+                    if [
+                        "unknown_version",
+                        "report_failed",
+                        "unknown_outcome",
+                        "unreadable_usage",
+                    ]
+                    .contains(&unusable.kind) =>
                 {
                     inspection.facts.push(event.unusable(unusable))
                 }

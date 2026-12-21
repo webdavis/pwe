@@ -72,3 +72,29 @@ fn gather_saves_what_its_gatherer_gathered_and_returns_it() {
     assert_eq!(messages(&failures), vec!["no network"]);
     assert_eq!(record.saved.into_inner(), vec![vec![fact("a"), fact("b")]]);
 }
+
+#[test]
+fn gather_still_returns_facts_it_could_not_save_and_adds_that_failure_last() {
+    let gatherer = GathererStub {
+        keys: vec!["a"],
+        failing: vec!["no network"],
+    };
+    let record = RecordSpy {
+        saved: RefCell::new(vec![]),
+        saving: Err(SaveFailure {
+            message: "disk full".to_string(),
+        }),
+    };
+    let sut = FactGathererRecordDecorator {
+        gatherer: &gatherer,
+        record: &record,
+    };
+
+    let (facts, failures) = sut.gather();
+
+    assert_eq!(facts, vec![fact("a")]);
+    assert_eq!(
+        messages(&failures),
+        vec!["no network", "not saved: disk full"]
+    );
+}

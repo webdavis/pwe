@@ -18,7 +18,7 @@ use crate::service_state_fact_gatherer::ServiceStateFactGatherer;
 use crate::service_warning_view::service_warning_view;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
-use crate::state_folder::state_folder;
+use crate::state_folder::{journal_folder, saved_facts, service_log, state_folder};
 use crate::statusbar_command::StatusbarCommand;
 use clipboard::ClipboardReader;
 use environment::{
@@ -122,9 +122,7 @@ impl CompositionRoot<'_> {
             current_time,
         };
         let state = state_folder(self.xdg_state_home.as_deref(), home);
-        let saved = state
-            .as_deref()
-            .map(|state| state.join("environment.sqlite"));
+        let saved = state.as_deref().map(saved_facts);
         let facts = SQLiteFactStore::at(saved.clone());
         let remembered = LocalEnvironmentInspector {
             store: &facts,
@@ -141,7 +139,7 @@ impl CompositionRoot<'_> {
             |file: &Path| journal_gatherer(self.reader, &remembered, current_time, file);
         let journals = FactGathererPerFileComposite::new(
             self.reader,
-            state.as_deref().map(|state| state.join("journal")),
+            state.as_deref().map(journal_folder),
             &session_journal,
         );
         let journals = FactGathererRecordDecorator {
@@ -361,7 +359,7 @@ impl CompositionRoot<'_> {
         };
         let record_harnesses = || {
             let facts = SQLiteFactStore::at(saved.clone());
-            let journal = state.as_deref().map(|state| state.join("journal"));
+            let journal = state.as_deref().map(journal_folder);
             let journal_changed = FallbackTriggerStarter {
                 primary: &|| (self.file_change_trigger)(journal.as_deref()),
                 fallback: &|| (self.interval_trigger)(JOURNAL_READ_EVERY),
@@ -506,7 +504,7 @@ impl CompositionRoot<'_> {
             }
             .run();
         };
-        let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
+        let service_log = home.map(service_log);
         let service = ServiceCommand {
             jobs: &[&record_harnesses, &record_github, &record_usage],
             pwe: self.pwe.as_deref(),

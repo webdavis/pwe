@@ -2,8 +2,9 @@
 mod tests;
 
 use crate::{
-    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, FactCachePolicy, FactChange,
-    FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure, SavedFact,
+    EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentRecord, FactCachePolicy,
+    FactChange, FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure,
+    SaveFailure, SavedFact,
 };
 use std::collections::HashMap;
 use std::time::SystemTime;
@@ -80,6 +81,13 @@ fn changes(saved: Vec<SavedFact>, facts: &[EnvironmentFact]) -> Vec<FactChange> 
         newest.insert(fact.identity.clone(), (fact.value.clone(), fact.observed));
     }
     changes
+}
+
+impl EnvironmentRecord for LocalEnvironmentInspector<'_> {
+    fn save(&self, facts: &[EnvironmentFact]) -> Result<(), SaveFailure> {
+        let _ = self.store.insert(&|saved| changes(saved, facts));
+        Ok(())
+    }
 }
 
 impl EnvironmentHistory for LocalEnvironmentInspector<'_> {

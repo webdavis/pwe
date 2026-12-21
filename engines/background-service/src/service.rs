@@ -4,6 +4,7 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Record {
     Missing,
+    Unreadable,
     Kept { running: bool },
 }
 
@@ -14,10 +15,14 @@ pub enum Service {
     Stopped,
 }
 
-pub fn service(record: Record) -> Service {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnreadableRecord;
+
+pub fn service(record: Record) -> Result<Service, UnreadableRecord> {
     match record {
-        Record::Missing => Service::NeverRan,
-        Record::Kept { running: true } => Service::Running,
-        Record::Kept { running: false } => Service::Stopped,
+        Record::Missing => Ok(Service::NeverRan),
+        Record::Unreadable => Err(UnreadableRecord),
+        Record::Kept { running: true } => Ok(Service::Running),
+        Record::Kept { running: false } => Ok(Service::Stopped),
     }
 }

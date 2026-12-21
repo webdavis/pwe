@@ -8,11 +8,11 @@ use environment::{
 };
 use std::time::SystemTime;
 
-pub struct SessionProcessEnvironmentFactMapper {
+pub struct ProcessStateEnvironmentFactMapper {
     pub reported: Vec<(FactIdentity, u64, String)>,
 }
 
-impl SessionProcessEnvironmentFactMapper {
+impl ProcessStateEnvironmentFactMapper {
     pub fn with_client(
         runner: &dyn CommandRunner,
         reported: Vec<(FactIdentity, u64, String)>,
@@ -27,7 +27,7 @@ impl SessionProcessEnvironmentFactMapper {
     }
 }
 
-impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {
+impl EnvironmentFactMapper for ProcessStateEnvironmentFactMapper {
     fn sole_identity(&self) -> Option<FactIdentity> {
         None
     }

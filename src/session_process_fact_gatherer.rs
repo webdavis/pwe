@@ -5,7 +5,7 @@ use agent_fact_mappers::processes_to_check;
 use environment::{
     CommandRunner, EnvironmentFact, EnvironmentInspector, ExternalEnvironmentInspector,
 };
-use environment_fact_mappers::session_process_fact_mapper::SessionProcessEnvironmentFactMapper;
+use environment_fact_mappers::process_state_fact_mapper::ProcessStateEnvironmentFactMapper;
 use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use std::error::Error;
 use std::time::SystemTime;
@@ -31,7 +31,7 @@ impl FactGatherer for SessionProcessFactGatherer<'_> {
             return (vec![], failures);
         }
         let (client, mapper) =
-            SessionProcessEnvironmentFactMapper::with_client(self.runner, reported);
+            ProcessStateEnvironmentFactMapper::with_client(self.runner, reported);
         let inspector = ExternalEnvironmentInspector {
             client: &client,
             mapper: &mapper,

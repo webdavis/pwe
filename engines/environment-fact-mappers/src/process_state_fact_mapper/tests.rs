@@ -1,4 +1,4 @@
-use super::SessionProcessEnvironmentFactMapper;
+use super::ProcessStateEnvironmentFactMapper;
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
     InspectionFailure, Subject,
@@ -33,7 +33,7 @@ fn process_state(id: &str, state: &str, observed: SystemTime) -> EnvironmentFact
 #[test]
 fn a_process_with_the_same_id_and_start_is_running() {
     let observed = SystemTime::UNIX_EPOCH + Duration::from_secs(60);
-    let mapper = SessionProcessEnvironmentFactMapper {
+    let mapper = ProcessStateEnvironmentFactMapper {
         reported: vec![(
             process_state_of("01a2"),
             4242,
@@ -49,7 +49,7 @@ fn a_process_with_the_same_id_and_start_is_running() {
 
 #[test]
 fn a_process_with_a_different_start_or_no_such_id_is_gone() {
-    let mapper = SessionProcessEnvironmentFactMapper {
+    let mapper = ProcessStateEnvironmentFactMapper {
         reported: vec![
             (
                 process_state_of("01a2"),
@@ -75,7 +75,7 @@ fn a_process_with_a_different_start_or_no_such_id_is_gone() {
 
 #[test]
 fn an_answer_with_no_readable_line_is_one_failure_and_no_facts() {
-    let mapper = SessionProcessEnvironmentFactMapper {
+    let mapper = ProcessStateEnvironmentFactMapper {
         reported: vec![(
             process_state_of("01a2"),
             4242,

@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFact, FactIdentity, FactValue,
     InspectionFailure, Subject, from_milliseconds,
@@ -46,10 +49,15 @@ fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
         .iter()
         .map(|limit| {
             let fraction = limit.pointer("/amount/usedFraction")?.as_f64()?;
+            let window = limit.pointer("/window/id")?.as_str()?;
+            let key = match limit.pointer("/scope/tier").and_then(Value::as_str) {
+                Some(tier) => format!("quota.{window}.{tier}"),
+                None => format!("quota.{window}"),
+            };
             Some(EnvironmentFact {
                 identity: FactIdentity {
                     subject: subject.clone(),
-                    key: format!("quota.{}", limit.pointer("/window/id")?.as_str()?),
+                    key,
                 },
                 value: FactValue::Pieces(BTreeMap::from([(
                     "used_percent".to_string(),

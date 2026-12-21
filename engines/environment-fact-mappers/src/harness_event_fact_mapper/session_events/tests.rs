@@ -1,7 +1,6 @@
 use crate::harness_event_fact_mapper::HarnessEventEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind, Inspection,
-    InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, Inspection, Subject,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
@@ -42,6 +41,18 @@ fn pieces(named: &[(&str, &str)]) -> FactValue {
 
 fn text(value: &str) -> FactValue {
     FactValue::Text(value.to_string())
+}
+
+fn unusable(kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
+    fact(
+        "01a2",
+        "journal.unusable_report",
+        FactValue::Pieces(BTreeMap::from([
+            ("kind".to_string(), text(kind)),
+            ("detail".to_string(), text(detail)),
+        ])),
+        at_ms,
+    )
 }
 
 #[test]
@@ -273,7 +284,7 @@ fn an_agent_whose_run_was_aborted_is_idle() {
 }
 
 #[test]
-fn an_agent_end_without_an_outcome_it_knows_is_reported_by_its_outcome() {
+fn an_agent_end_without_an_outcome_it_knows_is_an_unusable_report_naming_its_outcome() {
     let lines = line(1, 7_000, "01a2", r#""event":"agent_end""#)
         + &line(
             2,
@@ -284,20 +295,20 @@ fn an_agent_end_without_an_outcome_it_knows_is_reported_by_its_outcome() {
 
     let inspection = map(&lines);
 
-    assert_eq!(inspection.facts, vec![]);
     assert_eq!(
-        inspection.failures,
+        inspection.facts,
         vec![
-            InspectionFailure {
-                identity: None,
-                kind: FailureKind::Unreadable,
-                message: "journal: unknown outcome \"\" of agent_end".to_string(),
-            },
-            InspectionFailure {
-                identity: None,
-                kind: FailureKind::Unreadable,
-                message: "journal: unknown outcome \"paused\" of agent_end".to_string(),
-            },
+            unusable(
+                "unknown_outcome",
+                "unknown outcome \"\" of agent_end",
+                7_000
+            ),
+            unusable(
+                "unknown_outcome",
+                "unknown outcome \"paused\" of agent_end",
+                7_100
+            ),
         ]
     );
+    assert_eq!(inspection.failures, vec![]);
 }

@@ -1,16 +1,16 @@
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
-use service::InspectionTrigger;
+use service::Trigger;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
-pub struct FileChangeInspectionTrigger {
+pub struct FileChangeTrigger {
     watcher: Option<RecommendedWatcher>,
     changes: Receiver<()>,
     at_most: Duration,
 }
 
-impl FileChangeInspectionTrigger {
+impl FileChangeTrigger {
     pub fn watching(folder: Option<&Path>, at_most: Duration) -> Self {
         let (changed, changes) = channel();
         let watcher = folder.and_then(|folder| {
@@ -30,8 +30,8 @@ impl FileChangeInspectionTrigger {
     }
 }
 
-impl InspectionTrigger for FileChangeInspectionTrigger {
-    fn wait(&self) -> bool {
+impl Trigger for FileChangeTrigger {
+    fn fired(&self) -> bool {
         if self.watcher.is_none() {
             std::thread::sleep(self.at_most);
             return true;

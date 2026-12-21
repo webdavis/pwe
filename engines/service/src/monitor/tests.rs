@@ -1,4 +1,4 @@
-use super::{EnvironmentMonitor, InspectionTrigger};
+use super::{EnvironmentMonitor, Trigger};
 use environment::EnvironmentFact;
 use fact_gatherers::FactGatherer;
 use std::cell::Cell;
@@ -15,14 +15,14 @@ impl FactGatherer for GathererSpy {
     }
 }
 
-struct InspectionTriggerFake {
-    waits_left: Cell<usize>,
+struct TriggerFake {
+    firings_left: Cell<usize>,
 }
 
-impl InspectionTrigger for InspectionTriggerFake {
-    fn wait(&self) -> bool {
-        let left = self.waits_left.get();
-        self.waits_left.set(left.saturating_sub(1));
+impl Trigger for TriggerFake {
+    fn fired(&self) -> bool {
+        let left = self.firings_left.get();
+        self.firings_left.set(left.saturating_sub(1));
         left > 0
     }
 }
@@ -32,8 +32,8 @@ fn run_gathers_once_and_again_after_each_trigger_until_the_trigger_says_stop() {
     let gatherer = GathererSpy {
         rounds: Cell::new(0),
     };
-    let trigger = InspectionTriggerFake {
-        waits_left: Cell::new(2),
+    let trigger = TriggerFake {
+        firings_left: Cell::new(2),
     };
     let sut = EnvironmentMonitor {
         gatherer: &gatherer,

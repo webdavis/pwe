@@ -7,6 +7,7 @@ mod join_composite;
 mod log_decorator;
 mod per_file_composite;
 mod record_decorator;
+mod refreshed_decorator;
 mod status_decorator;
 mod with_fallback_composite;
 
@@ -19,5 +20,6 @@ pub use join_composite::FactGathererJoinComposite;
 pub use log_decorator::FactGathererLogDecorator;
 pub use per_file_composite::{FactGathererPerFileComposite, StartFactGatherer};
 pub use record_decorator::FactGathererRecordDecorator;
+pub use refreshed_decorator::FactGathererRefreshedDecorator;
 pub use status_decorator::FactGathererStatusDecorator;
 pub use with_fallback_composite::FactGathererWithFallbackComposite;

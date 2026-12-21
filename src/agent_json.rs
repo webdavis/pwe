@@ -14,6 +14,28 @@ pub fn agent_json(agents: &[Agent], failures: &[String]) -> String {
     )
 }
 
+pub fn agent_history_json(session: &str, story: &[Agent], failures: &[String]) -> String {
+    let states: Vec<String> = story
+        .iter()
+        .map(|entry| {
+            let (unknown_reason, wait, error) = details(&entry.state);
+            object(&[
+                ("state", Some(text(word(&entry.state)))),
+                ("since_ms", Some(to_milliseconds(entry.since).to_string())),
+                ("unknown_reason", unknown_reason),
+                ("wait", wait),
+                ("error", error),
+            ])
+        })
+        .collect();
+    format!(
+        r#"{{"version":1,"session":{},"states":[{}],"failures":[{}]}}"#,
+        text(session),
+        states.join(","),
+        encode_failures(failures)
+    )
+}
+
 fn encode_failures(failures: &[String]) -> String {
     let failures: Vec<String> = failures
         .iter()

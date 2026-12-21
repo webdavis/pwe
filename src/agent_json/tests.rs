@@ -1,4 +1,4 @@
-use super::agent_json;
+use super::{agent_history_json, agent_json};
 use agent::{Agent, State};
 use environment::from_milliseconds;
 use std::path::PathBuf;
@@ -49,5 +49,39 @@ fn a_listing_is_the_json_of_the_saved_example() {
             )
         ),
         include_str!("../../contract/agent-list.json")
+    );
+}
+
+#[test]
+fn a_story_is_the_json_of_the_saved_example() {
+    let story = [
+        agent("01a2", State::Working, 1_765_670_401_000),
+        agent(
+            "01a2",
+            State::Blocked {
+                reason: Some("approval".to_string()),
+                tool: Some("bash".to_string()),
+            },
+            1_765_670_402_600,
+        ),
+        agent(
+            "01a2",
+            State::Error {
+                message: Some("529 overloaded".to_string()),
+            },
+            1_765_670_404_400,
+        ),
+        agent(
+            "01a2",
+            State::Unknown {
+                reason: "report 16 was not received".to_string(),
+            },
+            1_765_670_404_600,
+        ),
+        agent("01a2", State::Ended, 1_765_670_405_000),
+    ];
+    assert_eq!(
+        format!("{}\n", agent_history_json("01a2", &story, &[])),
+        include_str!("../../contract/agent-history.json")
     );
 }

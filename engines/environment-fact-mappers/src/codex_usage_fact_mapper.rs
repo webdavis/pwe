@@ -86,6 +86,13 @@ fn read(
     if account.is_null() {
         return Some(Err(failure(FailureKind::Refused, "Codex is not logged in")));
     }
+    let kind = account.get("type")?.as_str()?;
+    if kind != "chatgpt" {
+        return Some(Err(failure(
+            FailureKind::Refused,
+            &format!("Codex is logged in with {kind}, not a ChatGPT plan"),
+        )));
+    }
     let subject = Subject::Account {
         provider: PROVIDER.to_string(),
         account: account.get("email")?.as_str()?.to_string(),

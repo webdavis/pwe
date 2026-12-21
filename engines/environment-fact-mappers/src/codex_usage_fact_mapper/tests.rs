@@ -248,3 +248,18 @@ fn codex_not_logged_in_is_a_failure_saying_so() {
         Err(failure(FailureKind::Refused, "Codex is not logged in"))
     );
 }
+
+#[test]
+fn codex_logged_in_without_a_chatgpt_plan_is_a_failure_saying_how_it_is_logged_in() {
+    assert_eq!(
+        mapped(&answer(
+            json!({"type": "apiKey"}),
+            window(31, 300),
+            Value::Null
+        )),
+        Err(failure(
+            FailureKind::Refused,
+            "Codex is logged in with apiKey, not a ChatGPT plan"
+        ))
+    );
+}

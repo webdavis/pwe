@@ -11,10 +11,9 @@ use crate::service_command::ServiceCommand;
 use crate::session_listing::session_listing;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, CompositeEnvironmentInspector, EnvironmentInspector,
-    ExternalEnvironmentInspector, FactCachePolicy, FactStore, FallbackEnvironmentInspector,
-    FileReader, JournalEnvironmentClient, LocalEnvironmentInspector, SQLiteFactStore,
-    ScopedEnvironmentInspector, Subject,
+    CommandRunner, EnvironmentFactMapper, ExternalEnvironmentInspector, FactCachePolicy,
+    FactIdentity, FactStore, FileReader, JournalEnvironmentClient, LocalEnvironmentInspector,
+    SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -27,6 +26,7 @@ use environment_fact_mappers::{
 };
 use fact_gatherers::{
     EnvironmentInspectorFactGathererAdapter, FactGathererComposite, FactGathererRecordDecorator,
+    FactGathererWithFallbackComposite,
 };
 use service::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};
 use std::ffi::OsString;
@@ -97,9 +97,6 @@ impl CompositionRoot<'_> {
             mapper: &storage_mapper,
             current_time,
         };
-        let environment = CompositeEnvironmentInspector {
-            inspectors: &[&branch, &memory, &swap, &load, &storage],
-        };
         let state = state_folder(self.xdg_state_home.as_deref(), home);
         let saved = state
             .as_deref()
@@ -118,14 +115,86 @@ impl CompositionRoot<'_> {
             policy: FactCachePolicy::ONE_DAY,
             current_time,
         };
-        let saving = || remembered.save(environment.inspect());
-        let falling_back = FallbackEnvironmentInspector {
-            primary: &saving,
-            fallback: &remembered,
+        let names = |named: Option<FactIdentity>| {
+            move |identity: &FactIdentity| named.as_ref() == Some(identity)
+        };
+        let names_branch = names(branch_mapper.sole_identity());
+        let branch_remembered = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &names_branch,
+        };
+        let branch = EnvironmentInspectorFactGathererAdapter { inspector: &branch };
+        let branch_remembered = EnvironmentInspectorFactGathererAdapter {
+            inspector: &branch_remembered,
+        };
+        let branch = FactGathererWithFallbackComposite {
+            primary: &branch,
+            fallback: &branch_remembered,
+        };
+        let names_memory = names(memory_mapper.sole_identity());
+        let memory_remembered = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &names_memory,
+        };
+        let memory = EnvironmentInspectorFactGathererAdapter { inspector: &memory };
+        let memory_remembered = EnvironmentInspectorFactGathererAdapter {
+            inspector: &memory_remembered,
+        };
+        let memory = FactGathererWithFallbackComposite {
+            primary: &memory,
+            fallback: &memory_remembered,
+        };
+        let names_swap = names(swap_mapper.sole_identity());
+        let swap_remembered = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &names_swap,
+        };
+        let swap = EnvironmentInspectorFactGathererAdapter { inspector: &swap };
+        let swap_remembered = EnvironmentInspectorFactGathererAdapter {
+            inspector: &swap_remembered,
+        };
+        let swap = FactGathererWithFallbackComposite {
+            primary: &swap,
+            fallback: &swap_remembered,
+        };
+        let names_load = names(load_mapper.sole_identity());
+        let load_remembered = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &names_load,
+        };
+        let load = EnvironmentInspectorFactGathererAdapter { inspector: &load };
+        let load_remembered = EnvironmentInspectorFactGathererAdapter {
+            inspector: &load_remembered,
+        };
+        let load = FactGathererWithFallbackComposite {
+            primary: &load,
+            fallback: &load_remembered,
+        };
+        let names_storage = names(storage_mapper.sole_identity());
+        let storage_remembered = ScopedEnvironmentInspector {
+            inner: &remembered,
+            scope: &names_storage,
+        };
+        let storage = EnvironmentInspectorFactGathererAdapter {
+            inspector: &storage,
+        };
+        let storage_remembered = EnvironmentInspectorFactGathererAdapter {
+            inspector: &storage_remembered,
+        };
+        let storage = FactGathererWithFallbackComposite {
+            primary: &storage,
+            fallback: &storage_remembered,
+        };
+        let here = FactGathererComposite {
+            gatherers: &[&branch, &memory, &swap, &load, &storage],
+        };
+        let recorded = FactGathererRecordDecorator {
+            gatherer: &here,
+            record: &remembered,
         };
         let sessions = ScopedEnvironmentInspector {
             inner: &remembered,
-            scope: HarnessEventEnvironmentFactMapper::reports,
+            scope: &|identity| HarnessEventEnvironmentFactMapper::reports(&identity.subject),
         };
         let recent = LocalEnvironmentInspector {
             store: &facts,
@@ -134,10 +203,7 @@ impl CompositionRoot<'_> {
         };
         let pull_requests = ScopedEnvironmentInspector {
             inner: &recent,
-            scope: GitHubPullRequestEnvironmentFactMapper::reports,
-        };
-        let falling_back = EnvironmentInspectorFactGathererAdapter {
-            inspector: &falling_back,
+            scope: &|identity| GitHubPullRequestEnvironmentFactMapper::reports(&identity.subject),
         };
         let sessions = EnvironmentInspectorFactGathererAdapter {
             inspector: &sessions,
@@ -146,7 +212,7 @@ impl CompositionRoot<'_> {
             inspector: &pull_requests,
         };
         let listed = FactGathererComposite {
-            gatherers: &[&falling_back, &sessions, &pull_requests],
+            gatherers: &[&recorded, &sessions, &pull_requests],
         };
         let env = EnvCommand {
             gatherer: &listed,

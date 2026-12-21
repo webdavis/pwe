@@ -4,7 +4,6 @@ pub enum FailureKind {
     Refused,
     Unreadable,
     Lost,
-    Unsaved,
 }
 
 #[derive(Clone, Debug, PartialEq)]

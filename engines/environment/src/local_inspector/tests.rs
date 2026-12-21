@@ -1,8 +1,8 @@
 use super::LocalEnvironmentInspector;
 use crate::{
     EnvironmentFact, EnvironmentHistory, EnvironmentInspector, EnvironmentRecord, FactCachePolicy,
-    FactChange, FactIdentity, FactStore, FactValue, FailureKind, Inspection, InspectionFailure,
-    SaveFailure, SavedFact, SourceFailure, Subject,
+    FactChange, FactIdentity, FactStore, FactValue, FailureKind, InspectionFailure, SaveFailure,
+    SavedFact, SourceFailure, Subject,
 };
 use std::cell::RefCell;
 use std::time::{Duration, SystemTime};
@@ -201,13 +201,6 @@ fn held(value: &str, since: u64, observed: u64) -> SavedFact {
     }
 }
 
-fn found(facts: Vec<EnvironmentFact>) -> Inspection {
-    Inspection {
-        facts,
-        failures: vec![],
-    }
-}
-
 fn changes_saved(facts: Vec<EnvironmentFact>, saved: Vec<SavedFact>) -> Vec<FactChange> {
     let store = StoreSpy {
         saved: Ok(saved),
@@ -216,7 +209,7 @@ fn changes_saved(facts: Vec<EnvironmentFact>, saved: Vec<SavedFact>) -> Vec<Fact
     };
     let sut = make_sut(&store);
 
-    sut.save(found(facts));
+    let _ = sut.save(&facts);
 
     store.inserted.borrow().concat()
 }
@@ -280,58 +273,6 @@ fn save_compares_each_fact_with_the_one_handed_before_it() {
             FactChange::Began(observed("feat", 30)),
         ]
     );
-}
-
-#[test]
-fn save_returns_what_it_was_handed() {
-    let store = StoreSpy {
-        saved: Ok(vec![]),
-        inserted: RefCell::new(vec![]),
-        insertion: Ok(()),
-    };
-    let sut = make_sut(&store);
-    let handed = Inspection {
-        facts: vec![observed("main", 10)],
-        failures: vec![InspectionFailure {
-            identity: Some(branch()),
-            kind: FailureKind::Refused,
-            message: "gh: no token".to_string(),
-        }],
-    };
-
-    assert_eq!(sut.save(handed.clone()), handed);
-}
-
-#[test]
-fn save_reports_each_fact_its_store_could_not_save_and_still_returns_it() {
-    let disk_full = SourceFailure {
-        kind: FailureKind::Unavailable,
-        message: "disk full".to_string(),
-    };
-    for (saved, insertion) in [
-        (Err(disk_full.clone()), Ok(())),
-        (Ok(vec![]), Err(disk_full.clone())),
-    ] {
-        let store = StoreSpy {
-            saved,
-            inserted: RefCell::new(vec![]),
-            insertion,
-        };
-        let sut = make_sut(&store);
-        let facts = vec![observed("main", 10), observed("main", 20)];
-
-        let inspection = sut.save(found(facts.clone()));
-
-        assert_eq!(inspection.facts, facts);
-        assert_eq!(
-            inspection.failures,
-            vec![InspectionFailure {
-                identity: Some(branch()),
-                kind: FailureKind::Unsaved,
-                message: "not saved: disk full".to_string(),
-            }]
-        );
-    }
 }
 
 #[derive(Default)]
@@ -405,8 +346,8 @@ fn a_pull_request_github_stopped_listing_is_left_out_while_one_it_lists_again_st
         policy,
         current_time: &|| at(1_000),
     };
-    sut.save(found(vec![open(25, first), open(20, first)]));
-    sut.save(found(vec![open(25, second)]));
+    let _ = sut.save(&[open(25, first), open(20, first)]);
+    let _ = sut.save(&[open(25, second)]);
 
     let inspection = sut.inspect();
 
@@ -492,7 +433,7 @@ fn as_a_record_it_saves_the_facts_it_is_handed() {
     };
     let sut = make_sut(&store);
 
-    let saved = EnvironmentRecord::save(&sut, &[observed("main", 10)]);
+    let saved = sut.save(&[observed("main", 10)]);
 
     assert_eq!(saved, Ok(()));
     assert_eq!(
@@ -518,7 +459,7 @@ fn as_a_record_it_fails_with_what_kept_its_store_from_saving() {
         };
         let sut = make_sut(&store);
 
-        let saved = EnvironmentRecord::save(&sut, &[observed("main", 10)]);
+        let saved = sut.save(&[observed("main", 10)]);
 
         assert_eq!(
             saved,

@@ -83,6 +83,9 @@ fn read(
             .get("result")
     };
     let account = result(1)?.get("account")?;
+    if account.is_null() {
+        return Some(Err(failure(FailureKind::Refused, "Codex is not logged in")));
+    }
     let subject = Subject::Account {
         provider: PROVIDER.to_string(),
         account: account.get("email")?.as_str()?.to_string(),

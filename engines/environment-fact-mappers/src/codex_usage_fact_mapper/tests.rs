@@ -240,3 +240,11 @@ fn an_error_answer_from_codex_is_a_failure_carrying_its_message() {
         ))
     );
 }
+
+#[test]
+fn codex_not_logged_in_is_a_failure_saying_so() {
+    assert_eq!(
+        mapped(&answer(Value::Null, window(31, 300), Value::Null)),
+        Err(failure(FailureKind::Refused, "Codex is not logged in"))
+    );
+}

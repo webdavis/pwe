@@ -152,18 +152,65 @@ fn inspect_returns_each_saved_fact_with_when_its_value_began() {
     assert_eq!(inspection.map(|facts| facts[0].since), Ok(Some(at(1))));
 }
 
+fn about(subject: Subject, observed: SystemTime) -> SavedFact {
+    SavedFact {
+        identity: FactIdentity {
+            subject,
+            key: "some.key".to_string(),
+        },
+        value: FactValue::Text("value".to_string()),
+        since: at(1),
+        observed,
+    }
+}
+
+fn session() -> Subject {
+    Subject::Session {
+        harness: "omp".to_string(),
+        session: "01a2".to_string(),
+    }
+}
+
+fn folder() -> Subject {
+    Subject::Folder {
+        path: "/work".to_string(),
+    }
+}
+
+fn pull_request() -> Subject {
+    Subject::PullRequest {
+        repository: "example-owner/lantern".to_string(),
+        number: 25,
+    }
+}
+
+const TWO_DAYS: u64 = 2 * 24 * 60 * 60;
+
 #[test]
-fn inspect_leaves_out_a_saved_fact_older_than_its_policy_allows() {
+fn inspect_leaves_out_each_saved_fact_older_than_the_policy_allows_for_what_it_is_about() {
     let store = StoreStub {
-        saved: Ok(vec![saved("too.old", 899), saved("just.fresh", 900)]),
+        saved: Ok(vec![
+            about(session(), at(1)),
+            about(folder(), at(1)),
+            about(pull_request(), at(TWO_DAYS - 6 * 60)),
+        ]),
     };
-    let sut = make_sut(&store);
+    let sut = LocalEnvironmentInspector {
+        store: &store,
+        policy: FactCachePolicy::ONE_DAY,
+        current_time: &|| at(TWO_DAYS),
+    };
 
     let inspection = sut.inspect();
 
     assert_eq!(
-        inspection,
-        Ok(vec![held_since(at(1), fact("just.fresh", 900))])
+        inspection.map(|facts| {
+            facts
+                .into_iter()
+                .map(|fact| fact.identity.subject)
+                .collect::<Vec<_>>()
+        }),
+        Ok(vec![session()])
     );
 }
 

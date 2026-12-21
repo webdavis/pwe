@@ -24,6 +24,7 @@ mod state_folder;
 mod statusbar {
     pub mod badge;
     pub mod colours;
+    pub mod counts;
     pub mod meter;
     #[cfg(test)]
     pub mod plain;

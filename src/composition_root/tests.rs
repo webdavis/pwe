@@ -470,7 +470,7 @@ fn service_run_records_what_the_journals_report_for_env_list_to_show() {
     assert_eq!(ran.exit_code, 0);
     assert!(
         listed.output.contains(concat!(
-            r#"{"subject":{"type":"session","harness":"omp","session":"01a2"},"#,
+            r#"{"subject":{"type":"session","harness":"omp","session":"01b7"},"#,
             r#""key":"session.state","#
         )),
         "{}",
@@ -588,7 +588,7 @@ fn service_run_says_it_cannot_watch_the_journals_and_still_records_what_they_rep
         "{written:?}"
     );
     assert!(
-        listed.output.contains(r#""session":"01a2"}"#),
+        listed.output.contains(r#""session":"01b7"}"#),
         "{}",
         listed.output
     );
@@ -867,6 +867,43 @@ fn env_list_shows_a_session_a_journal_reported_without_the_service_having_run() 
             r#""key":"session.state","#
         )),
         "{listed}"
+    );
+}
+
+#[test]
+fn env_list_leaves_out_a_session_that_reported_its_end_and_env_history_keeps_it() {
+    let outside = Outside::new("env-ended-leaves");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let reports = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
+        "\n",
+        r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"agent_start"}"#,
+        "\n",
+        r#"{"version":1,"sequence":3,"at_ms":1765670402000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_shutdown"}"#,
+        "\n"
+    );
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(journal.join("omp-01a2.jsonl"), Ok(reports.into()));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["env", "list", "--output", "json"]).output;
+    let history = outside.run(&["env", "history", "--output", "json"]).output;
+
+    let session = r#"{"subject":{"type":"session","harness":"omp","session":"01a2"},"#;
+    assert!(!listed.contains(session), "{listed}");
+    assert!(
+        history.contains(&format!(
+            r#"{session}"key":"session.state","value":"ended""#
+        )),
+        "{history}"
     );
 }
 

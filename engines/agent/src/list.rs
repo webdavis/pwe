@@ -1,10 +1,15 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Agent, State};
+use crate::{Agent, Session, State, decide};
 use std::cmp::Reverse;
 
-pub fn list(mut agents: Vec<Agent>) -> Vec<Agent> {
+pub fn list(sessions: Vec<Session>) -> Vec<Agent> {
+    let mut agents: Vec<Agent> = sessions
+        .into_iter()
+        .filter(|session| !session.ended)
+        .map(decide)
+        .collect();
     agents.sort_by_key(|agent| (need(&agent.state), Reverse(agent.since)));
     agents
 }

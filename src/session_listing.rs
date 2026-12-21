@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{Agent, State, list};
+use agent::{Agent, CutOff, Said, Session, State, list};
 use environment::{FactCachePolicy, FactValue, SavedFact, SourceFailure, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -13,8 +13,48 @@ pub fn session_listing(
     now: SystemTime,
 ) -> (Vec<Agent>, Vec<String>) {
     match saved {
-        Ok(saved) => (list(agents(&saved, policy, now)), vec![]),
+        Ok(saved) => (
+            list(
+                agents(&saved, policy, now)
+                    .into_iter()
+                    .map(session_of)
+                    .collect(),
+            ),
+            vec![],
+        ),
         Err(failure) => (vec![], vec![failure.message]),
+    }
+}
+
+fn session_of(agent: Agent) -> Session {
+    let (said, cut_off) = match agent.state {
+        State::Unknown { reason } => (
+            None,
+            Some(CutOff {
+                since: agent.since,
+                reason,
+            }),
+        ),
+        state => (
+            Some(Said {
+                state,
+                at: agent.since,
+                since: agent.since,
+            }),
+            None,
+        ),
+    };
+    Session {
+        harness: agent.harness,
+        session: agent.session,
+        folder: agent.folder,
+        name: agent.name,
+        parent: agent.parent,
+        ended: false,
+        said,
+        missed: vec![],
+        cut_off,
+        heard: agent.since,
     }
 }
 

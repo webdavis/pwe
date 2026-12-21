@@ -1,7 +1,7 @@
 use super::CodexUsageEnvironmentFactMapper;
 use environment::{
-    EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
-    InspectionFailure, Subject,
+    CommandConversation, EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue,
+    FailureKind, InspectionFailure, SourceFailure, Subject,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -276,5 +276,44 @@ fn a_chatgpt_account_codex_gives_no_email_for_is_a_failure_and_its_usage_is_not_
             FailureKind::Lost,
             "Codex did not say which ChatGPT account it is logged in as"
         ))
+    );
+}
+
+struct ConversationNeverHad;
+
+impl CommandConversation for ConversationNeverHad {
+    fn converse(
+        &self,
+        _words: &[&str],
+        _said: &[&str],
+        _heard_enough: &dyn Fn(&[String]) -> bool,
+        _within: Duration,
+    ) -> Result<Vec<String>, SourceFailure> {
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "never had".to_string(),
+        })
+    }
+}
+
+#[test]
+fn the_conversation_with_codex_is_heard_out_once_both_questions_are_answered() {
+    let (client, _) = CodexUsageEnvironmentFactMapper::with_client(&ConversationNeverHad);
+    let heard_out = |lines: &[Value]| {
+        let lines: Vec<String> = lines.iter().map(Value::to_string).collect();
+        (client.heard_enough)(&lines)
+    };
+    let initialized = json!({"id": 0, "result": {}});
+    let account = json!({"id": 1, "result": {}});
+    let limits = json!({"id": 2, "error": {"message": "no"}});
+    let notice = json!({"method": "account/updated", "params": {}});
+
+    assert_eq!(
+        [
+            heard_out(&[initialized.clone(), account.clone()]),
+            heard_out(&[initialized, limits.clone()]),
+            heard_out(&[limits, notice, account]),
+        ],
+        [false, false, true]
     );
 }

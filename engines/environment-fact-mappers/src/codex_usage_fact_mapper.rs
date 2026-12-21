@@ -11,6 +11,8 @@ use std::time::{Duration, SystemTime};
 
 const COMMAND: &[&str] = &["codex", "app-server"];
 const PROVIDER: &str = "openai-codex";
+const ACCOUNT: u64 = 1;
+const LIMITS: u64 = 2;
 
 pub struct CodexUsageEnvironmentFactMapper;
 
@@ -35,8 +37,18 @@ impl CodexUsageEnvironmentFactMapper {
     }
 }
 
-fn heard_enough(_heard: &[String]) -> bool {
-    true
+fn heard_enough(heard: &[String]) -> bool {
+    let answered: Vec<u64> = heard
+        .iter()
+        .filter_map(|line| id(&serde_json::from_str(line).ok()?))
+        .collect();
+    [ACCOUNT, LIMITS]
+        .iter()
+        .all(|question| answered.contains(question))
+}
+
+fn id(answer: &Value) -> Option<u64> {
+    answer.get("id")?.as_u64()
 }
 
 impl EnvironmentFactMapper for CodexUsageEnvironmentFactMapper {
@@ -76,13 +88,13 @@ fn read(
     {
         return Some(Err(failure(FailureKind::Refused, message)));
     }
-    let result = |id: u64| {
+    let result = |question: u64| {
         answers
             .iter()
-            .find(|answer| answer.get("id").and_then(Value::as_u64) == Some(id))?
+            .find(|answer| id(answer) == Some(question))?
             .get("result")
     };
-    let account = result(1)?.get("account")?;
+    let account = result(ACCOUNT)?.get("account")?;
     if account.is_null() {
         return Some(Err(failure(FailureKind::Refused, "Codex is not logged in")));
     }
@@ -116,7 +128,7 @@ fn read(
         .get("planType")
         .and_then(Value::as_str)
         .map(|plan| about(("quota.plan".to_string(), FactValue::Text(plan.to_string()))));
-    let limits = result(2)?.get("rateLimits")?;
+    let limits = result(LIMITS)?.get("rateLimits")?;
     let quotas = ["primary", "secondary"]
         .iter()
         .filter_map(|place| Some((place, limits.get(place).filter(|window| !window.is_null())?)))

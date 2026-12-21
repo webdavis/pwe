@@ -84,7 +84,7 @@ fn failed(kind: FailureKind, message: &str) -> Inspection {
 fn read(pages: &[Value], observed: SystemTime) -> Option<Inspection> {
     let mut inspection = Inspection::default();
     for (list, requested, named) in [
-        ("mine", false, "of my open pull requests"),
+        ("mine", false, "open pull requests of mine"),
         (
             "reviewing",
             true,
@@ -107,9 +107,9 @@ fn read(pages: &[Value], observed: SystemTime) -> Option<Inspection> {
         }
         let total = total?;
         if read < total {
-            inspection.failures.push(failure(
+            return Some(failed(
                 FailureKind::Lost,
-                &format!("{} of {total} {named} left out", total - read),
+                &format!("read {read} of {total} {named}"),
             ));
         }
     }

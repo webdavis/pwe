@@ -1,6 +1,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::process_listing::processes;
 use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, InspectionFailure, Subject,
 };
@@ -18,15 +19,16 @@ impl EnvironmentFactMapper for ServiceProcessEnvironmentFactMapper {
 
     fn map(
         &self,
-        _answer: &str,
+        answer: &str,
         observed: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        let running = processes(answer)?.contains(&(self.pid, self.started.as_str()));
         Ok(vec![EnvironmentFact {
             identity: FactIdentity {
                 subject: Subject::Machine,
                 key: "service.state".to_string(),
             },
-            value: FactValue::Text("running".to_string()),
+            value: FactValue::Text(if running { "running" } else { "stopped" }.to_string()),
             observed,
             since: None,
         }])

@@ -18,7 +18,7 @@ rex = {
         if process_failure then
           error(process_failure, 0)
         end
-        return { foreground = { name = foreground } }
+        return { foreground = foreground and { name = foreground } or nil }
       end
       sent[#sent + 1] = { creator = creator, method = method, arguments = arguments }
       return {}
@@ -132,5 +132,17 @@ expect(
 )
 expect("the paste in omp whose pwe failed raises", pasted_anyway, false)
 expect("the raised failure is what pwe printed", why, "pwe: clipboard: the pasteboard cannot be read\n")
+
+load_paste()
+foreground = nil
+
+paste()
+
+expect(
+  "the paste in a pane with no foreground program asks Rex for its own paste",
+  queued[1] and queued[1].name,
+  "pane.paste"
+)
+expect("the paste in a pane with no foreground program asks Rex for nothing more", #queued + #sent, 1)
 
 print("rex paste: ok")

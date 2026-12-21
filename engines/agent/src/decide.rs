@@ -65,6 +65,12 @@ fn state(session: &Session) -> (State, SystemTime) {
     if let Some(cut_off) = &session.cut_off {
         return (unknown(&cut_off.reason), cut_off.since);
     }
+    if session.process == Process::Unreported {
+        return (
+            unknown("its harness did not say which process runs it"),
+            session.heard,
+        );
+    }
     let said_at = session.said.as_ref().map(|said| said.at);
     let missed = session
         .missed

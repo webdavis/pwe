@@ -296,3 +296,32 @@ fn history_since_an_exact_time_asks_for_what_held_from_then_until_now() {
     );
     assert_eq!(answer.exit_code, 0);
 }
+
+#[test]
+fn history_since_a_length_of_time_asks_for_what_held_from_that_long_before_now() {
+    for (length, seconds) in [
+        ("30s", 30),
+        ("10m", 600),
+        ("3h", 10_800),
+        ("2d", 172_800),
+        ("1w", 604_800),
+    ] {
+        let inspector = finding(vec![], &[]);
+        let history = history_of(Ok(vec![]));
+        let later = || SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
+        let sut = EnvCommand {
+            inspector: &inspector,
+            history: &history,
+            current_time: &later,
+        };
+
+        let answer = sut.run(&["history", "--since", length, "--output", "json"]);
+
+        assert_eq!(
+            history.asked.get(),
+            Some((later() - Duration::from_secs(seconds), later())),
+            "{length}"
+        );
+        assert_eq!(answer.map(|answer| answer.exit_code), Some(0), "{length}");
+    }
+}

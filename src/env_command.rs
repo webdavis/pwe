@@ -39,10 +39,10 @@ impl Command for EnvCommand<'_> {
         match words {
             ["list", "--output", "json"] => {}
             ["history", "--output", "json"] => {
-                return Some(self.history(SystemTime::UNIX_EPOCH));
+                return self.history(|_| Some(SystemTime::UNIX_EPOCH));
             }
             ["history", "--since", time, "--output", "json"] => {
-                return Some(self.history(time_argument(time)?));
+                return self.history(|now| time_argument(time, now));
             }
             [verb @ ("list" | "history")] => {
                 return Some(Answer::usage_failure(format!(
@@ -62,11 +62,11 @@ impl Command for EnvCommand<'_> {
 }
 
 impl EnvCommand<'_> {
-    fn history(&self, since: SystemTime) -> Answer {
-        let held = self.history.inspect_between(since, (self.current_time)());
-        match held {
+    fn history(&self, since: impl Fn(SystemTime) -> Option<SystemTime>) -> Option<Answer> {
+        let now = (self.current_time)();
+        Some(match self.history.inspect_between(since(now)?, now) {
             Ok(history) => Answer::success(format!("{}\n", encode_history(&history))),
             Err(failure) => Answer::runtime_failure(failure_line(&failure)),
-        }
+        })
     }
 }

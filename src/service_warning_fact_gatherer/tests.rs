@@ -107,3 +107,13 @@ fn nothing_is_added_while_the_service_runs_and_pull_requests_were_refreshed_in_f
 
     assert_eq!(gather(facts).1, ["git.branch: not a repository"]);
 }
+
+#[test]
+fn a_service_state_that_is_not_text_adds_nothing() {
+    let facts = vec![EnvironmentFact {
+        value: FactValue::Number(1.0),
+        ..machine("service.state", "", now())
+    }];
+
+    assert_eq!(gather(facts).1, ["git.branch: not a repository"]);
+}

@@ -10,13 +10,12 @@ use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
 use crate::service_command::ServiceCommand;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
-use crate::session_listing::session_listing;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
 use environment::{
-    CommandRunner, EnvironmentFactMapper, ExternalEnvironmentInspector, FactCachePolicy,
-    FactIdentity, FactStore, FileReader, LocalEnvironmentInspector, SQLiteFactStore,
-    ScopedEnvironmentInspector, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentFactMapper, ExternalEnvironmentInspector,
+    FactCachePolicy, FactIdentity, FactStore, FileReader, LocalEnvironmentInspector,
+    SQLiteFactStore, ScopedEnvironmentInspector, Subject,
 };
 use environment_fact_mappers::{
     git_branch_fact_mapper::GitBranchEnvironmentFactMapper,
@@ -108,7 +107,21 @@ impl CompositionRoot<'_> {
             .as_deref()
             .map(|state| state.join("environment.sqlite"));
         let facts = SQLiteFactStore::at(saved.clone());
-        let list = || session_listing(FactStore::retrieve(&facts));
+        let list = || match FactStore::retrieve(&facts) {
+            Ok(saved) => {
+                let facts: Vec<EnvironmentFact> = saved
+                    .into_iter()
+                    .map(|saved| EnvironmentFact {
+                        identity: saved.identity,
+                        value: saved.value,
+                        observed: saved.observed,
+                        since: Some(saved.since),
+                    })
+                    .collect();
+                (agent::list(agent_fact_mappers::sessions(&facts)), vec![])
+            }
+            Err(failure) => (vec![], vec![failure.message]),
+        };
         let agents = AgentCommand {
             list: &list,
             current_time,

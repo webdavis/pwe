@@ -7,6 +7,14 @@ name = "agent"
 version = "0.1.0"
 
 [[package]]
+name = "agent-fact-mappers"
+version = "0.1.0"
+dependencies = [
+ "agent",
+ "environment",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -230,6 +238,7 @@ name = "pwe"
 version = "0.1.0"
 dependencies = [
  "agent",
+ "agent-fact-mappers",
  "environment",
  "environment-fact-mappers",
  "environment-json",

@@ -26,6 +26,9 @@ pub fn refresh_warning(
     now: SystemTime,
     limit: Duration,
 ) -> Option<Warning> {
+    if service != Service::Running {
+        return None;
+    }
     let Some(refreshed) = refreshed else {
         return Some(Warning::PullRequestsNeverRefreshed);
     };

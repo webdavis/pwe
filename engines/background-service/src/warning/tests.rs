@@ -56,3 +56,10 @@ fn pull_requests_a_running_service_refreshed_within_the_limit_are_not_warned_of(
         None
     );
 }
+
+#[test]
+fn pull_requests_of_a_service_that_is_not_running_are_not_warned_of() {
+    for service in [Service::NeverRan, Service::Stopped] {
+        assert_eq!(refresh_warning(service, None, now(), LIMIT), None);
+    }
+}

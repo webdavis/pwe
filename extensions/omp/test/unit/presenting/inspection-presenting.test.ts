@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { EnvironmentFact } from "../../../src/inspection.ts";
-import { presentInspection } from "../../../src/inspection-presenting.ts";
+import type { EnvironmentFact, Inspection } from "../../../src/inspection.ts";
+import { presentInspection as presentAt } from "../../../src/inspection-presenting.ts";
+
+const presentInspection = (inspection: Inspection) => presentAt(inspection, 1000);
 
 const work = { type: "folder", path: "/work" } as const;
 
@@ -120,6 +122,29 @@ describe("presentInspection", () => {
       "folder /other",
       "  git.branch  dev",
       "failed: folder /work git.branch: git: not a repository",
+    ]);
+  });
+
+  test("says how long ago a fact was seen once that is a minute or more", () => {
+    const minute = 60_000;
+    const seen = (key: string, ago: number) => ({ ...fact(key, "x"), observedMs: 1_000_000_000 - ago });
+    const facts = [
+      seen("now", 0),
+      seen("almost", minute - 1),
+      seen("minute", minute),
+      seen("hours", 3 * 60 * minute),
+      seen("days", 49 * 60 * minute),
+    ];
+
+    const lines = presentAt({ facts, failures: [] }, 1_000_000_000);
+
+    expect(lines).toEqual([
+      "folder /work",
+      "  now  x",
+      "  almost  x",
+      "  minute  x  (seen 1m ago)",
+      "  hours  x  (seen 3h ago)",
+      "  days  x  (seen 2d ago)",
     ]);
   });
 });

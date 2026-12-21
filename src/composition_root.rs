@@ -14,6 +14,7 @@ use crate::service_warning_fact_gatherer::ServiceWarningFactGatherer;
 use crate::session_journal_fact_gatherer::SessionJournalFactGatherer;
 use crate::session_process_fact_gatherer::SessionProcessFactGatherer;
 use crate::state_folder::state_folder;
+use crate::statusbar_command::StatusbarCommand;
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFactMapper, EnvironmentHistory,
     EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity, FileReader,
@@ -328,6 +329,11 @@ impl CompositionRoot<'_> {
             history: &remembered,
             current_time,
         };
+        let statusbar = StatusbarCommand {
+            list: &listed,
+            agents: &list,
+            current_time,
+        };
         let record_harnesses = || {
             let facts = SQLiteFactStore::at(saved.clone());
             let journal = state.as_deref().map(|state| state.join("journal"));
@@ -447,7 +453,7 @@ impl CompositionRoot<'_> {
             session_start: &session_start,
         };
         Commands {
-            nouns: &[&rex, &agents, &env, &service],
+            nouns: &[&rex, &agents, &env, &statusbar, &service],
         }
         .run(arguments)
     }

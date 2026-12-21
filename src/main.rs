@@ -1,6 +1,7 @@
 mod agent_command;
 mod agent_json;
 mod agent_view;
+mod app_kit_clipboard_reader;
 mod clipboard_command;
 mod command;
 mod composition_root;

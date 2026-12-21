@@ -1,0 +1,58 @@
+use super::AppKitClipboardReader;
+use clipboard::{ClipboardReader, Held};
+use objc2::msg_send;
+use objc2::rc::Retained;
+use objc2_app_kit::NSPasteboard;
+use objc2_foundation::{NSData, NSString};
+
+struct PrivatePasteboard {
+    pasteboard: Retained<NSPasteboard>,
+}
+
+impl PrivatePasteboard {
+    fn holding(types: &[&str]) -> Self {
+        let pasteboard = NSPasteboard::pasteboardWithUniqueName();
+        pasteboard.clearContents();
+        for kind in types {
+            pasteboard
+                .setData_forType(Some(&NSData::with_bytes(b"pwe")), &NSString::from_str(kind));
+        }
+        Self { pasteboard }
+    }
+
+    fn name(&self) -> String {
+        self.pasteboard.name().to_string()
+    }
+}
+
+impl Drop for PrivatePasteboard {
+    fn drop(&mut self) {
+        let _: () = unsafe { msg_send![&*self.pasteboard, releaseGlobally] };
+    }
+}
+
+fn nothing() -> Held {
+    Held {
+        image: false,
+        plain_text: false,
+        rich_text: false,
+        file: false,
+    }
+}
+
+#[test]
+fn a_pasteboard_holding_a_png_holds_an_image() {
+    let pasteboard = PrivatePasteboard::holding(&["public.png"]);
+
+    let held = AppKitClipboardReader
+        .held(Some(&pasteboard.name()))
+        .unwrap();
+
+    assert_eq!(
+        held,
+        Held {
+            image: true,
+            ..nothing()
+        }
+    );
+}

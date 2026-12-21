@@ -112,3 +112,17 @@ fn get_kind_prints_other_when_the_clipboard_holds_neither_an_image_nor_text() {
 
     assert_eq!(answer, Some(Answer::success("other\n".to_string())));
 }
+
+#[test]
+fn words_clipboard_does_not_have_are_left_to_the_caller() {
+    let reader = reader(Ok(an_image()));
+    let command = ClipboardCommand { reader: &reader };
+
+    for words in [
+        &["get"][..],
+        &["get", "kind", "--pasteboard"],
+        &["set", "kind"],
+    ] {
+        assert_eq!(command.run(words), None, "{words:?}");
+    }
+}

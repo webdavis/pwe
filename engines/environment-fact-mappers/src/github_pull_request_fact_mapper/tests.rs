@@ -307,3 +307,25 @@ fn a_later_page_that_carries_errors_refuses_the_whole_answer() {
         }
     );
 }
+
+#[test]
+fn a_later_page_it_cannot_understand_makes_the_whole_answer_unreadable() {
+    let pages = format!(
+        "{}\ngh: not json",
+        page(Some((1, vec![pull_request(25)])), Some((0, vec![])))
+    );
+
+    let inspection = mapped(&pages);
+
+    assert_eq!(
+        inspection,
+        Inspection {
+            facts: vec![],
+            failures: vec![InspectionFailure {
+                identity: None,
+                kind: FailureKind::Unreadable,
+                message: "gh api graphql: unreadable answer".to_string(),
+            }],
+        }
+    );
+}

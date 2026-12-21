@@ -243,3 +243,14 @@ fn service_run_records_what_the_journals_report_for_env_list_to_show() {
         listed.output
     );
 }
+
+#[test]
+fn service_run_logs_a_source_that_fails() {
+    let outside = Outside::new("service-logs");
+    outside.runner.answers("gh", Err("gh: no token"));
+
+    outside.run(&["service", "run"]);
+
+    let written = outside.log.written.lock().unwrap().join("\n");
+    assert!(written.contains("gh: no token"), "{written}");
+}

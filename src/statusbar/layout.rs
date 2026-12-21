@@ -12,12 +12,11 @@ pub struct Shown {
 
 pub fn row(left: Vec<Shown>, right: Vec<Shown>, width: usize) -> String {
     let gap = width - side_width(&left) - side_width(&right);
-    format!(
-        "{} {} {}",
-        side(&left),
-        THREAD.repeat(gap - 2),
-        side(&right)
-    )
+    let between = match gap {
+        3.. => format!(" {} ", THREAD.repeat(gap - 2)),
+        _ => " ".repeat(gap),
+    };
+    format!("{}{between}{}", side(&left), side(&right))
 }
 
 fn side(badges: &[Shown]) -> String {

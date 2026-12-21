@@ -1,6 +1,5 @@
 use super::agent_view;
-use crate::command::Answer;
-use agent::{Agent, Listing, State};
+use agent::{Agent, State};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -13,22 +12,13 @@ fn ago(seconds: u64) -> SystemTime {
 }
 
 fn agent(harness: &str, folder: &str, state: State, since: SystemTime) -> Agent {
-    let mut agent = Agent::new(harness.to_string(), "01a2".to_string(), since);
-    agent.state = Some(state);
+    let mut agent = Agent::new(harness.to_string(), "01a2".to_string(), state, since);
     agent.folder = Some(PathBuf::from(folder));
     agent
 }
 
-fn listing(agents: Vec<Agent>, failures: Vec<String>) -> Listing {
-    Listing {
-        agents,
-        failures,
-        now: now(),
-    }
-}
-
 fn row_of(agent: Agent, home: Option<&Path>) -> String {
-    agent_view(&listing(vec![agent], vec![]), home).output
+    agent_view(&[agent], now(), home)
 }
 
 #[test]
@@ -44,12 +34,9 @@ fn each_agent_is_a_row_with_its_columns_lined_up() {
     );
     let working = agent("claude", "/tmp/x", State::Working, ago(5));
     assert_eq!(
-        agent_view(&listing(vec![waiting, working], vec![]), None),
-        Answer::success(
-            "blocked  3m  omp     /Users/me/pwe  01a2\n\
-             working  5s  claude  /tmp/x         01a2\n"
-                .to_string()
-        )
+        agent_view(&[waiting, working], now(), None),
+        "blocked  3m  omp     /Users/me/pwe  01a2\n\
+         working  5s  claude  /tmp/x         01a2\n"
     );
 }
 
@@ -110,43 +97,12 @@ fn a_folder_inside_home_starts_with_a_tilde() {
 #[test]
 fn control_characters_from_agent_programs_are_not_printed() {
     let odd = agent("omp", "/a\u{7}b", State::Working, ago(1));
-    let answer = agent_view(
-        &listing(
-            vec![odd],
-            vec!["codex: bad \u{1b}]0;title\u{7}file".to_string()],
-        ),
-        None,
-    );
-    assert_eq!(answer.output, "working  1s  omp  /ab  01a2\n");
-    assert_eq!(answer.error, "pwe: codex: bad ]0;titlefile\n");
+    assert_eq!(row_of(odd, None), "working  1s  omp  /ab  01a2\n");
 }
 
 #[test]
 fn no_agents_prints_nothing() {
-    assert_eq!(
-        agent_view(&listing(vec![], vec![]), None),
-        Answer::success(String::new())
-    );
-}
-
-#[test]
-fn each_failure_is_an_error_line_and_the_agents_read_are_still_shown() {
-    let answer = agent_view(
-        &listing(
-            vec![agent("omp", "/a", State::Working, ago(1))],
-            vec![
-                "saved facts: disk full".to_string(),
-                "saved facts: locked".to_string(),
-            ],
-        ),
-        None,
-    );
-    assert_eq!(answer.output, "working  1s  omp  /a  01a2\n");
-    assert_eq!(
-        answer.error,
-        "pwe: saved facts: disk full\npwe: saved facts: locked\n"
-    );
-    assert_eq!(answer.exit_code, 1);
+    assert_eq!(agent_view(&[], now(), None), "");
 }
 
 #[test]
@@ -190,11 +146,17 @@ fn an_agent_in_error_shows_the_error_without_its_control_characters() {
 }
 
 #[test]
-fn an_agent_whose_state_pwe_cannot_tell_shows_when_it_was_last_heard_from() {
-    let mut unknown = agent("omp", "/a", State::Idle, ago(3 * 60 * 60));
-    unknown.state = None;
+fn an_agent_whose_state_pwe_cannot_tell_shows_why() {
+    let unknown = agent(
+        "omp",
+        "/a",
+        State::Unknown {
+            reason: "reports 3 to 4 were not received".to_string(),
+        },
+        ago(3 * 60 * 60),
+    );
     assert_eq!(
         row_of(unknown, None),
-        "unknown  3h  omp  /a  01a2  last heard 3h ago\n"
+        "unknown  3h  omp  /a  01a2  reports 3 to 4 were not received\n"
     );
 }

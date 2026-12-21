@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{Agent, Listing, State, list};
+use agent::{Agent, CutOff, Missed, Said, Session, State, list};
 use environment::{FactCachePolicy, FactValue, SavedFact, SourceFailure, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -11,14 +11,14 @@ pub fn session_listing(
     saved: Result<Vec<SavedFact>, SourceFailure>,
     policy: FactCachePolicy,
     now: SystemTime,
-) -> Listing {
+) -> (Vec<Agent>, Vec<String>) {
     match saved {
-        Ok(saved) => list(agents(&saved, policy, now), vec![], now),
-        Err(failure) => list(vec![], vec![failure.message], now),
+        Ok(saved) => (list(sessions(&saved, policy, now)), vec![]),
+        Err(failure) => (vec![], vec![failure.message]),
     }
 }
 
-fn agents(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<Agent> {
+fn sessions(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<Session> {
     let mut sessions: BTreeMap<(&str, &str), Vec<&SavedFact>> = BTreeMap::new();
     for fact in saved {
         if let Subject::Session { harness, session } = &fact.identity.subject {
@@ -27,33 +27,89 @@ fn agents(saved: &[SavedFact], policy: FactCachePolicy, now: SystemTime) -> Vec<
     }
     sessions
         .into_iter()
-        .filter_map(|((harness, session), facts)| agent(harness, session, &facts, policy, now))
+        .filter_map(|((harness, session), facts)| session_of(harness, session, &facts, policy, now))
         .collect()
 }
 
-fn agent(
+fn session_of(
     harness: &str,
     session: &str,
     facts: &[&SavedFact],
     policy: FactCachePolicy,
     now: SystemTime,
-) -> Option<Agent> {
-    if text_of(facts, "session.state") != Some("live") {
-        return None;
-    }
-    let heard = facts.iter().map(|fact| fact.observed).max()?;
-    let mut agent = Agent::new(harness.to_string(), session.to_string(), heard);
-    if policy.allows(heard, now)
-        && let Some(fact) = find(facts, "agent.state")
-        && let Some(state) = known_state(fact, facts)
+) -> Option<Session> {
+    let ended = text_of(facts, "session.state")? == "ended";
+    let heard = facts
+        .iter()
+        .filter(|fact| !fact.identity.key.starts_with("journal."))
+        .map(|fact| fact.observed)
+        .max()?;
+    let mut missed = vec![];
+    let said = find(facts, "agent.state").and_then(|fact| match known_state(fact, facts) {
+        Some(state) => Some(Said {
+            state,
+            at: fact.observed,
+            since: fact.since,
+        }),
+        None => {
+            missed.push(Missed {
+                at: fact.observed,
+                reason: format!(
+                    "reported a state pwe does not know: {}",
+                    text(fact).unwrap_or_default()
+                ),
+            });
+            None
+        }
+    });
+    if let Some(hole) = find(facts, "journal.hole")
+        && let Some(first) = number_piece(hole, "first")
+        && let Some(last) = number_piece(hole, "last")
     {
-        agent.state = Some(state);
-        agent.since = fact.since;
+        missed.push(Missed {
+            at: hole.observed,
+            reason: if first == last {
+                format!("report {first} was not received")
+            } else {
+                format!("reports {first} to {last} were not received")
+            },
+        });
     }
-    agent.folder = text_of(facts, "agent.folder").map(PathBuf::from);
-    agent.name = text_of(facts, "agent.name").map(str::to_string);
-    agent.parent = text_of(facts, "agent.parent").map(str::to_string);
-    Some(agent)
+    if let Some(unusable) = find(facts, "journal.unusable_report")
+        && let Some(detail) = piece_of(facts, "journal.unusable_report", "detail")
+    {
+        missed.push(Missed {
+            at: unusable.observed,
+            reason: format!("a report could not be used: {detail}"),
+        });
+    }
+    let unreadable = find(facts, "journal.status")
+        .filter(|_| piece_of(facts, "journal.status", "state").as_deref() == Some("unreadable"))
+        .map(|status| CutOff {
+            since: status.since,
+            reason: format!(
+                "its journal cannot be read: {}",
+                piece_of(facts, "journal.status", "reason").unwrap_or_default()
+            ),
+        });
+    let cut_off = unreadable.or_else(|| {
+        (!policy.allows(heard, now)).then(|| CutOff {
+            since: heard,
+            reason: "not heard from in too long".to_string(),
+        })
+    });
+    Some(Session {
+        harness: harness.to_string(),
+        session: session.to_string(),
+        folder: text_of(facts, "agent.folder").map(PathBuf::from),
+        name: text_of(facts, "agent.name").map(str::to_string),
+        parent: text_of(facts, "agent.parent").map(str::to_string),
+        ended,
+        said,
+        missed,
+        cut_off,
+        heard,
+    })
 }
 
 fn known_state(state: &SavedFact, facts: &[&SavedFact]) -> Option<State> {
@@ -83,6 +139,16 @@ fn piece_of(facts: &[&SavedFact], key: &str, name: &str) -> Option<String> {
     match &find(facts, key)?.value {
         FactValue::Pieces(pieces) => match pieces.get(name)? {
             FactValue::Text(text) => Some(text.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn number_piece(fact: &SavedFact, name: &str) -> Option<u64> {
+    match &fact.value {
+        FactValue::Pieces(pieces) => match pieces.get(name)? {
+            FactValue::Number(number) => Some(*number as u64),
             _ => None,
         },
         _ => None,

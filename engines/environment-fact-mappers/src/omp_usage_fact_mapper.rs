@@ -1,0 +1,63 @@
+use environment::{
+    CommandEnvironmentClient, CommandRunner, EnvironmentFact, FactIdentity, FactValue,
+    InspectionFailure, Subject, from_milliseconds,
+};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+const COMMAND: &[&str] = &["omp", "usage", "--json"];
+
+pub struct OmpUsageEnvironmentFactMapper;
+
+impl OmpUsageEnvironmentFactMapper {
+    pub fn with_client(runner: &dyn CommandRunner) -> (CommandEnvironmentClient<'_>, Self) {
+        (
+            CommandEnvironmentClient {
+                runner,
+                command: COMMAND,
+            },
+            Self,
+        )
+    }
+
+    pub fn map(&self, answer: &str) -> (Vec<EnvironmentFact>, Vec<InspectionFailure>) {
+        let answer: Value = serde_json::from_str(answer).unwrap_or_default();
+        let facts = answer
+            .get("reports")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(report)
+            .flatten()
+            .collect();
+        (facts, vec![])
+    }
+}
+
+fn report(report: &Value) -> Option<Vec<EnvironmentFact>> {
+    let subject = Subject::Account {
+        provider: report.get("provider")?.as_str()?.to_string(),
+        account: report.pointer("/metadata/email")?.as_str()?.to_string(),
+    };
+    let observed = from_milliseconds(report.get("fetchedAt")?.as_u64()?);
+    report
+        .get("limits")?
+        .as_array()?
+        .iter()
+        .map(|limit| {
+            let fraction = limit.pointer("/amount/usedFraction")?.as_f64()?;
+            Some(EnvironmentFact {
+                identity: FactIdentity {
+                    subject: subject.clone(),
+                    key: format!("quota.{}", limit.pointer("/window/id")?.as_str()?),
+                },
+                value: FactValue::Pieces(BTreeMap::from([(
+                    "used_percent".to_string(),
+                    FactValue::Number((fraction * 1e8).round() / 1e6),
+                )])),
+                observed,
+                since: None,
+            })
+        })
+        .collect()
+}

@@ -6,6 +6,7 @@ use crate::clipboard_command::ClipboardCommand;
 use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
 use crate::fallback_trigger_starter::FallbackTriggerStarter;
+use crate::omp_usage_fact_gatherer::OmpUsageFactGatherer;
 use crate::rex_command::RexCommand;
 use crate::rex_config::EmbeddedRexConfig;
 use crate::rex_session_start::RexSessionStart;
@@ -31,6 +32,7 @@ use environment_fact_mappers::{
     machine_memory_fact_mapper::MachineMemoryEnvironmentFactMapper,
     machine_storage_fact_mapper::MachineStorageEnvironmentFactMapper,
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
+    omp_usage_fact_mapper::OmpUsageEnvironmentFactMapper,
     service_start_fact_mapper::ServiceStartEnvironmentFactMapper,
 };
 use fact_gatherers::{
@@ -47,6 +49,7 @@ use std::time::{Duration, SystemTime};
 
 const JOURNAL_READ_EVERY: Duration = Duration::from_secs(1);
 const GITHUB_ASKED_EVERY: Duration = Duration::from_secs(15);
+const OMP_USAGE_ASKED_EVERY: Duration = Duration::from_secs(60);
 
 pub type StartFileChangeTrigger<'a> =
     dyn Fn(Option<&Path>) -> Result<Box<dyn Trigger>, Box<dyn Error>> + Sync + 'a;
@@ -443,9 +446,36 @@ impl CompositionRoot<'_> {
             }
             .run();
         };
+        let record_usage = || {
+            let facts = SQLiteFactStore::at(saved.clone());
+            let remembered = LocalEnvironmentInspector {
+                store: &facts,
+                current_time: self.current_time,
+            };
+            let (usage_client, usage_mapper) =
+                OmpUsageEnvironmentFactMapper::with_client(self.runner);
+            let usage = OmpUsageFactGatherer {
+                client: &usage_client,
+                mapper: &usage_mapper,
+            };
+            let usage = FactGathererRecordDecorator {
+                gatherer: &usage,
+                record: &remembered,
+            };
+            let asked_again = (self.interval_trigger)(OMP_USAGE_ASKED_EVERY);
+            let changed_failures = FailureLogChangeDecorator::new(self.log);
+            EnvironmentMonitor {
+                gatherer: &FactGathererLogDecorator {
+                    gatherer: &usage,
+                    log: &changed_failures,
+                },
+                trigger: asked_again.as_ref(),
+            }
+            .run();
+        };
         let service_log = home.map(|home| home.join("Library/Logs/pwe-service.log"));
         let service = ServiceCommand {
-            jobs: &[&record_harnesses, &record_github],
+            jobs: &[&record_harnesses, &record_github, &record_usage],
             pwe: self.pwe.as_deref(),
             log: service_log.as_deref(),
         };

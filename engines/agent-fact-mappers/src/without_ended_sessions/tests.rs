@@ -88,3 +88,13 @@ fn the_facts_of_a_session_whose_process_is_gone_are_left_out() {
 
     assert_eq!(kept, []);
 }
+
+#[test]
+fn the_facts_of_a_session_whose_state_is_unknown_are_kept() {
+    let facts = vec![
+        said("01a2", "session.state", "live", at(10)),
+        said("01a2", "agent.state", "working", at(15)),
+    ];
+
+    assert_eq!(without_ended_sessions(facts.clone()), facts);
+}

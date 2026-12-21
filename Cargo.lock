@@ -290,6 +290,8 @@ dependencies = [
  "objc2-foundation",
  "serde_json",
  "service",
+ "usage",
+ "usage-fact-mappers",
 ]
 
 [[package]]

@@ -1,22 +1,23 @@
 #[cfg(test)]
 mod tests;
 
-use crate::age::age;
+use crate::age::{age, lasted};
 use crate::printable::printable;
 use crate::shown_folder::shown_folder;
 use crate::state_detail::state_detail;
 use crate::statusbar::badge::foreground;
 use crate::statusbar::colours::{Colour, DONE, FIGURE, NEEDS_YOU, RAM, SECONDARY, UNAVAILABLE};
 use crate::statusbar::fit::{cells, fit};
-use crate::statusbar::machine::{amount, machine};
-use crate::statusbar::pieces::number;
-use crate::statusbar::provider::{CLAUDE, CODEX, Provider, account};
-use crate::statusbar::states::{is_stale, usage_mark, wait_mark};
+use crate::statusbar::machine::amount;
+use crate::statusbar::marks::{usage_mark, wait_mark};
+use crate::statusbar::provider::{CLAUDE, CODEX, Provider};
 use crate::statusbar_view::statusbar_view;
 use agent::{Agent, State};
-use environment::{EnvironmentFact, Subject, from_milliseconds};
+use environment::EnvironmentFact;
 use std::path::Path;
 use std::time::SystemTime;
+use usage::{Amount, Freshness, Severity, Window, current, overdue, reading};
+use usage_fact_mappers::{accounts, machine};
 
 const RESET: &str = "\u{1b}[0m";
 
@@ -45,11 +46,10 @@ fn waiting(agents: &[Agent], now: SystemTime, width: usize, home: Option<&Path>)
         paint("Needs you", NEEDS_YOU),
         waiting.into_iter().map(|agent| {
             let what = state_detail(&agent.state).unwrap_or_else(|| "waits for you".to_string());
-            let waited = now.duration_since(agent.since).unwrap_or_default();
             item(
                 width,
                 &age(now, agent.since),
-                wait_mark(waited).map_or(FIGURE, |mark| mark.colour),
+                wait_mark(overdue(agent.since, now)).map_or(FIGURE, |mark| mark.colour),
                 &folder(agent, home),
                 &printable(&what),
             )
@@ -90,86 +90,81 @@ fn provider_lines(
     now: SystemTime,
     width: usize,
 ) -> Vec<String> {
-    let Some(subject @ Subject::Account { account: name, .. }) = account(facts, provider) else {
+    let Some(account) = current(accounts(facts, provider.id)) else {
         return Vec::new();
     };
-    let mut windows: Vec<(&EnvironmentFact, f64)> = facts
-        .iter()
-        .filter(|fact| &fact.identity.subject == subject && fact.identity.key.starts_with("quota."))
-        .filter_map(|fact| Some((fact, number(fact, "used_percent")?)))
-        .collect();
-    windows.sort_by(|(one, _), (other, _)| one.identity.key.cmp(&other.identity.key));
+    let mut windows = account.windows;
+    windows.sort_by(|one, other| one.name.cmp(&other.name));
     let room = width.saturating_sub(cells(provider.name) + 2);
-    let [name] = fit([&printable(name)], room);
+    let [name] = fit([&printable(&account.name)], room);
     section(
         format!(
             "{}  {}",
             paint(provider.name, provider.colour),
             paint(&name, SECONDARY)
         ),
-        windows
-            .into_iter()
-            .map(|(quota, used)| window(quota, used, now, width)),
+        windows.iter().map(|quota| window(quota, now, width)),
     )
 }
 
-fn window(quota: &EnvironmentFact, used: f64, now: SystemTime, width: usize) -> String {
-    let name = printable(&quota.identity.key["quota.".len()..].replace('.', " "));
-    let resets_at =
-        number(quota, "resets_at_ms").map(|resets_at| from_milliseconds(resets_at as u64));
-    let percent = format!("{}%", used.round());
-    if is_stale(quota.observed, now) || resets_at.is_some_and(|resets_at| resets_at <= now) {
-        let read = format!("stale, last read {} ago", age(now, quota.observed));
+fn window(quota: &Window, now: SystemTime, width: usize) -> String {
+    let name = printable(&quota.name.replace('.', " "));
+    let percent = format!("{}%", quota.used_percent.round());
+    let reading = reading(quota, now);
+    if let Freshness::Stale { age } = reading.freshness {
+        let read = format!("stale, last read {} ago", lasted(age));
         return item(width, &percent, UNAVAILABLE, &name, &read);
     }
     percent_item(
         width,
-        used,
+        quota.used_percent,
+        reading.severity,
         &name,
-        &resets_at
+        &quota
+            .resets_at
             .map(|resets_at| format!("resets in {}", age(resets_at, now)))
             .unwrap_or_default(),
     )
 }
 
 fn this_machine(facts: &[EnvironmentFact], width: usize) -> Vec<String> {
-    let share = |name: &str, key: &str| {
-        let fact = machine(facts, key)?;
-        let used = number(fact, "used_bytes")?;
-        let total = number(fact, "total_bytes")?;
-        let words = format!("{} of {} used", amount(used), amount(total));
-        Some(percent_item(width, used / total * 100.0, name, &words))
-    };
-    let load = || {
-        let load = machine(facts, "machine.load")?;
-        let one_minute = number(load, "one_minute")?;
-        let cores = number(load, "cores")?;
-        let words = format!("{one_minute} on {cores} cores");
+    let machine = machine(facts);
+    let used = |name: &str, bytes: Option<Amount>| {
+        let bytes = bytes?;
+        let total = bytes.total?;
+        let share = bytes.share()?;
+        let words = format!("{} of {} used", amount(bytes.used), amount(total));
         Some(percent_item(
             width,
-            one_minute / cores * 100.0,
-            "load",
+            share.percent,
+            share.severity,
+            name,
             &words,
         ))
     };
+    let load = machine.load.map(|load| {
+        let share = load.share();
+        let words = format!("{} on {} cores", load.one_minute, load.cores);
+        percent_item(width, share.percent, share.severity, "load", &words)
+    });
     section(
         paint("Machine", RAM),
         [
-            share("memory", "machine.memory"),
-            share("swap", "machine.swap"),
-            share("disk", "machine.storage"),
-            load(),
+            used("memory", machine.memory),
+            used("swap", machine.swap),
+            used("disk", machine.storage),
+            load,
         ]
         .into_iter()
         .flatten(),
     )
 }
 
-fn percent_item(width: usize, percent: f64, name: &str, words: &str) -> String {
+fn percent_item(width: usize, percent: f64, severity: Severity, name: &str, words: &str) -> String {
     item(
         width,
         &format!("{}%", percent.round()),
-        usage_mark(percent).map_or(FIGURE, |mark| mark.colour),
+        usage_mark(severity).map_or(FIGURE, |mark| mark.colour),
         name,
         words,
     )

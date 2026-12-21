@@ -2,8 +2,9 @@
 mod tests;
 
 use super::colours::{BAR, Colour, FIGURE, SECONDARY, SURFACE, TRACK, UNAVAILABLE};
+use super::marks::usage_mark;
 use super::meter::meter;
-use super::states::usage_mark;
+use usage::Severity;
 
 const LEFT_CAP: &str = "";
 const RIGHT_CAP: &str = "";
@@ -45,8 +46,8 @@ pub fn meter_line(percent: f64, colour: Colour) -> Field {
     vec![run(&active, colour, false), run(&track, TRACK, false)]
 }
 
-pub fn usage(percent: f64, colour: Colour) -> Vec<Field> {
-    let mark = usage_mark(percent);
+pub fn usage(percent: f64, severity: Severity, colour: Colour) -> Vec<Field> {
+    let mark = usage_mark(severity);
     vec![
         meter_line(percent, mark.map_or(colour, |mark| mark.colour)),
         figure(

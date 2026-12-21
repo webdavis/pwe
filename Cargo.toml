@@ -16,6 +16,8 @@ environment-json = { path = "engines/environment-json" }
 environment-fact-mappers = { path = "engines/environment-fact-mappers" }
 fact-gatherers = { path = "engines/fact-gatherers" }
 service = { path = "engines/service" }
+usage = { path = "engines/usage" }
+usage-fact-mappers = { path = "engines/usage-fact-mappers" }
 notify = { version = "9.0.1", default-features = false, features = ["macos_kqueue"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSString"] }

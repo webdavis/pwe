@@ -96,3 +96,15 @@ fn fetch_that_fails_names_its_journal_and_loses_no_line() {
     );
     assert_eq!(recovered, Ok("one\n".to_string()));
 }
+
+#[test]
+fn position_is_the_end_of_the_last_whole_line_it_fetched() {
+    let reader = ReaderFake::holding("one\ntw");
+    let sut = make_sut(&reader);
+    let before = sut.position();
+
+    let _ = sut.fetch();
+
+    assert_eq!(before, 0);
+    assert_eq!(sut.position(), 4);
+}

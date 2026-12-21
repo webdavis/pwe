@@ -35,3 +35,10 @@ fn a_window_used_at_80_percent_or_more_is_a_warning() {
 
     assert_eq!(reading.severity, Severity::Warning);
 }
+
+#[test]
+fn a_window_used_at_95_percent_or_more_is_critical() {
+    let reading = reading(&window(95.0, now() - MINUTE), now());
+
+    assert_eq!(reading.severity, Severity::Critical);
+}

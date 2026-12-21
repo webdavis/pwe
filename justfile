@@ -12,3 +12,6 @@ diagram:
 
 check-omp-extension:
     cd extensions/omp && bun install --frozen-lockfile && bun run verify
+
+e2e:
+    scripts/e2e-omp.sh

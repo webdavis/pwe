@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
 fn map(lines: &str) -> Inspection {
-    HarnessEventEnvironmentFactMapper::default().map(lines, SystemTime::UNIX_EPOCH)
+    HarnessEventEnvironmentFactMapper::of_journal("omp-01a2.jsonl")
+        .unwrap()
+        .map(lines, SystemTime::UNIX_EPOCH)
 }
 
 fn line(sequence: u64, at_ms: u64, session: &str, rest: &str) -> String {

@@ -3,6 +3,13 @@ mod tests;
 
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 
+pub fn record() -> FactIdentity {
+    FactIdentity {
+        subject: Subject::Machine,
+        key: "service.process".to_string(),
+    }
+}
+
 pub fn process_to_check(kept: &EnvironmentFact) -> Option<(FactIdentity, u64, String)> {
     let FactValue::Pieces(pieces) = &kept.value else {
         return None;

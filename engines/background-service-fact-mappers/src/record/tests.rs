@@ -1,4 +1,4 @@
-use crate::{process_to_check, running};
+use crate::{process_to_check, record, running};
 use environment::{EnvironmentFact, FactIdentity, FactValue, Subject};
 use std::collections::BTreeMap;
 use std::time::SystemTime;
@@ -63,4 +63,9 @@ fn the_service_runs_when_its_checked_process_state_says_running() {
 
     assert!(running(&[checked("running")]));
     assert!(!running(&[checked("gone")]));
+}
+
+#[test]
+fn the_record_of_the_service_is_its_service_process_fact() {
+    assert_eq!(record(), machine("service.process"));
 }

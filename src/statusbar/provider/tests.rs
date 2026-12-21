@@ -86,3 +86,21 @@ fn a_window_not_reported_for_a_quarter_of_an_hour_reads_stale_with_its_age() {
         Some(" Claude 5h ━━━━━━ 54% 2h  7d stale 20m ")
     );
 }
+
+#[test]
+fn a_stale_windows_label_and_reading_are_muted() {
+    let mut weekly = quota("me@example.com", "7d", 37.0, 4 * DAY + HOUR);
+    weekly.observed = now() - 20 * MINUTE;
+    let facts = [
+        quota("me@example.com", "5h", 54.0, 2 * HOUR + 10 * MINUTE),
+        weekly,
+    ];
+
+    let painted = provider_badge(&facts, &CLAUDE, now()).map(|badge| badge.paint());
+
+    assert!(
+        painted.as_deref().is_some_and(|painted| painted
+            .contains("\u{1b}[38;2;171;186;208m7d \u{1b}[38;2;171;186;208mstale 20m")),
+        "{painted:?}"
+    );
+}

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::colours::{BAR, Colour, SECONDARY, SURFACE, TRACK};
+use super::colours::{BAR, Colour, SECONDARY, SURFACE, TRACK, UNAVAILABLE};
 use super::meter::meter;
 
 const LEFT_CAP: &str = "";
@@ -33,6 +33,10 @@ pub fn figure(text: &str, colour: Colour) -> Field {
 
 pub fn secondary(text: &str) -> Field {
     vec![run(text, SECONDARY, false)]
+}
+
+pub fn muted(text: &str) -> Field {
+    vec![run(text, UNAVAILABLE, false)]
 }
 
 pub fn meter_line(percent: f64, colour: Colour) -> Field {

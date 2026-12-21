@@ -25,10 +25,11 @@ use environment_fact_mappers::{
     machine_swap_fact_mapper::MachineSwapEnvironmentFactMapper,
 };
 use fact_gatherers::{
-    EnvironmentInspectorFactGathererAdapter, FactGathererComposite, FactGathererRecordDecorator,
-    FactGathererWithFallbackComposite,
+    EnvironmentInspectorFactGathererAdapter, FactGathererComposite, FactGathererLogDecorator,
+    FactGathererRecordDecorator, FactGathererWithFallbackComposite, FailureLog,
+    FailureLogChangeDecorator,
 };
-use service::{EnvironmentMonitor, InspectionFailureLog, InspectionTrigger};
+use service::{EnvironmentMonitor, InspectionTrigger};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -44,7 +45,7 @@ pub struct CompositionRoot<'a> {
     pub runner: &'a (dyn CommandRunner + Sync),
     pub reader: &'a (dyn FileReader + Sync),
     pub current_time: &'a (dyn Fn() -> SystemTime + Sync),
-    pub log: &'a (dyn InspectionFailureLog + Sync),
+    pub log: &'a (dyn FailureLog + Sync),
     pub file_change_trigger: &'a StartFileChangeTrigger<'a>,
     pub interval_trigger: &'a StartIntervalTrigger<'a>,
     pub pwe: Option<PathBuf>,
@@ -239,13 +240,17 @@ impl CompositionRoot<'_> {
             let harnesses = EnvironmentInspectorFactGathererAdapter {
                 inspector: &harnesses,
             };
+            let recorded = FactGathererRecordDecorator {
+                gatherer: &harnesses,
+                record: &remembered,
+            };
+            let changed_failures = FailureLogChangeDecorator::new(self.log);
             EnvironmentMonitor {
-                gatherer: &FactGathererRecordDecorator {
-                    gatherer: &harnesses,
-                    record: &remembered,
+                gatherer: &FactGathererLogDecorator {
+                    gatherer: &recorded,
+                    log: &changed_failures,
                 },
                 trigger: journal_changed.as_ref(),
-                log: self.log,
             }
             .run();
         };
@@ -265,13 +270,17 @@ impl CompositionRoot<'_> {
             };
             let github = EnvironmentInspectorFactGathererAdapter { inspector: &github };
             let asked_again = (self.interval_trigger)(GITHUB_ASKED_EVERY);
+            let recorded = FactGathererRecordDecorator {
+                gatherer: &github,
+                record: &recent,
+            };
+            let changed_failures = FailureLogChangeDecorator::new(self.log);
             EnvironmentMonitor {
-                gatherer: &FactGathererRecordDecorator {
-                    gatherer: &github,
-                    record: &recent,
+                gatherer: &FactGathererLogDecorator {
+                    gatherer: &recorded,
+                    log: &changed_failures,
                 },
                 trigger: asked_again.as_ref(),
-                log: self.log,
             }
             .run();
         };

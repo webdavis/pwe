@@ -1,7 +1,8 @@
 use super::CompositionRoot;
 use crate::command::Answer;
 use environment::{CommandRunner, FailureKind, FileReader, SourceFailure};
-use service::{InspectionFailureLog, InspectionTrigger};
+use fact_gatherers::FailureLog;
+use service::InspectionTrigger;
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -65,8 +66,8 @@ struct LogSpy {
     written: Mutex<Vec<String>>,
 }
 
-impl InspectionFailureLog for LogSpy {
-    fn record(&self, failures: &[Box<dyn Error>]) {
+impl FailureLog for LogSpy {
+    fn write(&self, failures: &[Box<dyn Error>]) {
         self.written
             .lock()
             .unwrap()

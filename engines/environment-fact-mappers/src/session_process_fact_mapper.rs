@@ -1,21 +1,12 @@
 #[cfg(test)]
 mod tests;
 
+use crate::process_listing::{COMMAND, processes};
 use environment::{
     CommandEnvironmentClient, CommandRunner, EnvironmentFact, EnvironmentFactMapper, FactIdentity,
-    FactValue, FailureKind, InspectionFailure, Subject,
+    FactValue, InspectionFailure, Subject,
 };
 use std::time::SystemTime;
-
-const COMMAND: &[&str] = &[
-    "/usr/bin/env",
-    "LC_ALL=C",
-    "TZ=UTC",
-    "/bin/ps",
-    "-A",
-    "-o",
-    "pid=,lstart=",
-];
 
 pub struct SessionProcessEnvironmentFactMapper {
     pub reported: Vec<(Subject, u64, String)>,
@@ -46,14 +37,7 @@ impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {
         answer: &str,
         observed: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
-        let running: Vec<(u64, &str)> = answer.lines().filter_map(process).collect();
-        if running.is_empty() {
-            return Err(InspectionFailure {
-                identity: None,
-                kind: FailureKind::Unreadable,
-                message: "ps: unreadable answer".to_string(),
-            });
-        }
+        let running = processes(answer)?;
         Ok(self
             .reported
             .iter()
@@ -75,9 +59,4 @@ impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {
             })
             .collect())
     }
-}
-
-fn process(line: &str) -> Option<(u64, &str)> {
-    let (pid, started) = line.trim().split_once(' ')?;
-    Some((pid.parse().ok()?, started.trim()))
 }

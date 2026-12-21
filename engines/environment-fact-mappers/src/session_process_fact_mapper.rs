@@ -17,21 +17,34 @@ impl EnvironmentFactMapper for SessionProcessEnvironmentFactMapper {
 
     fn map(
         &self,
-        _answer: &str,
+        answer: &str,
         observed: SystemTime,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        let running: Vec<(u64, &str)> = answer.lines().filter_map(process).collect();
         Ok(self
             .reported
             .iter()
-            .map(|(subject, _, _)| EnvironmentFact {
+            .map(|(subject, pid, started)| EnvironmentFact {
                 identity: FactIdentity {
                     subject: subject.clone(),
                     key: "session.process_state".to_string(),
                 },
-                value: FactValue::Text("running".to_string()),
+                value: FactValue::Text(
+                    if running.contains(&(*pid, started.as_str())) {
+                        "running"
+                    } else {
+                        "gone"
+                    }
+                    .to_string(),
+                ),
                 observed,
                 since: None,
             })
             .collect())
     }
+}
+
+fn process(line: &str) -> Option<(u64, &str)> {
+    let (pid, started) = line.trim().split_once(' ')?;
+    Some((pid.parse().ok()?, started.trim()))
 }

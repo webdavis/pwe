@@ -163,3 +163,37 @@ fn env_list_prints_what_this_machine_says_now_and_saves_it() {
         )
     );
 }
+
+#[test]
+fn env_list_shows_what_it_remembers_and_the_failure_when_a_source_fails() {
+    let outside = Outside::new("list-falls-back");
+    outside.runner.answers("git", Ok("main\n"));
+    outside.run(&["env", "list", "--output", "json"]);
+    outside.runner.answers("git", Err("git: not a repository"));
+
+    let listed = outside.run(&["env", "list", "--output", "json"]);
+
+    assert!(
+        listed.output.contains(concat!(
+            r#""key":"git.branch","value":"main","since_ms":1765670500000,"#,
+            r#""observed_ms":1765670500000}"#
+        )),
+        "{}",
+        listed.output
+    );
+    assert!(
+        listed
+            .output
+            .contains(r#"{"message":"git.branch: git: not a repository"}"#),
+        "{}",
+        listed.output
+    );
+    assert!(
+        listed
+            .error
+            .contains("pwe: git.branch: git: not a repository\n"),
+        "{}",
+        listed.error
+    );
+    assert_eq!(listed.exit_code, 1);
+}

@@ -13,6 +13,9 @@ pub struct FallbackTriggerStarter<'a> {
 
 impl FallbackTriggerStarter<'_> {
     pub fn start(&self) -> Box<dyn Trigger> {
-        (self.primary)().unwrap_or_else(|_| (self.fallback)())
+        (self.primary)().unwrap_or_else(|failure| {
+            self.log.write(&[failure]);
+            (self.fallback)()
+        })
     }
 }

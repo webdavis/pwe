@@ -15,12 +15,14 @@ pub struct FactGathererRefreshedDecorator<'a, G: FactGatherer> {
 impl<G: FactGatherer> FactGatherer for FactGathererRefreshedDecorator<'_, G> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
         let (mut facts, failures) = self.gatherer.gather();
-        facts.push(EnvironmentFact {
-            identity: self.refreshed.clone(),
-            value: FactValue::Text("ok".to_string()),
-            observed: (self.current_time)(),
-            since: None,
-        });
+        if failures.is_empty() {
+            facts.push(EnvironmentFact {
+                identity: self.refreshed.clone(),
+                value: FactValue::Text("ok".to_string()),
+                observed: (self.current_time)(),
+                since: None,
+            });
+        }
         (facts, failures)
     }
 }

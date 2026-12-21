@@ -61,3 +61,21 @@ fn gather_adds_that_its_source_was_refreshed_now_after_a_round_without_failures(
     );
     assert!(failures.is_empty());
 }
+
+#[test]
+fn gather_adds_nothing_after_a_round_with_a_failure_and_still_returns_it() {
+    let gatherer = GathererStub {
+        failing: vec!["gh: no token"],
+    };
+
+    let (facts, failures) = make_sut(&gatherer).gather();
+
+    assert_eq!(facts, vec![fact("pull_request.state", "open")]);
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        vec!["gh: no token"]
+    );
+}

@@ -42,12 +42,12 @@ const CONTINUE: &str = "
 ";
 
 pub struct SQLiteFactStore {
-    path: PathBuf,
+    path: Option<PathBuf>,
     connection: OnceCell<Result<Connection, String>>,
 }
 
 impl SQLiteFactStore {
-    pub fn at(path: PathBuf) -> Self {
+    pub fn at(path: Option<PathBuf>) -> Self {
         Self {
             path,
             connection: OnceCell::new(),
@@ -56,7 +56,10 @@ impl SQLiteFactStore {
 
     fn connection(&self) -> Result<&Connection, String> {
         self.connection
-            .get_or_init(|| prepared(Connection::open(&self.path)))
+            .get_or_init(|| match &self.path {
+                Some(path) => prepared(Connection::open(path)),
+                None => Err("saved facts: no folder to keep them in".to_string()),
+            })
             .as_ref()
             .map_err(String::clone)
     }

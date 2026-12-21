@@ -2,12 +2,11 @@ use super::{SQLiteFactStore, prepared};
 use environment::{EnvironmentFact, FactChange, FactIdentity, FactStore, SavedFact, Subject};
 use rusqlite::Connection;
 use std::cell::OnceCell;
-use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 fn make_sut() -> SQLiteFactStore {
     SQLiteFactStore {
-        path: PathBuf::new(),
+        path: None,
         connection: OnceCell::from(prepared(Connection::open_in_memory())),
     }
 }
@@ -120,6 +119,18 @@ fn only_the_newest_saved_fact_of_each_identity_is_retrieved() {
             },
             saved("git.branch", "feat", 3_000, 3_000),
         ])
+    );
+}
+
+#[test]
+fn a_store_with_nowhere_to_keep_facts_says_so_each_time_it_is_asked() {
+    let sut = SQLiteFactStore::at(None);
+    let nowhere = "saved facts: no folder to keep them in".to_string();
+
+    assert_eq!(sut.retrieve(), Err(nowhere.clone()));
+    assert_eq!(
+        inserting(&sut, &[began("git.branch", "main", 1)]),
+        Err(nowhere)
     );
 }
 

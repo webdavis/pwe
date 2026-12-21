@@ -8,7 +8,7 @@ function makeSUT() {
   const inspector = new EnvironmentInspectorStub();
   const commands = new Map<string, Handler>();
   const notified: [string, string | undefined][] = [];
-  new PweEnvCommand(inspector).register({
+  new PweEnvCommand(inspector, () => 1000).register({
     registerCommand: (name: string, options: { handler: Handler }) => commands.set(name, options.handler),
   });
   const ctx = { ui: { notify: (message: string, type?: string) => notified.push([message, type]) } };

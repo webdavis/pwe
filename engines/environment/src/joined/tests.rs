@@ -48,3 +48,13 @@ fn joined_takes_a_newer_other_value_as_begun_when_it_was_observed() {
 
     assert_eq!(joined, vec![fact("git.branch", "feat", Some(20), 20)]);
 }
+
+#[test]
+fn joined_changes_nothing_for_a_fresh_fact_no_newer_than_the_saved_one() {
+    let saved = vec![fact("git.branch", "main", Some(5), 10)];
+    for (value, seconds) in [("main", 10), ("feat", 10), ("old", 3)] {
+        let joined = joined(saved.clone(), &[fact("git.branch", value, None, seconds)]);
+
+        assert_eq!(joined, saved, "{value} at {seconds}");
+    }
+}

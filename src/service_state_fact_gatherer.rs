@@ -2,9 +2,11 @@
 mod tests;
 
 use environment::{
-    CommandRunner, EnvironmentFact, EnvironmentMemory, FactIdentity, FactValue, Subject,
+    CommandRunner, EnvironmentFact, EnvironmentMemory, ExternalEnvironmentInspector, FactIdentity,
+    FactValue, Subject,
 };
-use fact_gatherers::FactGatherer;
+use environment_fact_mappers::service_process_fact_mapper::ServiceProcessEnvironmentFactMapper;
+use fact_gatherers::{EnvironmentInspectorFactGathererAdapter, FactGatherer};
 use std::error::Error;
 use std::time::SystemTime;
 
@@ -16,17 +18,52 @@ pub struct ServiceStateFactGatherer<'a> {
 
 impl FactGatherer for ServiceStateFactGatherer<'_> {
     fn gather(&self) -> (Vec<EnvironmentFact>, Vec<Box<dyn Error>>) {
-        (
-            vec![EnvironmentFact {
-                identity: FactIdentity {
-                    subject: Subject::Machine,
-                    key: "service.state".to_string(),
-                },
-                value: FactValue::Text("never_started".to_string()),
-                observed: (self.current_time)(),
-                since: None,
-            }],
-            vec![],
-        )
+        let process = FactIdentity {
+            subject: Subject::Machine,
+            key: "service.process".to_string(),
+        };
+        let Some((pid, started)) = self
+            .saved
+            .recall(&process)
+            .ok()
+            .flatten()
+            .and_then(pid_and_start)
+        else {
+            return (
+                vec![EnvironmentFact {
+                    identity: FactIdentity {
+                        subject: Subject::Machine,
+                        key: "service.state".to_string(),
+                    },
+                    value: FactValue::Text("never_started".to_string()),
+                    observed: (self.current_time)(),
+                    since: None,
+                }],
+                vec![],
+            );
+        };
+        let (client, mapper) =
+            ServiceProcessEnvironmentFactMapper::with_client(self.runner, pid, started);
+        let inspector = ExternalEnvironmentInspector {
+            client: &client,
+            mapper: &mapper,
+            current_time: self.current_time,
+        };
+        EnvironmentInspectorFactGathererAdapter {
+            inspector: &inspector,
+        }
+        .gather()
+    }
+}
+
+fn pid_and_start(fact: EnvironmentFact) -> Option<(u64, String)> {
+    let FactValue::Pieces(mut pieces) = fact.value else {
+        return None;
+    };
+    match (pieces.remove("pid"), pieces.remove("started")) {
+        (Some(FactValue::Number(pid)), Some(FactValue::Text(started))) => {
+            Some((pid as u64, started))
+        }
+        _ => None,
     }
 }

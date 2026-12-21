@@ -26,6 +26,7 @@ mod statusbar {
     pub mod colours;
     pub mod counts;
     pub mod meter;
+    pub mod pieces;
     #[cfg(test)]
     pub mod plain;
     pub mod provider;

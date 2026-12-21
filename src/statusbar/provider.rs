@@ -3,9 +3,10 @@ mod tests;
 
 use super::badge::{Badge, Field, badge, figure, label, meter_line, muted, secondary};
 use super::colours::{self, Colour, FIGURE};
+use super::pieces::number;
 use super::states::{is_stale, usage_mark};
 use crate::agent_view::age;
-use environment::{EnvironmentFact, FactValue, Subject, from_milliseconds};
+use environment::{EnvironmentFact, Subject, from_milliseconds};
 use std::time::SystemTime;
 
 const WINDOWS: [&str; 2] = ["5h", "7d"];
@@ -76,14 +77,4 @@ pub fn provider_badge(
         }
     }
     Some(badge(fields))
-}
-
-fn number(fact: &EnvironmentFact, piece: &str) -> Option<f64> {
-    match &fact.value {
-        FactValue::Pieces(pieces) => match pieces.get(piece)? {
-            FactValue::Number(number) => Some(*number),
-            _ => None,
-        },
-        _ => None,
-    }
 }

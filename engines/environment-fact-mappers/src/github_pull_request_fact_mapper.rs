@@ -48,15 +48,20 @@ impl EnvironmentFactMapper for GitHubPullRequestEnvironmentFactMapper {
     }
 
     fn map(&self, answer: &str, observed: SystemTime) -> Inspection {
-        let json: Value = serde_json::from_str(answer).unwrap_or_default();
-        if let Some(Value::Array(errors)) = json.get("errors") {
-            let messages: Vec<&str> = errors
-                .iter()
-                .filter_map(|error| error.get("message")?.as_str())
-                .collect();
-            return failed(FailureKind::Refused, &messages.join("; "));
+        let pages: Vec<Value> = serde_json::Deserializer::from_str(answer)
+            .into_iter()
+            .collect::<Result<_, _>>()
+            .unwrap_or_default();
+        for page in &pages {
+            if let Some(Value::Array(errors)) = page.get("errors") {
+                let messages: Vec<&str> = errors
+                    .iter()
+                    .filter_map(|error| error.get("message")?.as_str())
+                    .collect();
+                return failed(FailureKind::Refused, &messages.join("; "));
+            }
         }
-        read(&json, observed)
+        read(&pages, observed)
             .unwrap_or_else(|| failed(FailureKind::Unreadable, "unreadable answer"))
     }
 }
@@ -76,7 +81,7 @@ fn failed(kind: FailureKind, message: &str) -> Inspection {
     }
 }
 
-fn read(json: &Value, observed: SystemTime) -> Option<Inspection> {
+fn read(pages: &[Value], observed: SystemTime) -> Option<Inspection> {
     let mut inspection = Inspection::default();
     for (list, requested, named) in [
         ("mine", false, "of my open pull requests"),
@@ -86,15 +91,21 @@ fn read(json: &Value, observed: SystemTime) -> Option<Inspection> {
             "open pull requests where my review is requested",
         ),
     ] {
-        let search = json.pointer(&format!("/data/{list}"))?;
-        let nodes = search.get("nodes")?.as_array()?;
-        for node in nodes {
-            inspection
-                .facts
-                .extend(pull_request(node, requested, observed)?);
+        let (mut read, mut total) = (0, None);
+        for search in pages
+            .iter()
+            .filter_map(|page| page.pointer(&format!("/data/{list}")))
+        {
+            let nodes = search.get("nodes")?.as_array()?;
+            for node in nodes {
+                inspection
+                    .facts
+                    .extend(pull_request(node, requested, observed)?);
+            }
+            read += nodes.len() as u64;
+            total = Some(search.get("issueCount")?.as_u64()?);
         }
-        let total = search.get("issueCount")?.as_u64()?;
-        let read = nodes.len() as u64;
+        let total = total?;
         if read < total {
             inspection.failures.push(failure(
                 FailureKind::Lost,

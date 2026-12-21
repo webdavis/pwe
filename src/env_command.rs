@@ -40,7 +40,7 @@ impl Command for EnvCommand<'_> {
     fn run(&self, words: &[&str]) -> Option<Answer> {
         let list = match words {
             ["list", "--output", "json"] => self.list,
-            ["list", "--fetch-remote", "--output", "json"] => self.list_fetching_remote,
+            ["list", "--fetch-remote" | "-r", "--output", "json"] => self.list_fetching_remote,
             ["history", range @ ..] => return self.history(range),
             ["list"] => return Some(no_plain_listing("list")),
             _ => return None,

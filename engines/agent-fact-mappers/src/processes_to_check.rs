@@ -1,10 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::sessions;
-use crate::sessions::pid_and_start;
+use crate::sessions::{by_session, pid_and_start, session};
 use agent::needs_process_check;
-use environment::{EnvironmentFact, FactIdentity, FailureKind, InspectionFailure, Subject};
+use environment::{EnvironmentFact, FactIdentity, FailureKind, InspectionFailure};
 
 type ProcessToCheck = (FactIdentity, u64, String);
 
@@ -12,17 +11,16 @@ pub fn processes_to_check(
     facts: &[EnvironmentFact],
 ) -> (Vec<ProcessToCheck>, Vec<InspectionFailure>) {
     let (mut checked, mut unreadable) = (vec![], vec![]);
-    for session in sessions(facts).into_iter().filter(needs_process_check) {
-        let Some(reported) = facts.iter().find(|fact| {
-            fact.identity.key == "session.process"
-                && matches!(
-                    &fact.identity.subject,
-                    Subject::Session { harness, session: id }
-                        if *harness == session.harness && *id == session.session
-                )
-        }) else {
+    for ((harness, id), facts) in by_session(facts) {
+        let Some(reported) = facts
+            .iter()
+            .find(|fact| fact.identity.key == "session.process")
+        else {
             continue;
         };
+        if !session(harness, id, &facts).is_some_and(|session| needs_process_check(&session)) {
+            continue;
+        }
         match pid_and_start(&reported.value) {
             Some((pid, started)) => checked.push((
                 FactIdentity {
@@ -35,10 +33,7 @@ pub fn processes_to_check(
             None => unreadable.push(InspectionFailure {
                 identity: Some(reported.identity.clone()),
                 kind: FailureKind::Unreadable,
-                message: format!(
-                    "{} session {}: unreadable value",
-                    session.harness, session.session
-                ),
+                message: format!("{harness} session {id}: unreadable value"),
             }),
         }
     }

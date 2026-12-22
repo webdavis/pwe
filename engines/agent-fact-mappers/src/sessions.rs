@@ -8,6 +8,15 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 pub fn sessions(facts: &[EnvironmentFact]) -> Vec<Session> {
+    by_session(facts)
+        .into_iter()
+        .filter_map(|((harness, id), facts)| session(harness, id, &facts))
+        .collect()
+}
+
+pub(crate) fn by_session(
+    facts: &[EnvironmentFact],
+) -> BTreeMap<(&str, &str), Vec<&EnvironmentFact>> {
     let mut sessions: BTreeMap<(&str, &str), Vec<&EnvironmentFact>> = BTreeMap::new();
     for fact in facts {
         if let Subject::Session { harness, session } = &fact.identity.subject {
@@ -15,9 +24,6 @@ pub fn sessions(facts: &[EnvironmentFact]) -> Vec<Session> {
         }
     }
     sessions
-        .into_iter()
-        .filter_map(|((harness, id), facts)| session(harness, id, &facts))
-        .collect()
 }
 
 pub(crate) fn session(harness: &str, session: &str, facts: &[&EnvironmentFact]) -> Option<Session> {

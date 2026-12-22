@@ -161,3 +161,23 @@ fn a_wait_end_closes_no_open_wait_that_differs_in_its_call() {
         state(blocked("approval", "bash"), 30, 30)
     );
 }
+
+fn plan_review() -> Wait {
+    Wait {
+        reason: Some("plan_review".to_string()),
+        call: None,
+        tool: None,
+    }
+}
+
+#[test]
+fn a_wait_end_closes_every_open_wait_it_cannot_be_told_apart_from() {
+    assert_eq!(
+        said(&[
+            report(30, Reported::WaitStart(plan_review())),
+            report(40, Reported::WaitStart(plan_review())),
+            report(50, Reported::WaitEnd(plan_review())),
+        ]),
+        state(State::Working, 50, 50)
+    );
+}

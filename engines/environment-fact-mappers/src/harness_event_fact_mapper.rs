@@ -23,6 +23,8 @@ pub struct HarnessEventEnvironmentFactMapper {
     last_report: Cell<Option<SystemTime>>,
 }
 
+const AGENT_REPORT: &str = "agent.report";
+
 impl HarnessEventEnvironmentFactMapper {
     pub fn of_journal(file: impl AsRef<Path>) -> Result<Self, InspectionFailure> {
         let file = file.as_ref();
@@ -75,6 +77,10 @@ impl HarnessEventEnvironmentFactMapper {
 
     pub fn reports(subject: &Subject) -> bool {
         matches!(subject, Subject::Session { .. } | Subject::Account { .. })
+    }
+
+    pub fn is_agent_report(identity: &FactIdentity) -> bool {
+        identity.key == AGENT_REPORT
     }
 }
 

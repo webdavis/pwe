@@ -9,6 +9,7 @@ mod composition_root;
 mod env_command;
 mod fact_gatherer_refresh_warning_decorator;
 mod fact_gatherer_service_warning_decorator;
+mod fact_gatherer_with_session_reports_decorator;
 mod fact_gatherer_without_ended_sessions_decorator;
 mod failure_line;
 mod fallback_trigger_starter;

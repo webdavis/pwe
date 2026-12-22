@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Event, Unusable};
+use super::{AGENT_REPORT, Event, Unusable};
 use environment::{EnvironmentFact, FactValue};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -70,7 +70,7 @@ fn report(event: &Event) -> EnvironmentFact {
         event,
         ["event", "outcome", "error", "reason", "call", "tool"],
     );
-    event.fact("agent.report", numbered(event, pieces))
+    event.fact(AGENT_REPORT, numbered(event, pieces))
 }
 
 fn numbered(event: &Event, mut pieces: BTreeMap<String, FactValue>) -> FactValue {

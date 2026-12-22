@@ -1,6 +1,7 @@
 use super::FactGathererWithSessionReportsDecorator;
 use environment::{
-    EnvironmentFact, EnvironmentHistory, FactIdentity, FactValue, InspectionFailure, Subject,
+    EnvironmentFact, EnvironmentHistory, FactIdentity, FactValue, FailureKind, InspectionFailure,
+    Subject,
 };
 use fact_gatherers::FactGatherer;
 use std::cell::RefCell;
@@ -86,4 +87,36 @@ fn every_report_a_listed_session_saved_is_handed_on_after_the_gathered_facts() {
     assert_eq!(facts, [gathered.clone(), saved].concat());
     assert_eq!(failures.len(), 1);
     assert_eq!(history.asked.into_inner(), [gathered[1].identity.clone()]);
+}
+
+#[test]
+fn reports_that_cannot_be_read_are_a_failure_after_the_gathered_ones() {
+    let gathered = vec![about_session("agent.report", "second", 20)];
+    let gatherer = GathererStub {
+        facts: gathered.clone(),
+    };
+    let history = HistorySpy {
+        history: Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unavailable,
+            message: "saved facts: disk gone".to_string(),
+        }),
+        asked: RefCell::new(vec![]),
+    };
+
+    let (facts, failures) = FactGathererWithSessionReportsDecorator {
+        gatherer: &gatherer,
+        history: &history,
+        reports: &|identity| identity.key == "agent.report",
+    }
+    .gather();
+
+    assert_eq!(facts, gathered);
+    assert_eq!(
+        failures
+            .iter()
+            .map(|failure| failure.to_string())
+            .collect::<Vec<_>>(),
+        ["git.branch: not a repository", "saved facts: disk gone"]
+    );
 }

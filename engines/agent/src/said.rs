@@ -1,0 +1,19 @@
+#[cfg(test)]
+mod tests;
+
+use crate::{Report, Reported, Said, State};
+
+pub(crate) fn said(reports: &[Report]) -> Option<Said> {
+    let mut said = None;
+    for report in reports {
+        let state = match &report.event {
+            Reported::SessionStart => State::Idle,
+        };
+        said = Some(Said {
+            state,
+            at: report.at,
+            since: report.at,
+        });
+    }
+    said
+}

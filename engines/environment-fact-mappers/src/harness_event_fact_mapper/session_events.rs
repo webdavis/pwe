@@ -26,18 +26,7 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
             facts.extend(process(event));
             facts
         }
-        Some("tool_execution_start") => vec![tool_call(event, "running")],
-        Some("tool_execution_end") => {
-            let failed = event.json.get("failed").and_then(Value::as_bool);
-            vec![tool_call(
-                event,
-                if failed == Some(true) {
-                    "failed"
-                } else {
-                    "finished"
-                },
-            )]
-        }
+        Some("tool_execution_start" | "tool_execution_end") => vec![tool_call(event)],
         Some("agent_start") => vec![state(event, "working"), report(event)],
         Some("agent_end") => match event.text("outcome") {
             Some("error") => [state(event, "error"), report(event)]
@@ -77,15 +66,19 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
 }
 
 fn report(event: &Event) -> EnvironmentFact {
-    let mut pieces = named(
+    let pieces = named(
         event,
         ["event", "outcome", "error", "reason", "call", "tool"],
     );
+    event.fact("agent.report", numbered(event, pieces))
+}
+
+fn numbered(event: &Event, mut pieces: BTreeMap<String, FactValue>) -> FactValue {
     pieces.insert(
         "report".to_string(),
         FactValue::Number(event.sequence as f64),
     );
-    event.fact("agent.report", FactValue::Pieces(pieces))
+    FactValue::Pieces(pieces)
 }
 
 fn process(event: &Event) -> Option<EnvironmentFact> {
@@ -105,10 +98,12 @@ pub fn state(event: &Event, state: &str) -> EnvironmentFact {
     event.fact("agent.state", FactValue::Text(state.to_string()))
 }
 
-fn tool_call(event: &Event, state: &str) -> EnvironmentFact {
-    let mut pieces = named(event, ["call", "tool", "command"]);
-    pieces.insert("state".to_string(), FactValue::Text(state.to_string()));
-    event.fact("agent.tool_call", FactValue::Pieces(pieces))
+fn tool_call(event: &Event) -> EnvironmentFact {
+    let mut pieces = named(event, ["event", "call", "tool", "command"]);
+    if let Some(failed) = event.json.get("failed").and_then(Value::as_bool) {
+        pieces.insert("failed".to_string(), FactValue::Text(failed.to_string()));
+    }
+    event.fact("agent.tool_call", numbered(event, pieces))
 }
 
 pub fn wait(event: &Event) -> EnvironmentFact {

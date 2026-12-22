@@ -211,8 +211,21 @@ fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at
     );
 }
 
+fn tool_call(number: u64, named: &[(&str, &str)], at_ms: u64) -> EnvironmentFact {
+    EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "agent.tool_call".to_string(),
+        },
+        ..report(number, named, at_ms)
+    }
+}
+
 #[test]
-fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
+fn a_tool_calls_start_and_end_are_saved_as_reported_with_their_numbers() {
     let lines = line(
         1,
         6_000,
@@ -238,33 +251,43 @@ fn a_tool_call_is_running_from_its_start_and_finished_or_failed_at_its_end() {
     assert_eq!(
         map(&lines),
         Ok(vec![
-            fact(
-                "01a2",
-                "agent.tool_call",
-                pieces(&[
+            tool_call(
+                1,
+                &[
+                    ("event", "tool_execution_start"),
                     ("call", "toolu_1"),
-                    ("command", "git status"),
-                    ("state", "running"),
                     ("tool", "bash"),
-                ]),
+                    ("command", "git status"),
+                ],
                 6_000
             ),
-            fact(
-                "01a2",
-                "agent.tool_call",
-                pieces(&[("call", "toolu_1"), ("state", "finished"), ("tool", "bash")]),
+            tool_call(
+                2,
+                &[
+                    ("event", "tool_execution_end"),
+                    ("call", "toolu_1"),
+                    ("tool", "bash"),
+                    ("failed", "false"),
+                ],
                 6_500
             ),
-            fact(
-                "01a2",
-                "agent.tool_call",
-                pieces(&[("call", "toolu_2"), ("state", "running"), ("tool", "read")]),
+            tool_call(
+                3,
+                &[
+                    ("event", "tool_execution_start"),
+                    ("call", "toolu_2"),
+                    ("tool", "read"),
+                ],
                 6_600
             ),
-            fact(
-                "01a2",
-                "agent.tool_call",
-                pieces(&[("call", "toolu_2"), ("state", "failed"), ("tool", "read")]),
+            tool_call(
+                4,
+                &[
+                    ("event", "tool_execution_end"),
+                    ("call", "toolu_2"),
+                    ("tool", "read"),
+                    ("failed", "true"),
+                ],
                 6_700
             ),
         ])

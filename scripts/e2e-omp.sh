@@ -39,10 +39,10 @@ jq -e '.failures == []' <<<"$listed" >/dev/null || fail "pwe env list reported f
 jq -e '[.facts[] | select(.subject.type == "session" and .key == "session.state" and .value == "ended")] | length == 1' \
   <<<"$listed" >/dev/null || fail "no session listed as ended: $listed"
 
-jq -e '[.history[] | select(.key == "agent.tool_call" and .value.command == "git status" and .value.state == "running")] | length >= 1' \
+jq -e '[.history[] | select(.key == "agent.tool_call" and .value.command == "git status" and .value.event == "tool_execution_start")] | length >= 1' \
   <<<"$history" >/dev/null || fail "the history has no running git status: $history"
 
-jq -e '[.history[] | select(.key == "agent.tool_call" and .value.state == "finished")] | length >= 1' \
+jq -e '[.history[] | select(.key == "agent.tool_call" and .value.event == "tool_execution_end" and .value.failed != "true")] | length >= 1' \
   <<<"$history" >/dev/null || fail "the history has no finished tool call: $history"
 
 jq -e '[.history[] | select(.key == "agent.state") | .value] | index("working") != null' \

@@ -12,6 +12,7 @@ pub enum Reported {
     AgentStart,
     AgentEnd { outcome: Outcome },
     WaitStart(Wait),
+    WaitEnd(Wait),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

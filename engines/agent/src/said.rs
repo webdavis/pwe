@@ -14,6 +14,10 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
             Reported::AgentStart => ran = Some(State::Working),
             Reported::AgentEnd { outcome } => ran = Some(ended(outcome)),
             Reported::WaitStart(wait) => open.push(wait),
+            Reported::WaitEnd(ended) => {
+                open.retain(|wait| *wait != ended);
+                ran = Some(State::Working);
+            }
         }
         let Some(state) = open.last().map(|wait| blocked(wait)).or(ran.clone()) else {
             continue;

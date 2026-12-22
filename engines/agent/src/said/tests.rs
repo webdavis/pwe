@@ -125,3 +125,15 @@ fn an_agent_with_waits_open_is_blocked_on_the_last_one_opened_since_the_first() 
         state(blocked("question", "ask"), 40, 30)
     );
 }
+
+#[test]
+fn an_agent_is_working_since_its_last_open_wait_ended() {
+    assert_eq!(
+        said(&[
+            report(10, Reported::SessionStart),
+            report(30, Reported::WaitStart(wait("approval", "toolu_1", "bash"))),
+            report(40, Reported::WaitEnd(wait("approval", "toolu_1", "bash"))),
+        ]),
+        state(State::Working, 40, 40)
+    );
+}

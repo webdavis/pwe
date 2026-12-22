@@ -5,6 +5,7 @@ use crate::{
 };
 use rusqlite::Connection;
 use std::cell::{OnceCell, RefCell};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 fn make_sut() -> SQLiteFactStore {
@@ -332,6 +333,19 @@ fn a_store_whose_folder_cannot_be_made_is_unavailable_and_says_why() {
         Err(SourceFailure {
             kind: FailureKind::Unavailable,
             message: format!("saved facts: {why}"),
+        })
+    );
+}
+
+#[test]
+fn a_store_at_a_path_with_no_folder_above_it_is_unavailable_with_what_the_database_said() {
+    let retrieved = SQLiteFactStore::at(Some(PathBuf::from("/"))).retrieve();
+
+    assert_eq!(
+        retrieved,
+        Err(SourceFailure {
+            kind: FailureKind::Unavailable,
+            message: "saved facts: unable to open database file: /".to_string(),
         })
     );
 }

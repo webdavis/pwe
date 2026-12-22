@@ -143,7 +143,7 @@ fn number_piece(fact: &EnvironmentFact, name: &str) -> Option<u64> {
 }
 
 fn find<'a>(facts: &[&'a EnvironmentFact], key: &str) -> Option<&'a EnvironmentFact> {
-    facts.iter().find(|fact| fact.identity.key == key).copied()
+    facts.iter().rfind(|fact| fact.identity.key == key).copied()
 }
 
 fn text(fact: &EnvironmentFact) -> Option<&str> {

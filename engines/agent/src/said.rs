@@ -7,22 +7,32 @@ use std::mem::discriminant;
 pub(crate) fn said(reports: &[Report]) -> Option<Said> {
     let mut said: Option<Said> = None;
     let mut ran = None;
+    let mut waiting = false;
     let mut open: Vec<&Wait> = vec![];
     for report in reports {
         match &report.event {
-            Reported::SessionStart => ran = Some(State::Idle),
-            Reported::AgentStart => ran = Some(State::Working),
+            Reported::SessionStart => (ran, waiting) = (Some(State::Idle), false),
+            Reported::AgentStart => (ran, waiting) = (Some(State::Working), false),
             Reported::AgentEnd { outcome } => {
                 open.clear();
-                ran = Some(ended(outcome));
+                (ran, waiting) = (Some(ended(outcome)), false);
             }
-            Reported::WaitStart(wait) => open.push(wait),
+            Reported::WaitStart(wait) => {
+                open.push(wait);
+                waiting = true;
+            }
             Reported::WaitEnd(ended) => {
                 open.retain(|wait| *wait != ended);
-                ran = Some(State::Working);
+                if open.is_empty() {
+                    (ran, waiting) = (Some(State::Working), false);
+                }
             }
         }
-        let Some(state) = open.last().map(|wait| blocked(wait)).or(ran.clone()) else {
+        let shown = match open.last() {
+            Some(wait) if waiting => Some(blocked(wait)),
+            _ => ran.clone(),
+        };
+        let Some(state) = shown else {
             continue;
         };
         let state = match (state, &said) {

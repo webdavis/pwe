@@ -217,3 +217,14 @@ fn an_error_that_gives_no_error_after_an_error_keeps_the_error_given() {
         )
     );
 }
+
+#[test]
+fn an_agent_that_starts_again_with_a_wait_still_open_is_working() {
+    assert_eq!(
+        said(&[
+            report(30, Reported::WaitStart(wait("approval", "toolu_1", "bash"))),
+            report(40, Reported::AgentStart),
+        ]),
+        state(State::Working, 40, 40)
+    );
+}

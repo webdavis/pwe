@@ -83,6 +83,20 @@ impl EnvironmentHistory for LocalEnvironmentInspector<'_> {
                 message: failure.message,
             })
     }
+
+    fn inspect_history(
+        &self,
+        identity: &FactIdentity,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        self.store
+            .retrieve_history(identity)
+            .map(|saved| saved.into_iter().map(held).collect())
+            .map_err(|failure| InspectionFailure {
+                identity: None,
+                kind: failure.kind,
+                message: failure.message,
+            })
+    }
 }
 
 impl EnvironmentMemory for LocalEnvironmentInspector<'_> {

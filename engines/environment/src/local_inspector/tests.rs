@@ -629,3 +629,23 @@ fn recall_fails_with_what_kept_its_store_from_being_read() {
         })
     );
 }
+
+#[test]
+fn inspect_history_returns_every_value_one_fact_held_with_when_each_began() {
+    let store = StoreStub {
+        saved: Ok(vec![
+            held("main", 2, 5),
+            saved("git.head", 5),
+            held("feat", 6, 6),
+        ]),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.inspect_history(&branch()),
+        Ok(vec![
+            held_since(at(2), observed("main", 5)),
+            held_since(at(6), observed("feat", 6))
+        ])
+    );
+}

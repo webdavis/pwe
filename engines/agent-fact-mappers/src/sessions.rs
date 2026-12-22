@@ -15,15 +15,12 @@ pub fn sessions(facts: &[EnvironmentFact]) -> Vec<Session> {
         }
     }
     sessions
-        .into_values()
-        .filter_map(|facts| session(&facts))
+        .into_iter()
+        .filter_map(|((harness, id), facts)| session(harness, id, &facts))
         .collect()
 }
 
-pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
-    let Subject::Session { harness, session } = &facts.first()?.identity.subject else {
-        return None;
-    };
+pub(crate) fn session(harness: &str, session: &str, facts: &[&EnvironmentFact]) -> Option<Session> {
     let state = find(facts, "session.state")?;
     let ended = text(state)? == "ended";
     let heard = facts

@@ -66,10 +66,10 @@ fn the_facts_of_a_session_that_reported_its_end_are_left_out() {
     );
     let kept = without_ended_sessions(vec![
         said("01a2", "session.state", "ended", at(20)),
-        said("01a2", "agent.state", "done", at(15)),
+        said("01a2", "agent.folder", "/work", at(15)),
         said("01b7", "session.state", "live", at(10)),
         process("01b7", at(10)),
-        said("01b7", "agent.state", "idle", at(10)),
+        said("01b7", "agent.folder", "/work", at(10)),
         branch.clone(),
     ]);
 
@@ -82,7 +82,7 @@ fn the_facts_of_a_session_whose_process_is_gone_are_left_out() {
     let kept = without_ended_sessions(vec![
         said("01a2", "session.state", "live", at(10)),
         process("01a2", at(10)),
-        said("01a2", "agent.state", "working", at(15)),
+        said("01a2", "agent.folder", "/work", at(15)),
         said("01a2", "session.process_state", "gone", at(20)),
     ]);
 
@@ -93,7 +93,7 @@ fn the_facts_of_a_session_whose_process_is_gone_are_left_out() {
 fn the_facts_of_a_session_whose_state_is_unknown_are_kept() {
     let facts = vec![
         said("01a2", "session.state", "live", at(10)),
-        said("01a2", "agent.state", "working", at(15)),
+        said("01a2", "agent.folder", "/work", at(15)),
     ];
 
     assert_eq!(without_ended_sessions(facts.clone()), facts);

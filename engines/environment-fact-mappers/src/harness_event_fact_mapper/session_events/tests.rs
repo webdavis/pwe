@@ -32,15 +32,6 @@ fn fact(session: &str, key: &str, value: FactValue, at_ms: u64) -> EnvironmentFa
     }
 }
 
-fn pieces(named: &[(&str, &str)]) -> FactValue {
-    FactValue::Pieces(
-        named
-            .iter()
-            .map(|(name, piece)| (name.to_string(), text(piece)))
-            .collect::<BTreeMap<_, _>>(),
-    )
-}
-
 fn text(value: &str) -> FactValue {
     FactValue::Text(value.to_string())
 }
@@ -133,7 +124,7 @@ fn each_report_on_an_agents_state_is_saved_as_it_came_with_its_number() {
 }
 
 #[test]
-fn a_session_that_started_is_live_with_an_idle_agent_in_its_folder_when_the_harness_saw_it() {
+fn a_session_that_started_is_live_in_its_folder_when_the_harness_saw_it() {
     let inspection = map(&line(
         1,
         5_000,
@@ -145,7 +136,6 @@ fn a_session_that_started_is_live_with_an_idle_agent_in_its_folder_when_the_harn
         inspection,
         Ok(vec![
             fact("01a2", "session.state", text("live"), 5_000),
-            fact("01a2", "agent.state", text("idle"), 5_000),
             report(1, &[("event", "session_start")], 5_000),
             fact("01a2", "agent.folder", text("/work"), 5_000),
         ])
@@ -162,7 +152,7 @@ fn a_subagent_that_started_carries_its_name_and_the_session_that_started_it() {
     ));
 
     assert_eq!(
-        inspection.unwrap()[4..],
+        inspection.unwrap()[3..],
         [
             fact("01b7", "agent.name", text("EnvFixes"), 5_000),
             fact("01b7", "agent.parent", text("01a2"), 5_000),
@@ -180,7 +170,7 @@ fn a_session_that_started_saves_the_process_its_harness_runs_in() {
     ));
 
     assert_eq!(
-        inspection.unwrap()[4..],
+        inspection.unwrap()[3..],
         [fact(
             "01a2",
             "session.process",
@@ -194,7 +184,7 @@ fn a_session_that_started_saves_the_process_its_harness_runs_in() {
 }
 
 #[test]
-fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at_shutdown() {
+fn a_session_ended_at_its_shutdown() {
     let lines = line(1, 6_000, "01a2", r#""event":"agent_start""#)
         + &line(2, 7_000, "01a2", r#""event":"agent_end","outcome":"done""#)
         + &line(3, 8_000, "01a2", r#""event":"session_shutdown""#);
@@ -202,9 +192,7 @@ fn an_agent_is_working_while_it_runs_done_when_it_stops_and_its_session_ended_at
     assert_eq!(
         map(&lines),
         Ok(vec![
-            fact("01a2", "agent.state", text("working"), 6_000),
             report(1, &[("event", "agent_start")], 6_000),
-            fact("01a2", "agent.state", text("done"), 7_000),
             report(2, &[("event", "agent_end"), ("outcome", "done")], 7_000),
             fact("01a2", "session.state", text("ended"), 8_000),
         ])
@@ -305,137 +293,6 @@ fn the_saved_example_events_map_to_the_saved_example_facts() {
 }
 
 #[test]
-fn an_agent_waiting_on_the_user_is_blocked_on_what_it_waits_for_from_when_the_wait_began() {
-    let lines = line(
-        1,
-        6_000,
-        "01a2",
-        r#""event":"user_wait_start","reason":"approval","call":"toolu_2","tool":"bash""#,
-    ) + &line(
-        2,
-        6_100,
-        "01a2",
-        r#""event":"user_wait_start","reason":"plan_review""#,
-    );
-
-    assert_eq!(
-        map(&lines),
-        Ok(vec![
-            fact("01a2", "agent.state", text("blocked"), 6_000),
-            report(
-                1,
-                &[
-                    ("event", "user_wait_start"),
-                    ("reason", "approval"),
-                    ("call", "toolu_2"),
-                    ("tool", "bash"),
-                ],
-                6_000
-            ),
-            fact(
-                "01a2",
-                "agent.wait",
-                pieces(&[
-                    ("call", "toolu_2"),
-                    ("reason", "approval"),
-                    ("tool", "bash")
-                ]),
-                6_000
-            ),
-            fact("01a2", "agent.state", text("blocked"), 6_100),
-            report(
-                2,
-                &[("event", "user_wait_start"), ("reason", "plan_review")],
-                6_100
-            ),
-            fact(
-                "01a2",
-                "agent.wait",
-                pieces(&[("reason", "plan_review")]),
-                6_100
-            ),
-        ])
-    );
-}
-
-#[test]
-fn an_agent_is_working_again_when_its_wait_on_the_user_ends() {
-    let lines = line(
-        1,
-        6_000,
-        "01a2",
-        r#""event":"user_wait_start","reason":"question","call":"toolu_3","tool":"ask""#,
-    ) + &line(
-        2,
-        6_500,
-        "01a2",
-        r#""event":"user_wait_end","reason":"question","call":"toolu_3","tool":"ask""#,
-    );
-
-    assert_eq!(
-        map(&lines).unwrap()[3..],
-        [
-            report(
-                2,
-                &[
-                    ("event", "user_wait_end"),
-                    ("reason", "question"),
-                    ("call", "toolu_3"),
-                    ("tool", "ask"),
-                ],
-                6_500
-            ),
-            fact("01a2", "agent.state", text("working"), 6_500)
-        ]
-    );
-}
-
-#[test]
-fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
-    let inspection = map(&line(
-        1,
-        7_000,
-        "01a2",
-        r#""event":"agent_end","outcome":"error","error":"529 overloaded""#,
-    ));
-
-    assert_eq!(
-        inspection,
-        Ok(vec![
-            fact("01a2", "agent.state", text("error"), 7_000),
-            report(
-                1,
-                &[
-                    ("event", "agent_end"),
-                    ("outcome", "error"),
-                    ("error", "529 overloaded"),
-                ],
-                7_000
-            ),
-            fact("01a2", "agent.error", text("529 overloaded"), 7_000),
-        ])
-    );
-}
-
-#[test]
-fn an_agent_whose_run_was_aborted_is_idle() {
-    let inspection = map(&line(
-        1,
-        7_000,
-        "01a2",
-        r#""event":"agent_end","outcome":"aborted""#,
-    ));
-
-    assert_eq!(
-        inspection,
-        Ok(vec![
-            fact("01a2", "agent.state", text("idle"), 7_000),
-            report(1, &[("event", "agent_end"), ("outcome", "aborted")], 7_000),
-        ])
-    );
-}
-
-#[test]
 fn an_agent_end_without_an_outcome_it_knows_is_an_unusable_report_naming_its_outcome() {
     let lines = line(1, 7_000, "01a2", r#""event":"agent_end""#)
         + &line(
@@ -461,5 +318,47 @@ fn an_agent_end_without_an_outcome_it_knows_is_an_unusable_report_naming_its_out
                 7_100
             ),
         ])
+    );
+}
+
+#[test]
+fn no_state_pwe_could_work_out_from_the_reports_is_saved() {
+    let lines = line(1, 5_000, "01a2", r#""event":"session_start""#)
+        + &line(2, 6_000, "01a2", r#""event":"agent_start""#)
+        + &line(
+            3,
+            6_100,
+            "01a2",
+            r#""event":"user_wait_start","reason":"approval","call":"toolu_2","tool":"bash""#,
+        )
+        + &line(
+            4,
+            6_200,
+            "01a2",
+            r#""event":"user_wait_end","reason":"approval","call":"toolu_2","tool":"bash""#,
+        )
+        + &line(
+            5,
+            7_000,
+            "01a2",
+            r#""event":"agent_end","outcome":"error","error":"529 overloaded""#,
+        );
+
+    let keys: Vec<String> = map(&lines)
+        .unwrap()
+        .into_iter()
+        .map(|fact| fact.identity.key)
+        .collect();
+
+    assert_eq!(
+        keys,
+        [
+            "session.state",
+            "agent.report",
+            "agent.report",
+            "agent.report",
+            "agent.report",
+            "agent.report"
+        ]
     );
 }

@@ -11,7 +11,6 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
         Some("session_start") => {
             let mut facts = vec![
                 event.fact("session.state", FactValue::Text("live".to_string())),
-                state(event, "idle"),
                 report(event),
             ];
             for (key, name) in [
@@ -27,18 +26,9 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
             facts
         }
         Some("tool_execution_start" | "tool_execution_end") => vec![tool_call(event)],
-        Some("agent_start") => vec![state(event, "working"), report(event)],
+        Some("agent_start") => vec![report(event)],
         Some("agent_end") => match event.text("outcome") {
-            Some("error") => [state(event, "error"), report(event)]
-                .into_iter()
-                .chain(
-                    event
-                        .text("error")
-                        .map(|error| event.fact("agent.error", FactValue::Text(error.to_string()))),
-                )
-                .collect(),
-            Some("aborted") => vec![state(event, "idle"), report(event)],
-            Some("done") => vec![state(event, "done"), report(event)],
+            Some("error" | "aborted" | "done") => vec![report(event)],
             other => {
                 return Err(Unusable {
                     kind: "unknown_outcome",
@@ -50,8 +40,7 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
                 });
             }
         },
-        Some("user_wait_start") => vec![state(event, "blocked"), report(event), wait(event)],
-        Some("user_wait_end") => vec![report(event)],
+        Some("user_wait_start" | "user_wait_end") => vec![report(event)],
         Some("session_shutdown") => {
             vec![event.fact("session.state", FactValue::Text("ended".to_string()))]
         }
@@ -94,23 +83,12 @@ fn process(event: &Event) -> Option<EnvironmentFact> {
     ))
 }
 
-pub fn state(event: &Event, state: &str) -> EnvironmentFact {
-    event.fact("agent.state", FactValue::Text(state.to_string()))
-}
-
 fn tool_call(event: &Event) -> EnvironmentFact {
     let mut pieces = named(event, ["event", "call", "tool", "command"]);
     if let Some(failed) = event.json.get("failed").and_then(Value::as_bool) {
         pieces.insert("failed".to_string(), FactValue::Text(failed.to_string()));
     }
     event.fact("agent.tool_call", numbered(event, pieces))
-}
-
-pub fn wait(event: &Event) -> EnvironmentFact {
-    event.fact(
-        "agent.wait",
-        FactValue::Pieces(named(event, ["reason", "call", "tool"])),
-    )
 }
 
 fn named<const N: usize>(event: &Event, names: [&str; N]) -> BTreeMap<String, FactValue> {

@@ -649,3 +649,23 @@ fn inspect_history_returns_every_value_one_fact_held_with_when_each_began() {
         ])
     );
 }
+
+#[test]
+fn inspect_history_fails_with_what_kept_its_store_from_being_read() {
+    let store = StoreStub {
+        saved: Err(SourceFailure {
+            kind: FailureKind::Unreadable,
+            message: "saved facts: disk gone".to_string(),
+        }),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.inspect_history(&branch()),
+        Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unreadable,
+            message: "saved facts: disk gone".to_string(),
+        })
+    );
+}

@@ -12,9 +12,11 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
         detail: "unreadable usage report".to_string(),
         about_usage: true,
     };
+    let provider = event.text("provider").ok_or_else(unreadable)?;
+    let account = event.text("account").ok_or_else(unreadable)?;
     let subject = Subject::Account {
-        provider: event.text("provider").ok_or_else(unreadable)?.to_string(),
-        account: event.text("account").ok_or_else(unreadable)?.to_string(),
+        provider: provider.to_string(),
+        account: account.to_string(),
     };
     let about = |key: String, value: FactValue| EnvironmentFact {
         identity: FactIdentity {
@@ -27,14 +29,14 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
     };
     let mut facts = vec![];
     if event.json.get("in_use").and_then(Value::as_bool) == Some(true) {
-        let Subject::Account { provider, account } = &subject else {
-            return Err(unreadable());
-        };
         facts.push(event.fact(
             "agent.account",
             FactValue::Pieces(BTreeMap::from([
-                ("provider".to_string(), FactValue::Text(provider.clone())),
-                ("account".to_string(), FactValue::Text(account.clone())),
+                (
+                    "provider".to_string(),
+                    FactValue::Text(provider.to_string()),
+                ),
+                ("account".to_string(), FactValue::Text(account.to_string())),
             ])),
         ));
     }

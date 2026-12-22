@@ -378,7 +378,7 @@ fn journal_bookkeeping_read_again_by_the_clock_is_not_hearing_from_the_session()
     let agents = listed(vec![
         saved("01a2", "session.state", "live", ago(60)),
         reported_process("01a2", ago(60)),
-        observed_at(saved("01a2", "journal.read_position", "", ago(60)), ago(1)),
+        observed_at(saved("01a2", "journal.reports_read", "", ago(60)), ago(1)),
     ]);
     assert_eq!(
         (agents[0].state.clone(), agents[0].since),

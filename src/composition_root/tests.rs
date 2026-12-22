@@ -1356,7 +1356,7 @@ fn service_run_saves_whether_each_journal_could_be_read_and_where_reading_stoppe
     );
     assert!(
         listed.contains(&format!(
-            r#""session":"01b7"}},"key":"journal.read_position","value":{{"bytes":{},"report":1}}"#,
+            r#""session":"01b7"}},"key":"journal.reports_read","value":{{"bytes":{},"report":1}}"#,
             started.len()
         )),
         "{listed}"

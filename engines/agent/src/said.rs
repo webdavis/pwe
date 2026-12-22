@@ -5,7 +5,7 @@ use crate::{Outcome, Report, Reported, Said, State, Wait};
 use std::mem::discriminant;
 
 pub(crate) fn said(reports: &[Report]) -> Option<Said> {
-    let mut said = None;
+    let mut said: Option<Said> = None;
     let mut ran = None;
     let mut open: Vec<&Wait> = vec![];
     for report in reports {
@@ -22,19 +22,19 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
         let Some(state) = open.last().map(|wait| blocked(wait)).or(ran.clone()) else {
             continue;
         };
+        let at = match (&report.event, &said) {
+            (Reported::WaitEnd(_), Some(before)) if !open.is_empty() => before.at,
+            _ => report.at,
+        };
         let since = match &said {
             Some(Said {
                 state: before,
                 since,
                 ..
             }) if discriminant(before) == discriminant(&state) => *since,
-            _ => report.at,
+            _ => at,
         };
-        said = Some(Said {
-            state,
-            at: report.at,
-            since,
-        });
+        said = Some(Said { state, at, since });
     }
     said
 }

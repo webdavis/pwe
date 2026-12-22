@@ -137,3 +137,16 @@ fn an_agent_is_working_since_its_last_open_wait_ended() {
         state(State::Working, 40, 40)
     );
 }
+
+#[test]
+fn a_wait_that_ends_while_another_stays_open_shows_the_other_without_saying_the_state_again() {
+    assert_eq!(
+        said(&[
+            report(20, Reported::AgentStart),
+            report(30, Reported::WaitStart(wait("approval", "toolu_1", "bash"))),
+            report(40, Reported::WaitStart(wait("question", "toolu_2", "ask"))),
+            report(50, Reported::WaitEnd(wait("question", "toolu_2", "ask"))),
+        ]),
+        state(blocked("approval", "bash"), 40, 30)
+    );
+}

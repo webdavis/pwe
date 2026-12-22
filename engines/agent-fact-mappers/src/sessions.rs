@@ -24,7 +24,8 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
     let Subject::Session { harness, session } = &facts.first()?.identity.subject else {
         return None;
     };
-    let ended = text_of(facts, "session.state")? == "ended";
+    let state = find(facts, "session.state")?;
+    let ended = text(state)? == "ended";
     let heard = facts
         .iter()
         .filter(|fact| {
@@ -32,7 +33,7 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
                 && fact.identity.key != "session.process_state"
         })
         .map(|fact| fact.observed)
-        .max()?;
+        .fold(state.observed, SystemTime::max);
     let mut missed = vec![];
     let mut reported: Vec<&EnvironmentFact> = facts
         .iter()

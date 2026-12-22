@@ -54,3 +54,14 @@ fn an_agent_that_ended_done_is_done_since_it_ended() {
         state(State::Done, 30, 30)
     );
 }
+
+#[test]
+fn an_agent_whose_run_was_aborted_is_idle_since_it_ended() {
+    assert_eq!(
+        said(&[
+            report(20, Reported::AgentStart),
+            report(30, ended(Outcome::Aborted))
+        ]),
+        state(State::Idle, 30, 30)
+    );
+}

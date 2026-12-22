@@ -16,4 +16,5 @@ pub enum Reported {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Done,
+    Aborted,
 }

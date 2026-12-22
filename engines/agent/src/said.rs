@@ -15,6 +15,11 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
             Reported::AgentEnd {
                 outcome: Outcome::Aborted,
             } => State::Idle,
+            Reported::AgentEnd {
+                outcome: Outcome::Error { message },
+            } => State::Error {
+                message: message.clone(),
+            },
         };
         said = Some(Said {
             state,

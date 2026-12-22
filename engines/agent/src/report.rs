@@ -17,4 +17,5 @@ pub enum Reported {
 pub enum Outcome {
     Done,
     Aborted,
+    Error { message: Option<String> },
 }

@@ -8,6 +8,7 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
     for report in reports {
         let state = match &report.event {
             Reported::SessionStart => State::Idle,
+            Reported::AgentStart => State::Working,
         };
         said = Some(Said {
             state,

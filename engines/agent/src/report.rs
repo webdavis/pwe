@@ -9,4 +9,5 @@ pub struct Report {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reported {
     SessionStart,
+    AgentStart,
 }

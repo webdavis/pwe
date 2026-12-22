@@ -28,3 +28,14 @@ fn a_session_that_only_started_is_idle_since_it_started() {
         state(State::Idle, 10, 10)
     );
 }
+
+#[test]
+fn an_agent_that_started_is_working_since_it_started() {
+    assert_eq!(
+        said(&[
+            report(10, Reported::SessionStart),
+            report(20, Reported::AgentStart)
+        ]),
+        state(State::Working, 20, 20)
+    );
+}

@@ -167,3 +167,11 @@ fn a_state_said_before_the_session_began_is_told_from_when_it_began() {
 
     assert_eq!(story(&facts, "01a2"), [entry(State::Working, at(10))]);
 }
+
+#[test]
+fn a_session_nothing_was_told_about_has_no_story() {
+    let mut facts = started(at(10));
+    facts.push(reported(2, "agent_start", at(10)));
+
+    assert_eq!(story(&facts, "01b7"), []);
+}

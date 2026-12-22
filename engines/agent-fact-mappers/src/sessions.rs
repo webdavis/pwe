@@ -146,13 +146,7 @@ fn text_of<'a>(facts: &[&'a EnvironmentFact], key: &str) -> Option<&'a str> {
 }
 
 fn piece_of(facts: &[&EnvironmentFact], key: &str, name: &str) -> Option<String> {
-    match &find(facts, key)?.value {
-        FactValue::Pieces(pieces) => match pieces.get(name)? {
-            FactValue::Text(text) => Some(text.clone()),
-            _ => None,
-        },
-        _ => None,
-    }
+    text_piece(find(facts, key)?, name)
 }
 
 fn number_piece(fact: &EnvironmentFact, name: &str) -> Option<u64> {

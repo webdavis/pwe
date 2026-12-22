@@ -12,7 +12,10 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
         match &report.event {
             Reported::SessionStart => ran = Some(State::Idle),
             Reported::AgentStart => ran = Some(State::Working),
-            Reported::AgentEnd { outcome } => ran = Some(ended(outcome)),
+            Reported::AgentEnd { outcome } => {
+                open.clear();
+                ran = Some(ended(outcome));
+            }
             Reported::WaitStart(wait) => open.push(wait),
             Reported::WaitEnd(ended) => {
                 open.retain(|wait| *wait != ended);

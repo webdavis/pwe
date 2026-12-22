@@ -181,3 +181,15 @@ fn a_wait_end_closes_every_open_wait_it_cannot_be_told_apart_from() {
         state(State::Working, 50, 50)
     );
 }
+
+#[test]
+fn a_wait_left_open_when_the_agent_ended_does_not_keep_its_next_run_blocked() {
+    assert_eq!(
+        said(&[
+            report(30, Reported::WaitStart(wait("approval", "toolu_1", "bash"))),
+            report(40, ended(Outcome::Aborted)),
+            report(50, Reported::AgentStart),
+        ]),
+        state(State::Working, 50, 50)
+    );
+}

@@ -556,3 +556,26 @@ fn a_report_that_is_not_in_pieces_is_a_state_pwe_does_not_know() {
         })
     );
 }
+
+#[test]
+fn an_agent_end_with_an_outcome_pwe_does_not_know_is_a_state_pwe_does_not_know() {
+    let agents = listed(vec![
+        saved("01a2", "session.state", "live", ago(60)),
+        reported_process("01a2", ago(60)),
+        started("01a2", ago(30)),
+        said(
+            "01a2",
+            &[("event", "agent_end"), ("outcome", "paused")],
+            ago(10),
+        ),
+    ]);
+    assert_eq!(
+        (agents[0].state.clone(), agents[0].since),
+        (
+            unknown(UnknownReason::StateNotKnown {
+                word: "agent_end".to_string()
+            }),
+            ago(10)
+        )
+    );
+}

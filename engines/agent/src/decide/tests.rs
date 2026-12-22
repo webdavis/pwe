@@ -1,5 +1,5 @@
-use super::{CutOff, Missed, Process, Said, Session, decide};
-use crate::{State, UnknownReason};
+use super::{CutOff, Missed, Process, Session, decide};
+use crate::{Report, Reported, State, UnknownReason};
 use std::time::{Duration, SystemTime};
 
 fn at(seconds: u64) -> SystemTime {
@@ -14,7 +14,7 @@ fn session() -> Session {
         name: None,
         parent: None,
         ended: false,
-        said: None,
+        reports: vec![],
         missed: vec![],
         cut_off: None,
         heard: at(100),
@@ -22,18 +22,19 @@ fn session() -> Session {
     }
 }
 
-fn said(state: State, at_seconds: u64, since_seconds: u64) -> Option<Said> {
-    Some(Said {
-        state,
-        at: at(at_seconds),
-        since: at(since_seconds),
-    })
+fn working_from_80_and_said_again_at_90() -> Vec<Report> {
+    [80, 90]
+        .map(|seconds| Report {
+            at: at(seconds),
+            event: Reported::AgentStart,
+        })
+        .to_vec()
 }
 
 #[test]
 fn an_agent_is_in_the_state_a_report_last_said_since_that_state_began() {
     let agent = decide(Session {
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         ..session()
     });
     assert_eq!((agent.state, agent.since), (State::Working, at(80)));
@@ -75,7 +76,7 @@ fn journal_unreadable() -> UnknownReason {
 #[test]
 fn an_agent_is_unknown_since_the_newest_report_missed_after_its_state_was_said() {
     let agent = decide(Session {
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         missed: vec![missed(70, 1), missed(95, 3), missed(92, 2)],
         ..session()
     });
@@ -85,7 +86,7 @@ fn an_agent_is_unknown_since_the_newest_report_missed_after_its_state_was_said()
 #[test]
 fn a_state_said_at_the_same_time_as_or_after_a_missed_report_is_kept() {
     let agent = decide(Session {
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         missed: vec![missed(90, 3), missed(85, 2)],
         ..session()
     });
@@ -95,7 +96,7 @@ fn a_state_said_at_the_same_time_as_or_after_a_missed_report_is_kept() {
 #[test]
 fn an_agent_whose_reports_cannot_arrive_is_unknown_since_they_were_cut_off() {
     let agent = decide(Session {
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         missed: vec![missed(95, 3)],
         cut_off: Some(CutOff {
             since: at(60),
@@ -113,7 +114,7 @@ fn an_agent_whose_reports_cannot_arrive_is_unknown_since_they_were_cut_off() {
 fn an_agent_whose_session_ended_has_ended_since_it_was_last_heard_from() {
     let agent = decide(Session {
         ended: true,
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         cut_off: Some(CutOff {
             since: at(60),
             reason: journal_unreadable(),
@@ -126,7 +127,7 @@ fn an_agent_whose_session_ended_has_ended_since_it_was_last_heard_from() {
 #[test]
 fn an_agent_whose_harness_process_is_gone_has_ended_since_it_was_found_gone() {
     let agent = decide(Session {
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         cut_off: Some(CutOff {
             since: at(60),
             reason: journal_unreadable(),
@@ -140,7 +141,7 @@ fn an_agent_whose_harness_process_is_gone_has_ended_since_it_was_found_gone() {
 #[test]
 fn an_agent_whose_harness_did_not_say_its_process_is_unknown_since_it_was_last_heard_from() {
     let agent = decide(Session {
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         process: Process::Unreported,
         ..session()
     });
@@ -153,7 +154,7 @@ fn an_agent_whose_harness_did_not_say_its_process_is_unknown_since_it_was_last_h
 #[test]
 fn an_agent_whose_reported_process_cannot_be_understood_is_unknown_since_it_was_last_heard_from() {
     let agent = decide(Session {
-        said: said(State::Working, 90, 80),
+        reports: working_from_80_and_said_again_at_90(),
         process: Process::Unreadable,
         ..session()
     });

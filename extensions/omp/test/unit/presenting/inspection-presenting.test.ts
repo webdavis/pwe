@@ -23,7 +23,7 @@ describe("presentInspection", () => {
 
   test("groups facts under one line per subject, sessions named by harness and session", () => {
     const session = { type: "session", harness: "omp", session: "01a2" } as const;
-    const facts = [fact("git.branch", "main"), fact("agent.state", "busy", session), fact("cpu.count", 8)];
+    const facts = [fact("git.branch", "main"), fact("agent.name", "EnvFixes", session), fact("cpu.count", 8)];
 
     const lines = presentInspection({ facts, failures: [] });
 
@@ -32,7 +32,7 @@ describe("presentInspection", () => {
       "  git.branch  main",
       "  cpu.count  8",
       "session omp 01a2",
-      "  agent.state  busy",
+      "  agent.name  EnvFixes",
     ]);
   });
 

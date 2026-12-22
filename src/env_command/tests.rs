@@ -40,6 +40,13 @@ impl EnvironmentHistory for HistorySpy {
         self.asked.set(Some((since, until)));
         self.history.clone()
     }
+
+    fn inspect_history(
+        &self,
+        _identity: &FactIdentity,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
+        Ok(vec![])
+    }
 }
 
 fn history_of(history: Result<Vec<EnvironmentFact>, InspectionFailure>) -> HistorySpy {

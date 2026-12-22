@@ -49,6 +49,13 @@ const BETWEEN: &str = "
     ORDER BY id
 ";
 
+const HISTORY_OF: &str = "
+    SELECT subject, key, value, since_ms, observed_ms
+    FROM saved_facts
+    WHERE subject = ?1 AND key = ?2
+    ORDER BY id
+";
+
 const BEGIN: &str = "
     INSERT INTO saved_facts (subject, key, value, since_ms, observed_ms)
     VALUES (?1, ?2, ?3, ?4, ?4)
@@ -186,6 +193,14 @@ impl FactStore for SQLiteFactStore {
             params![encode_subject(&identity.subject), identity.key],
         )?;
         Ok(newest.into_iter().next())
+    }
+
+    fn retrieve_history(&self, identity: &FactIdentity) -> Result<Vec<SavedFact>, SourceFailure> {
+        saved(
+            self.connection()?,
+            HISTORY_OF,
+            params![encode_subject(&identity.subject), identity.key],
+        )
     }
 }
 

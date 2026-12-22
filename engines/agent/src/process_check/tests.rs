@@ -9,7 +9,7 @@ fn session() -> Session {
         name: None,
         parent: None,
         ended: false,
-        said: None,
+        reports: vec![],
         missed: vec![],
         cut_off: None,
         heard: SystemTime::UNIX_EPOCH + Duration::from_secs(100),

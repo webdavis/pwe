@@ -107,7 +107,7 @@ fn gather_returns_the_facts_its_journal_reported_since_the_last_gather() {
         .collect();
     assert_eq!(
         keys,
-        vec!["session.state", "agent.state", "journal.read_position"]
+        vec!["session.state", "agent.report", "journal.reports_read"]
     );
     assert!(failures.is_empty());
     assert_eq!(second.len(), 1);
@@ -134,7 +134,7 @@ fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
         .collect();
     assert_eq!(
         keys,
-        vec!["journal.hole", "agent.state", "journal.read_position"]
+        vec!["journal.hole", "agent.report", "journal.reports_read"]
     );
 }
 
@@ -184,7 +184,7 @@ fn gather_ends_with_where_it_stopped_reading_and_the_last_report_it_read() {
                     harness: "omp".to_string(),
                     session: "01a2".to_string()
                 },
-                key: "journal.read_position".to_string()
+                key: "journal.reports_read".to_string()
             },
             value: FactValue::Pieces(BTreeMap::from([
                 ("bytes".to_string(), FactValue::Number(first.len() as f64)),
@@ -209,7 +209,7 @@ fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
                 harness: "omp".to_string(),
                 session: "01a2".to_string(),
             },
-            key: "journal.read_position".to_string(),
+            key: "journal.reports_read".to_string(),
         },
         value: FactValue::Pieces(BTreeMap::from([
             ("bytes".to_string(), FactValue::Number(first.len() as f64)),
@@ -228,7 +228,7 @@ fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
         .collect();
     assert_eq!(
         keys,
-        vec!["journal.hole", "agent.state", "journal.read_position"]
+        vec!["journal.hole", "agent.report", "journal.reports_read"]
     );
 }
 
@@ -245,7 +245,7 @@ fn gather_resumes_after_a_saved_position_that_names_no_report() {
                 harness: "omp".to_string(),
                 session: "01a2".to_string(),
             },
-            key: "journal.read_position".to_string(),
+            key: "journal.reports_read".to_string(),
         },
         value: FactValue::Pieces(BTreeMap::from([(
             "bytes".to_string(),
@@ -264,7 +264,7 @@ fn gather_resumes_after_a_saved_position_that_names_no_report() {
         .collect();
     assert_eq!(
         keys,
-        vec!["journal.hole", "agent.state", "journal.read_position"]
+        vec!["journal.hole", "agent.report", "journal.reports_read"]
     );
     assert!(failures.is_empty());
 }
@@ -328,7 +328,7 @@ fn gather_asks_only_for_the_read_position_of_its_own_session() {
                 harness: "omp".to_string(),
                 session: "01a2".to_string(),
             },
-            key: "journal.read_position".to_string(),
+            key: "journal.reports_read".to_string(),
         }]
     );
 }
@@ -345,7 +345,7 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_position_cannot_be_und
                 harness: "omp".to_string(),
                 session: "01a2".to_string(),
             },
-            key: "journal.read_position".to_string(),
+            key: "journal.reports_read".to_string(),
         },
         value: FactValue::Text("halfway".to_string()),
         observed: now(),
@@ -361,14 +361,14 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_position_cannot_be_und
         .collect();
     assert_eq!(
         keys,
-        vec!["session.state", "agent.state", "journal.read_position"]
+        vec!["session.state", "agent.report", "journal.reports_read"]
     );
     assert_eq!(
         failures
             .iter()
             .map(|failure| failure.to_string())
             .collect::<Vec<_>>(),
-        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
+        vec!["journal.reports_read: cannot be understood, so the journal is read from its start"]
     );
 }
 
@@ -384,7 +384,7 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_position_is_not_a_numb
                 harness: "omp".to_string(),
                 session: "01a2".to_string(),
             },
-            key: "journal.read_position".to_string(),
+            key: "journal.reports_read".to_string(),
         },
         value: FactValue::Pieces(BTreeMap::from([(
             "bytes".to_string(),
@@ -403,7 +403,7 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_position_is_not_a_numb
             .iter()
             .map(|failure| failure.to_string())
             .collect::<Vec<_>>(),
-        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
+        vec!["journal.reports_read: cannot be understood, so the journal is read from its start"]
     );
 }
 
@@ -419,7 +419,7 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_last_report_is_not_a_n
                 harness: "omp".to_string(),
                 session: "01a2".to_string(),
             },
-            key: "journal.read_position".to_string(),
+            key: "journal.reports_read".to_string(),
         },
         value: FactValue::Pieces(BTreeMap::from([
             ("bytes".to_string(), FactValue::Number(0.0)),
@@ -438,6 +438,46 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_last_report_is_not_a_n
             .iter()
             .map(|failure| failure.to_string())
             .collect::<Vec<_>>(),
-        vec!["journal.read_position: cannot be understood, so the journal is read from its start"]
+        vec!["journal.reports_read: cannot be understood, so the journal is read from its start"]
     );
+}
+
+#[test]
+fn gather_reads_its_journal_from_the_start_once_when_only_the_old_read_position_is_saved() {
+    let first = report(1, "session_start");
+    let reader = ReaderFake {
+        content: RefCell::new(first.clone()),
+    };
+    let saved = Record::default();
+    saved.save(&[EnvironmentFact {
+        identity: FactIdentity {
+            subject: Subject::Session {
+                harness: "omp".to_string(),
+                session: "01a2".to_string(),
+            },
+            key: "journal.read_position".to_string(),
+        },
+        value: FactValue::Pieces(BTreeMap::from([
+            ("bytes".to_string(), FactValue::Number(first.len() as f64)),
+            ("report".to_string(), FactValue::Number(1.0)),
+        ])),
+        observed: now(),
+        since: None,
+    }]);
+    let sut = journal(&reader, "/journal/omp-01a2.jsonl", &saved);
+
+    let (facts, failures) = sut.gather();
+    saved.save(&facts);
+    let (again, _) = sut.gather();
+
+    let keys: Vec<&str> = facts
+        .iter()
+        .map(|fact| fact.identity.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        vec!["session.state", "agent.report", "journal.reports_read"]
+    );
+    assert!(failures.is_empty());
+    assert_eq!(again.len(), 1);
 }

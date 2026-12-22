@@ -13,4 +13,5 @@ pub trait FactStore {
         until: SystemTime,
     ) -> Result<Vec<SavedFact>, SourceFailure>;
     fn retrieve_newest(&self, identity: &FactIdentity) -> Result<Option<SavedFact>, SourceFailure>;
+    fn retrieve_history(&self, identity: &FactIdentity) -> Result<Vec<SavedFact>, SourceFailure>;
 }

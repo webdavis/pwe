@@ -4,7 +4,6 @@ mod tests;
 use crate::sessions::{session, since};
 use agent::{Agent, decide};
 use environment::{EnvironmentFact, Subject};
-use std::collections::HashMap;
 
 pub fn story(facts: &[EnvironmentFact], harness_session: &str) -> Vec<Agent> {
     let mut facts: Vec<&EnvironmentFact> = facts
@@ -17,12 +16,11 @@ pub fn story(facts: &[EnvironmentFact], harness_session: &str) -> Vec<Agent> {
         })
         .collect();
     facts.sort_by_key(|fact| since(fact));
-    let mut standing = HashMap::new();
+    let mut so_far = vec![];
     let mut story = vec![];
     for report in reports(&facts) {
-        standing.extend(report.iter().map(|fact| (&fact.identity, *fact)));
-        let facts: Vec<&EnvironmentFact> = standing.values().copied().collect();
-        if let Some(session) = session(&facts) {
+        so_far.extend_from_slice(report);
+        if let Some(session) = session(&so_far) {
             let mut agent = decide(session);
             if story
                 .last()

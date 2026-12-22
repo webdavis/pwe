@@ -1,4 +1,4 @@
-use crate::{EnvironmentFact, InspectionFailure};
+use crate::{EnvironmentFact, FactIdentity, InspectionFailure};
 use std::time::SystemTime;
 
 pub trait EnvironmentHistory {
@@ -6,5 +6,9 @@ pub trait EnvironmentHistory {
         &self,
         since: SystemTime,
         until: SystemTime,
+    ) -> Result<Vec<EnvironmentFact>, InspectionFailure>;
+    fn inspect_history(
+        &self,
+        identity: &FactIdentity,
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure>;
 }

@@ -349,3 +349,29 @@ fn the_newest_saved_fact_of_one_identity_that_cannot_be_understood_is_unreadable
 
     assert_eq!(failure.kind, FailureKind::Unreadable);
 }
+
+#[test]
+fn every_value_one_fact_held_is_retrieved_oldest_first() {
+    let sut = make_sut();
+    inserting(
+        &sut,
+        &[
+            began("a", "one", 1_000),
+            began("b", "other", 1_500),
+            continued("a", 2_000),
+            began("a", "two", 3_000),
+            began("a", "one", 4_000),
+        ],
+    )
+    .unwrap();
+
+    assert_eq!(
+        sut.retrieve_history(&identity("a")),
+        Ok(vec![
+            saved("a", "one", 1_000, 2_000),
+            saved("a", "two", 3_000, 3_000),
+            saved("a", "one", 4_000, 4_000),
+        ])
+    );
+    assert_eq!(sut.retrieve_history(&identity("c")), Ok(vec![]));
+}

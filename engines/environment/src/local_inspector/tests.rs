@@ -35,6 +35,14 @@ impl FactStore for StoreStub {
         let saved = self.saved.clone()?;
         Ok(saved.into_iter().rfind(|saved| saved.identity == *identity))
     }
+
+    fn retrieve_history(&self, identity: &FactIdentity) -> Result<Vec<SavedFact>, SourceFailure> {
+        let saved = self.saved.clone()?;
+        Ok(saved
+            .into_iter()
+            .filter(|saved| saved.identity == *identity)
+            .collect())
+    }
 }
 
 struct StoreSpy {
@@ -71,6 +79,10 @@ impl FactStore for StoreSpy {
         _identity: &FactIdentity,
     ) -> Result<Option<SavedFact>, SourceFailure> {
         Ok(None)
+    }
+
+    fn retrieve_history(&self, _identity: &FactIdentity) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(vec![])
     }
 }
 
@@ -398,6 +410,10 @@ impl FactStore for StoreFake {
     ) -> Result<Option<SavedFact>, SourceFailure> {
         Ok(None)
     }
+
+    fn retrieve_history(&self, _identity: &FactIdentity) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(vec![])
+    }
 }
 
 fn open(number: u64, observed: SystemTime) -> EnvironmentFact {
@@ -460,6 +476,10 @@ impl FactStore for BetweenSpy {
         _identity: &FactIdentity,
     ) -> Result<Option<SavedFact>, SourceFailure> {
         Ok(None)
+    }
+
+    fn retrieve_history(&self, _identity: &FactIdentity) -> Result<Vec<SavedFact>, SourceFailure> {
+        Ok(vec![])
     }
 }
 
@@ -606,6 +626,46 @@ fn recall_fails_with_what_kept_its_store_from_being_read() {
             identity: None,
             kind: FailureKind::Unavailable,
             message: "saved facts: disk full".to_string(),
+        })
+    );
+}
+
+#[test]
+fn inspect_history_returns_every_value_one_fact_held_with_when_each_began() {
+    let store = StoreStub {
+        saved: Ok(vec![
+            held("main", 2, 5),
+            saved("git.head", 5),
+            held("feat", 6, 6),
+        ]),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.inspect_history(&branch()),
+        Ok(vec![
+            held_since(at(2), observed("main", 5)),
+            held_since(at(6), observed("feat", 6))
+        ])
+    );
+}
+
+#[test]
+fn inspect_history_fails_with_what_kept_its_store_from_being_read() {
+    let store = StoreStub {
+        saved: Err(SourceFailure {
+            kind: FailureKind::Unreadable,
+            message: "saved facts: disk gone".to_string(),
+        }),
+    };
+    let sut = make_sut(&store);
+
+    assert_eq!(
+        sut.inspect_history(&branch()),
+        Err(InspectionFailure {
+            identity: None,
+            kind: FailureKind::Unreadable,
+            message: "saved facts: disk gone".to_string(),
         })
     );
 }

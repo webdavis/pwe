@@ -1,4 +1,3 @@
-mod open_waits;
 mod session_events;
 #[cfg(test)]
 mod tests;
@@ -8,7 +7,6 @@ use environment::{
     EnvironmentFact, EnvironmentFactMapper, FactIdentity, FactValue, FailureKind,
     InspectionFailure, Subject, from_milliseconds, to_milliseconds,
 };
-use open_waits::OpenWaits;
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
@@ -17,11 +15,12 @@ use std::time::{Duration, SystemTime};
 
 pub struct HarnessEventEnvironmentFactMapper {
     numbered: RefCell<HashMap<(String, String), u64>>,
-    waits: RefCell<OpenWaits>,
     harness: String,
     session: String,
     last_report: Cell<Option<SystemTime>>,
 }
+
+const AGENT_REPORT: &str = "agent.report";
 
 impl HarnessEventEnvironmentFactMapper {
     pub fn of_journal(file: impl AsRef<Path>) -> Result<Self, InspectionFailure> {
@@ -37,7 +36,6 @@ impl HarnessEventEnvironmentFactMapper {
             })?;
         Ok(Self {
             numbered: RefCell::default(),
-            waits: RefCell::default(),
             harness: harness.to_string(),
             session: session.to_string(),
             last_report: Cell::default(),
@@ -76,6 +74,10 @@ impl HarnessEventEnvironmentFactMapper {
     pub fn reports(subject: &Subject) -> bool {
         matches!(subject, Subject::Session { .. } | Subject::Account { .. })
     }
+
+    pub fn is_agent_report(identity: &FactIdentity) -> bool {
+        identity.key == AGENT_REPORT
+    }
 }
 
 impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
@@ -90,7 +92,6 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
     ) -> Result<Vec<EnvironmentFact>, InspectionFailure> {
         let mut facts = vec![];
         let mut numbered = self.numbered.borrow_mut();
-        let mut waits = self.waits.borrow_mut();
         let lines: Vec<(&str, Option<Event>)> = answer
             .lines()
             .filter(|line| !line.trim().is_empty())
@@ -138,10 +139,7 @@ impl EnvironmentFactMapper for HarnessEventEnvironmentFactMapper {
                 facts.push(event.hole(expected, event.sequence - 1));
             }
             match event.facts() {
-                Ok(event_facts) => {
-                    facts.extend(event_facts);
-                    facts.extend(waits.follow(event));
-                }
+                Ok(event_facts) => facts.extend(event_facts),
                 Err(unusable) => facts.push(event.unusable(unusable)),
             }
         }

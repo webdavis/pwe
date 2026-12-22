@@ -43,7 +43,7 @@ impl<G: FactGatherer> FactGatherer for SessionJournalFactGatherer<'_, G> {
         let mapper = &self.mapper;
         let read_position = FactIdentity {
             subject: mapper.session(),
-            key: "journal.read_position".to_string(),
+            key: "journal.reports_read".to_string(),
         };
         let resume = match self.saved.recall(&read_position) {
             Ok(position) => position.map(|fact| resume_point(&fact.value)),

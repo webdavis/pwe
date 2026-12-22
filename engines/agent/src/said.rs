@@ -29,12 +29,9 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
                 }
             }
         }
-        let shown = match open.last() {
-            Some(wait) if waiting => Some(blocked(wait)),
-            _ => ran.clone(),
-        };
-        let Some(state) = shown else {
-            continue;
+        let state = match open.last() {
+            Some(wait) if waiting => blocked(wait),
+            _ => ran.clone()?,
         };
         let state = match (state, &said) {
             (

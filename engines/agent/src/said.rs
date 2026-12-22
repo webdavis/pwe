@@ -2,6 +2,7 @@
 mod tests;
 
 use crate::{Outcome, Report, Reported, Said, State};
+use std::mem::discriminant;
 
 pub(crate) fn said(reports: &[Report]) -> Option<Said> {
     let mut said = None;
@@ -21,10 +22,18 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
                 message: message.clone(),
             },
         };
+        let since = match &said {
+            Some(Said {
+                state: before,
+                since,
+                ..
+            }) if discriminant(before) == discriminant(&state) => *since,
+            _ => report.at,
+        };
         said = Some(Said {
             state,
             at: report.at,
-            since: report.at,
+            since,
         });
     }
     said

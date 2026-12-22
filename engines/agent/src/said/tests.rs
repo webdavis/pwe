@@ -87,3 +87,14 @@ fn an_agent_that_ended_in_an_error_is_in_error_with_the_error_it_gave() {
         )
     );
 }
+
+#[test]
+fn a_state_said_again_holds_since_it_was_first_said() {
+    assert_eq!(
+        said(&[
+            report(10, Reported::SessionStart),
+            report(20, ended(Outcome::Aborted))
+        ]),
+        state(State::Idle, 20, 10)
+    );
+}

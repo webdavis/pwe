@@ -1,7 +1,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Agent, State, UnknownReason};
+use crate::said::said;
+use crate::{Agent, Report, State, UnknownReason};
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -13,7 +14,7 @@ pub struct Session {
     pub name: Option<String>,
     pub parent: Option<String>,
     pub ended: bool,
-    pub said: Option<Said>,
+    pub reports: Vec<Report>,
     pub missed: Vec<Missed>,
     pub cut_off: Option<CutOff>,
     pub heard: SystemTime,
@@ -72,15 +73,16 @@ fn state(session: &Session) -> (State, SystemTime) {
     if session.process == Process::Unreadable {
         return (unknown(&UnknownReason::ProcessUnreadable), session.heard);
     }
-    let said_at = session.said.as_ref().map(|said| said.at);
+    let said = said(&session.reports);
+    let said_at = said.as_ref().map(|said| said.at);
     let missed = session
         .missed
         .iter()
         .filter(|missed| said_at.is_none_or(|said_at| missed.at > said_at))
         .max_by_key(|missed| missed.at);
-    match (missed, &session.said) {
+    match (missed, said) {
         (Some(missed), _) => (unknown(&missed.reason), missed.at),
-        (None, Some(said)) => (said.state.clone(), said.since),
+        (None, Some(said)) => (said.state, said.since),
         (None, None) => (unknown(&UnknownReason::NothingSaid), session.heard),
     }
 }

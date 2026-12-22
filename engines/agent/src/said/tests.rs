@@ -1,5 +1,6 @@
 use super::said;
-use crate::{Outcome, Report, Reported, Said, State, Wait};
+use crate::decide::Said;
+use crate::{Outcome, Report, Reported, State, Wait};
 use std::time::{Duration, SystemTime};
 
 fn at(seconds: u64) -> SystemTime {

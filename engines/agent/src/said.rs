@@ -1,7 +1,8 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Outcome, Report, Reported, Said, State, Wait};
+use crate::decide::Said;
+use crate::{Outcome, Report, Reported, State, Wait};
 use std::mem::discriminant;
 
 pub(crate) fn said(reports: &[Report]) -> Option<Said> {

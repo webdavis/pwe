@@ -1423,6 +1423,51 @@ fn agent_list_shows_an_agent_as_unknown_with_the_reason_after_reports_went_missi
 }
 
 #[test]
+fn agent_list_shows_an_agent_still_blocked_when_one_of_its_two_open_waits_ends_after_a_restart() {
+    let outside = Outside::new("agent-waits-across-restart");
+    let journal = outside.state.clone().unwrap().join("pwe/journal");
+    let opened = concat!(
+        r#"{"version":1,"sequence":1,"at_ms":1765670400000,"harness":"omp","#,
+        r#""session":"01a2","event":"session_start","folder":"/work","#,
+        r#""process":{"pid":4242,"started":"Fri Dec 18 07:30:51 2026"}}"#,
+        "\n",
+        r#"{"version":1,"sequence":2,"at_ms":1765670401000,"harness":"omp","#,
+        r#""session":"01a2","event":"agent_start"}"#,
+        "\n",
+        r#"{"version":1,"sequence":3,"at_ms":1765670402000,"harness":"omp","#,
+        r#""session":"01a2","event":"user_wait_start","reason":"approval","call":"toolu_1","tool":"bash"}"#,
+        "\n",
+        r#"{"version":1,"sequence":4,"at_ms":1765670403000,"harness":"omp","#,
+        r#""session":"01a2","event":"user_wait_start","reason":"question","call":"toolu_2","tool":"ask"}"#,
+        "\n"
+    );
+    let one_ended = concat!(
+        r#"{"version":1,"sequence":5,"at_ms":1765670404000,"harness":"omp","#,
+        r#""session":"01a2","event":"user_wait_end","reason":"question","call":"toolu_2","tool":"ask"}"#,
+        "\n"
+    );
+    let file = journal.join("omp-01a2.jsonl");
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(file.clone(), Ok(opened.into()));
+    outside.run(&["service", "run"]);
+    outside
+        .reader
+        .files
+        .lock()
+        .unwrap()
+        .insert(file, Ok([opened, one_ended].concat().into()));
+
+    outside.run(&["service", "run"]);
+    let listed = outside.run(&["agent", "list"]).output;
+
+    assert!(listed.contains("blocked"), "{listed}");
+}
+
+#[test]
 fn agent_list_leaves_out_a_session_whose_harness_process_is_gone() {
     let outside = Outside::new("agent-process-gone");
     let journal = outside.state.clone().unwrap().join("pwe/journal");

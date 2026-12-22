@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use agent::{CutOff, Missed, Process, Said, Session, State, UnknownReason};
+use agent::{CutOff, Missed, Outcome, Process, Report, Reported, Session, UnknownReason, Wait};
 use environment::{EnvironmentFact, FactValue, Subject};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -34,22 +34,25 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
         .map(|fact| fact.observed)
         .max()?;
     let mut missed = vec![];
-    let said = find(facts, "agent.state").and_then(|fact| match known_state(fact, facts) {
-        Some(state) => Some(Said {
-            state,
-            at: fact.observed,
-            since: since(fact),
-        }),
-        None => {
-            missed.push(Missed {
+    let mut reported: Vec<&EnvironmentFact> = facts
+        .iter()
+        .filter(|fact| fact.identity.key == "agent.report")
+        .copied()
+        .collect();
+    reported.sort_by_key(|fact| (since(fact), number_piece(fact, "report")));
+    reported.dedup_by(|later, earlier| later.value == earlier.value);
+    let mut reports = vec![];
+    for fact in reported {
+        match report(fact) {
+            Some(report) => reports.push(report),
+            None => missed.push(Missed {
                 at: fact.observed,
                 reason: UnknownReason::StateNotKnown {
-                    word: text(fact).unwrap_or_default().to_string(),
+                    word: text_piece(fact, "event").unwrap_or_default(),
                 },
-            });
-            None
+            }),
         }
-    });
+    }
     if let Some(hole) = find(facts, "journal.hole")
         && let Some(first) = number_piece(hole, "first")
         && let Some(last) = number_piece(hole, "last")
@@ -82,7 +85,7 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
         name: text_of(facts, "agent.name").map(str::to_string),
         parent: text_of(facts, "agent.parent").map(str::to_string),
         ended,
-        said,
+        reports,
         missed,
         cut_off,
         heard,
@@ -99,21 +102,41 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
     })
 }
 
-fn known_state(state: &EnvironmentFact, facts: &[&EnvironmentFact]) -> Option<State> {
-    match text(state)? {
-        "idle" => Some(State::Idle),
-        "working" => Some(State::Working),
-        "blocked" => Some(State::Blocked {
-            reason: piece_of(facts, "agent.wait", "reason"),
-            tool: piece_of(facts, "agent.wait", "tool"),
-        }),
-        "done" => Some(State::Done),
-        "error" => Some(State::Error {
-            message: find(facts, "agent.error")
-                .filter(|error| error.observed >= since(state))
-                .and_then(text)
-                .map(str::to_string),
-        }),
+fn report(fact: &EnvironmentFact) -> Option<Report> {
+    let wait = || Wait {
+        reason: text_piece(fact, "reason"),
+        call: text_piece(fact, "call"),
+        tool: text_piece(fact, "tool"),
+    };
+    let event = match text_piece(fact, "event")?.as_str() {
+        "session_start" => Reported::SessionStart,
+        "agent_start" => Reported::AgentStart,
+        "agent_end" => Reported::AgentEnd {
+            outcome: match text_piece(fact, "outcome")?.as_str() {
+                "done" => Outcome::Done,
+                "aborted" => Outcome::Aborted,
+                "error" => Outcome::Error {
+                    message: text_piece(fact, "error"),
+                },
+                _ => return None,
+            },
+        },
+        "user_wait_start" => Reported::WaitStart(wait()),
+        "user_wait_end" => Reported::WaitEnd(wait()),
+        _ => return None,
+    };
+    Some(Report {
+        at: since(fact),
+        event,
+    })
+}
+
+fn text_piece(fact: &EnvironmentFact, name: &str) -> Option<String> {
+    match &fact.value {
+        FactValue::Pieces(pieces) => match pieces.get(name)? {
+            FactValue::Text(text) => Some(text.clone()),
+            _ => None,
+        },
         _ => None,
     }
 }

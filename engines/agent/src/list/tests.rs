@@ -1,5 +1,5 @@
 use super::list;
-use crate::{Process, Said, Session, State};
+use crate::{Outcome, Process, Report, Reported, Session, State, Wait};
 use std::time::{Duration, SystemTime};
 
 fn now() -> SystemTime {
@@ -10,6 +10,25 @@ fn ago(seconds: u64) -> SystemTime {
     now() - Duration::from_secs(seconds)
 }
 
+fn reported(state: State) -> Reported {
+    match state {
+        State::Idle => Reported::SessionStart,
+        State::Working => Reported::AgentStart,
+        State::Done => Reported::AgentEnd {
+            outcome: Outcome::Done,
+        },
+        State::Error { message } => Reported::AgentEnd {
+            outcome: Outcome::Error { message },
+        },
+        State::Blocked { reason, tool } => Reported::WaitStart(Wait {
+            reason,
+            call: None,
+            tool,
+        }),
+        State::Ended | State::Unknown { .. } => unreachable!(),
+    }
+}
+
 fn session(name: &str, state: Option<State>, since: SystemTime) -> Session {
     Session {
         harness: "omp".to_string(),
@@ -18,11 +37,13 @@ fn session(name: &str, state: Option<State>, since: SystemTime) -> Session {
         name: None,
         parent: None,
         ended: false,
-        said: state.map(|state| Said {
-            state,
-            at: since,
-            since,
-        }),
+        reports: state
+            .map(|state| Report {
+                at: since,
+                event: reported(state),
+            })
+            .into_iter()
+            .collect(),
         missed: vec![],
         cut_off: None,
         heard: since,

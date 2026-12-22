@@ -7,6 +7,7 @@ use crate::command::{Answer, Commands};
 use crate::env_command::EnvCommand;
 use crate::fact_gatherer_refresh_warning_decorator::FactGathererRefreshWarningDecorator;
 use crate::fact_gatherer_service_warning_decorator::FactGathererServiceWarningDecorator;
+use crate::fact_gatherer_with_session_reports_decorator::FactGathererWithSessionReportsDecorator;
 use crate::fact_gatherer_without_ended_sessions_decorator::FactGathererWithoutEndedSessionsDecorator;
 use crate::fallback_trigger_starter::FallbackTriggerStarter;
 use crate::omp_usage_fact_gatherer::OmpUsageFactGatherer;
@@ -176,8 +177,13 @@ impl CompositionRoot<'_> {
         let service = FactGathererComposite {
             gatherers: &[&service_saved, &service_state],
         };
+        let session_reports = FactGathererWithSessionReportsDecorator {
+            gatherer: &session_facts,
+            history: &remembered,
+            reports: &HarnessEventEnvironmentFactMapper::is_agent_report,
+        };
         let listed_agents = FactGathererComposite {
-            gatherers: &[&session_facts, &service],
+            gatherers: &[&session_reports, &service],
         };
         let listed_agents = FactGathererServiceWarningDecorator {
             gatherer: &listed_agents,

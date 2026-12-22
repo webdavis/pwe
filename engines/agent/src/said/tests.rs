@@ -150,3 +150,14 @@ fn a_wait_that_ends_while_another_stays_open_shows_the_other_without_saying_the_
         state(blocked("approval", "bash"), 40, 30)
     );
 }
+
+#[test]
+fn a_wait_end_closes_no_open_wait_that_differs_in_its_call() {
+    assert_eq!(
+        said(&[
+            report(30, Reported::WaitStart(wait("approval", "toolu_1", "bash"))),
+            report(40, Reported::WaitEnd(wait("approval", "toolu_2", "bash"))),
+        ]),
+        state(blocked("approval", "bash"), 30, 30)
+    );
+}

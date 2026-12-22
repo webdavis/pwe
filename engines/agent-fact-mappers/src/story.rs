@@ -6,21 +6,25 @@ use agent::{Agent, decide};
 use environment::{EnvironmentFact, Subject};
 
 pub fn story(facts: &[EnvironmentFact], harness_session: &str) -> Vec<Agent> {
-    let mut facts: Vec<&EnvironmentFact> = facts
+    let mut told: Vec<(&str, &EnvironmentFact)> = facts
         .iter()
-        .filter(|fact| {
-            matches!(
-                &fact.identity.subject,
-                Subject::Session { session, .. } if session == harness_session
-            )
+        .filter_map(|fact| match &fact.identity.subject {
+            Subject::Session { harness, session } if session == harness_session => {
+                Some((harness.as_str(), fact))
+            }
+            _ => None,
         })
         .collect();
-    facts.sort_by_key(|fact| since(fact));
+    told.sort_by_key(|(_, fact)| since(fact));
+    let Some(&(harness, _)) = told.first() else {
+        return vec![];
+    };
+    let facts: Vec<&EnvironmentFact> = told.iter().map(|&(_, fact)| fact).collect();
     let mut so_far = vec![];
     let mut story = vec![];
     for report in reports(&facts) {
         so_far.extend_from_slice(report);
-        if let Some(session) = session(&so_far) {
+        if let Some(session) = session(harness, harness_session, &so_far) {
             let mut agent = decide(session);
             if story
                 .last()

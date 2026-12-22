@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PRINTS_ITS_PROCESS_AND_SLEEPS: &[&str] = &["/bin/sh", "-c", "echo $$; exec sleep 30"];
 
@@ -117,6 +117,30 @@ fn a_conversation_stops_its_program_once_the_caller_heard_enough() {
 
     let process = heard.unwrap().join("");
     assert!(!running(&process), "{process}");
+}
+
+#[test]
+fn a_program_still_printing_after_the_caller_heard_enough_is_no_longer_read() {
+    let stopped = std::env::temp_dir().join(format!("pwe-{}-printing-stopped", std::process::id()));
+    let _ = std::fs::remove_file(&stopped);
+    let stopped_mark = stopped.display().to_string();
+    let keeps_printing = "(trap '' PIPE; echo answer; while echo more; do :; done; : > \"$0\") &";
+
+    let heard = ProcessCommandConversation.converse(
+        &["/bin/sh", "-c", keeps_printing, &stopped_mark],
+        &[],
+        &|heard| !heard.is_empty(),
+        Duration::from_secs(5),
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !stopped.exists() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(10));
+    }
+    let printing_stopped = stopped.exists();
+    let _ = std::fs::remove_file(&stopped);
+
+    assert_eq!(heard, Ok(vec!["answer".to_string()]));
+    assert!(printing_stopped);
 }
 
 #[test]

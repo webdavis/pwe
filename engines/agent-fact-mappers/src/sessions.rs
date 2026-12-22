@@ -8,6 +8,15 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 pub fn sessions(facts: &[EnvironmentFact]) -> Vec<Session> {
+    by_session(facts)
+        .into_iter()
+        .filter_map(|((harness, id), facts)| session(harness, id, &facts))
+        .collect()
+}
+
+pub(crate) fn by_session(
+    facts: &[EnvironmentFact],
+) -> BTreeMap<(&str, &str), Vec<&EnvironmentFact>> {
     let mut sessions: BTreeMap<(&str, &str), Vec<&EnvironmentFact>> = BTreeMap::new();
     for fact in facts {
         if let Subject::Session { harness, session } = &fact.identity.subject {
@@ -15,16 +24,11 @@ pub fn sessions(facts: &[EnvironmentFact]) -> Vec<Session> {
         }
     }
     sessions
-        .into_values()
-        .filter_map(|facts| session(&facts))
-        .collect()
 }
 
-pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
-    let Subject::Session { harness, session } = &facts.first()?.identity.subject else {
-        return None;
-    };
-    let ended = text_of(facts, "session.state")? == "ended";
+pub(crate) fn session(harness: &str, session: &str, facts: &[&EnvironmentFact]) -> Option<Session> {
+    let state = find(facts, "session.state")?;
+    let ended = text(state)? == "ended";
     let heard = facts
         .iter()
         .filter(|fact| {
@@ -32,7 +36,7 @@ pub(crate) fn session(facts: &[&EnvironmentFact]) -> Option<Session> {
                 && fact.identity.key != "session.process_state"
         })
         .map(|fact| fact.observed)
-        .max()?;
+        .fold(state.observed, SystemTime::max);
     let mut missed = vec![];
     let mut reported: Vec<&EnvironmentFact> = facts
         .iter()

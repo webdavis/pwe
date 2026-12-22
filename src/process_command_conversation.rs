@@ -42,9 +42,11 @@ fn listen(
     within: Duration,
 ) -> Result<Vec<String>, String> {
     let deadline = Instant::now() + within;
-    let (Some(mut input), Some(output)) = (child.stdin.take(), child.stdout.take()) else {
-        return Err("cannot be talked to".to_string());
-    };
+    let (mut input, output) = child
+        .stdin
+        .take()
+        .zip(child.stdout.take())
+        .ok_or("cannot be talked to")?;
     let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         for line in BufReader::new(output).lines().map_while(Result::ok) {

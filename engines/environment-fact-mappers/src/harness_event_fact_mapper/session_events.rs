@@ -12,6 +12,7 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
             let mut facts = vec![
                 event.fact("session.state", FactValue::Text("live".to_string())),
                 state(event, "idle"),
+                report(event),
             ];
             for (key, name) in [
                 ("agent.folder", "folder"),
@@ -37,9 +38,9 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
                 },
             )]
         }
-        Some("agent_start") => vec![state(event, "working")],
+        Some("agent_start") => vec![state(event, "working"), report(event)],
         Some("agent_end") => match event.text("outcome") {
-            Some("error") => [state(event, "error")]
+            Some("error") => [state(event, "error"), report(event)]
                 .into_iter()
                 .chain(
                     event
@@ -47,8 +48,8 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
                         .map(|error| event.fact("agent.error", FactValue::Text(error.to_string()))),
                 )
                 .collect(),
-            Some("aborted") => vec![state(event, "idle")],
-            Some("done") => vec![state(event, "done")],
+            Some("aborted") => vec![state(event, "idle"), report(event)],
+            Some("done") => vec![state(event, "done"), report(event)],
             other => {
                 return Err(Unusable {
                     kind: "unknown_outcome",
@@ -60,8 +61,8 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
                 });
             }
         },
-        Some("user_wait_start") => vec![state(event, "blocked"), wait(event)],
-        Some("user_wait_end") => Vec::new(),
+        Some("user_wait_start") => vec![state(event, "blocked"), report(event), wait(event)],
+        Some("user_wait_end") => vec![report(event)],
         Some("session_shutdown") => {
             vec![event.fact("session.state", FactValue::Text("ended".to_string()))]
         }
@@ -73,6 +74,18 @@ pub fn facts(event: &Event) -> Result<Vec<EnvironmentFact>, Unusable> {
             });
         }
     })
+}
+
+fn report(event: &Event) -> EnvironmentFact {
+    let mut pieces = named(
+        event,
+        ["event", "outcome", "error", "reason", "call", "tool"],
+    );
+    pieces.insert(
+        "report".to_string(),
+        FactValue::Number(event.sequence as f64),
+    );
+    event.fact("agent.report", FactValue::Pieces(pieces))
 }
 
 fn process(event: &Event) -> Option<EnvironmentFact> {

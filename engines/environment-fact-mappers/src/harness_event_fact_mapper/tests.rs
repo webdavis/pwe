@@ -55,19 +55,37 @@ fn a_fact_is_about_the_session_of_the_harness_the_line_names() {
 
     assert_eq!(
         inspection,
-        Ok(vec![EnvironmentFact {
-            identity: FactIdentity {
-                subject: Subject::Session {
-                    harness: "claude".to_string(),
-                    session: "c9".to_string(),
+        Ok(["agent.state", "agent.report"]
+            .map(|key| EnvironmentFact {
+                identity: FactIdentity {
+                    subject: Subject::Session {
+                        harness: "claude".to_string(),
+                        session: "c9".to_string(),
+                    },
+                    key: key.to_string(),
                 },
-                key: "agent.state".to_string(),
-            },
-            value: text("working"),
-            observed: SystemTime::UNIX_EPOCH + Duration::from_millis(6_000),
-            since: None,
-        }])
+                value: match key {
+                    "agent.state" => text("working"),
+                    _ => report_of(1, &[("event", "agent_start")]),
+                },
+                observed: SystemTime::UNIX_EPOCH + Duration::from_millis(6_000),
+                since: None,
+            })
+            .to_vec())
     );
+}
+
+fn report_of(number: u64, named: &[(&str, &str)]) -> FactValue {
+    let mut reported: BTreeMap<String, FactValue> = named
+        .iter()
+        .map(|(name, piece)| (name.to_string(), text(piece)))
+        .collect();
+    reported.insert("report".to_string(), FactValue::Number(number as f64));
+    FactValue::Pieces(reported)
+}
+
+fn report(number: u64, named: &[(&str, &str)], at_ms: u64) -> EnvironmentFact {
+    fact("01a2", "agent.report", report_of(number, named), at_ms)
 }
 
 fn unusable(session: &str, kind: &str, detail: &str, at_ms: u64) -> EnvironmentFact {
@@ -101,6 +119,7 @@ fn a_line_without_a_harness_is_an_unusable_report_and_the_other_lines_are_still_
                 6_100
             ),
             fact("01a2", "agent.state", text("done"), 6_100),
+            report(1, &[("event", "agent_end"), ("outcome", "done")], 6_100),
         ])
     );
 }
@@ -189,9 +208,12 @@ fn reports_missing_from_a_session_are_a_fact_on_it_from_when_the_next_report_rev
         inspection,
         Ok(vec![
             fact("01a2", "agent.state", text("working"), 6_000),
+            report(1, &[("event", "agent_start")], 6_000),
             hole("01a2", 2, 3, 6_100),
             fact("01a2", "agent.state", text("done"), 6_100),
+            report(4, &[("event", "agent_end"), ("outcome", "done")], 6_100),
             fact("01a2", "agent.state", text("working"), 6_200),
+            report(5, &[("event", "agent_start")], 6_200),
         ])
     );
 }
@@ -258,8 +280,8 @@ fn an_agent_waiting_on_the_user_twice_at_once_is_blocked_until_both_waits_end() 
     );
 
     assert_eq!(
-        map(&lines).unwrap()[4..],
-        [fact("01a2", "agent.state", text("working"), 6_300)]
+        map(&lines).unwrap().last(),
+        Some(&fact("01a2", "agent.state", text("working"), 6_300))
     );
 }
 
@@ -283,8 +305,8 @@ fn when_the_newest_of_two_waits_ends_the_agent_is_waiting_for_the_other() {
     );
 
     assert_eq!(
-        map(&lines).unwrap()[4..],
-        [fact(
+        map(&lines).unwrap().last(),
+        Some(&fact(
             "01a2",
             "agent.wait",
             FactValue::Pieces(
@@ -297,7 +319,7 @@ fn when_the_newest_of_two_waits_ends_the_agent_is_waiting_for_the_other() {
                 .into()
             ),
             6_200
-        )]
+        ))
     );
 }
 
@@ -342,6 +364,7 @@ fn a_session_whose_first_report_is_not_numbered_1_is_missing_the_reports_before_
         Ok(vec![
             hole("01a2", 1, 2, 6_000),
             fact("01a2", "agent.state", text("working"), 6_000),
+            report(3, &[("event", "agent_start")], 6_000),
         ])
     );
 }
@@ -398,6 +421,7 @@ fn a_line_it_cannot_read_is_an_unusable_report_on_its_journals_session_just_afte
         inspection,
         Ok(vec![
             fact("01a2", "agent.state", text("working"), 6_000),
+            report(1, &[("event", "agent_start")], 6_000),
             unusable(
                 "01a2",
                 "unreadable_line",
@@ -426,6 +450,7 @@ fn a_line_it_cannot_read_before_any_report_takes_the_time_of_the_report_after_it
                 6_000
             ),
             fact("01a2", "agent.state", text("working"), 6_000),
+            report(1, &[("event", "agent_start")], 6_000),
         ])
     );
 }

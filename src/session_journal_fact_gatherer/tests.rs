@@ -107,7 +107,12 @@ fn gather_returns_the_facts_its_journal_reported_since_the_last_gather() {
         .collect();
     assert_eq!(
         keys,
-        vec!["session.state", "agent.state", "journal.read_position"]
+        vec![
+            "session.state",
+            "agent.state",
+            "agent.report",
+            "journal.read_position"
+        ]
     );
     assert!(failures.is_empty());
     assert_eq!(second.len(), 1);
@@ -134,7 +139,12 @@ fn gather_remembers_the_last_report_it_read_when_it_reads_the_next() {
         .collect();
     assert_eq!(
         keys,
-        vec!["journal.hole", "agent.state", "journal.read_position"]
+        vec![
+            "journal.hole",
+            "agent.state",
+            "agent.report",
+            "journal.read_position"
+        ]
     );
 }
 
@@ -228,7 +238,12 @@ fn gather_resumes_after_the_position_and_the_report_that_were_saved() {
         .collect();
     assert_eq!(
         keys,
-        vec!["journal.hole", "agent.state", "journal.read_position"]
+        vec![
+            "journal.hole",
+            "agent.state",
+            "agent.report",
+            "journal.read_position"
+        ]
     );
 }
 
@@ -264,7 +279,12 @@ fn gather_resumes_after_a_saved_position_that_names_no_report() {
         .collect();
     assert_eq!(
         keys,
-        vec!["journal.hole", "agent.state", "journal.read_position"]
+        vec![
+            "journal.hole",
+            "agent.state",
+            "agent.report",
+            "journal.read_position"
+        ]
     );
     assert!(failures.is_empty());
 }
@@ -280,7 +300,7 @@ fn gather_reads_again_what_was_not_saved() {
     let (first, _) = sut.gather();
     let (second, _) = sut.gather();
 
-    assert_eq!(first.len(), 3);
+    assert_eq!(first.len(), 4);
     assert_eq!(second, first);
 }
 
@@ -361,7 +381,12 @@ fn gather_reads_from_the_start_and_says_so_when_the_saved_position_cannot_be_und
         .collect();
     assert_eq!(
         keys,
-        vec!["session.state", "agent.state", "journal.read_position"]
+        vec![
+            "session.state",
+            "agent.state",
+            "agent.report",
+            "journal.read_position"
+        ]
     );
     assert_eq!(
         failures

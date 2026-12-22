@@ -64,12 +64,12 @@ fn joined_takes_the_later_of_two_values_observed_at_the_same_moment() {
     let joined = joined(
         vec![],
         &[
-            fact("agent.state", "working", None, 20),
-            fact("agent.state", "blocked", None, 20),
+            fact("git.branch", "main", None, 20),
+            fact("git.branch", "feat", None, 20),
         ],
     );
 
-    assert_eq!(joined, vec![fact("agent.state", "blocked", Some(20), 20)]);
+    assert_eq!(joined, vec![fact("git.branch", "feat", Some(20), 20)]);
 }
 
 #[test]

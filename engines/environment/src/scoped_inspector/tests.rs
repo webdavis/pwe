@@ -30,7 +30,7 @@ fn session() -> FactIdentity {
             harness: "omp".to_string(),
             session: "01a2".to_string(),
         },
-        key: "agent.state".to_string(),
+        key: "agent.name".to_string(),
     }
 }
 

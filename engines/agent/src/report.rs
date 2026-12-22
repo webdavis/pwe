@@ -11,6 +11,14 @@ pub enum Reported {
     SessionStart,
     AgentStart,
     AgentEnd { outcome: Outcome },
+    WaitStart(Wait),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wait {
+    pub reason: Option<String>,
+    pub call: Option<String>,
+    pub tool: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

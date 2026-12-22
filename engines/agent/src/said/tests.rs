@@ -1,5 +1,5 @@
 use super::said;
-use crate::{Outcome, Report, Reported, Said, State};
+use crate::{Outcome, Report, Reported, Said, State, Wait};
 use std::time::{Duration, SystemTime};
 
 fn at(seconds: u64) -> SystemTime {
@@ -96,5 +96,32 @@ fn a_state_said_again_holds_since_it_was_first_said() {
             report(20, ended(Outcome::Aborted))
         ]),
         state(State::Idle, 20, 10)
+    );
+}
+
+fn wait(reason: &str, call: &str, tool: &str) -> Wait {
+    Wait {
+        reason: Some(reason.to_string()),
+        call: Some(call.to_string()),
+        tool: Some(tool.to_string()),
+    }
+}
+
+fn blocked(reason: &str, tool: &str) -> State {
+    State::Blocked {
+        reason: Some(reason.to_string()),
+        tool: Some(tool.to_string()),
+    }
+}
+
+#[test]
+fn an_agent_with_waits_open_is_blocked_on_the_last_one_opened_since_the_first() {
+    assert_eq!(
+        said(&[
+            report(20, Reported::AgentStart),
+            report(30, Reported::WaitStart(wait("approval", "toolu_1", "bash"))),
+            report(40, Reported::WaitStart(wait("question", "toolu_2", "ask"))),
+        ]),
+        state(blocked("question", "ask"), 40, 30)
     );
 }

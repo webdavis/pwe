@@ -1,26 +1,22 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Outcome, Report, Reported, Said, State};
+use crate::{Outcome, Report, Reported, Said, State, Wait};
 use std::mem::discriminant;
 
 pub(crate) fn said(reports: &[Report]) -> Option<Said> {
     let mut said = None;
+    let mut ran = None;
+    let mut open: Vec<&Wait> = vec![];
     for report in reports {
-        let state = match &report.event {
-            Reported::SessionStart => State::Idle,
-            Reported::AgentStart => State::Working,
-            Reported::AgentEnd {
-                outcome: Outcome::Done,
-            } => State::Done,
-            Reported::AgentEnd {
-                outcome: Outcome::Aborted,
-            } => State::Idle,
-            Reported::AgentEnd {
-                outcome: Outcome::Error { message },
-            } => State::Error {
-                message: message.clone(),
-            },
+        match &report.event {
+            Reported::SessionStart => ran = Some(State::Idle),
+            Reported::AgentStart => ran = Some(State::Working),
+            Reported::AgentEnd { outcome } => ran = Some(ended(outcome)),
+            Reported::WaitStart(wait) => open.push(wait),
+        }
+        let Some(state) = open.last().map(|wait| blocked(wait)).or(ran.clone()) else {
+            continue;
         };
         let since = match &said {
             Some(Said {
@@ -37,4 +33,21 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
         });
     }
     said
+}
+
+fn ended(outcome: &Outcome) -> State {
+    match outcome {
+        Outcome::Done => State::Done,
+        Outcome::Aborted => State::Idle,
+        Outcome::Error { message } => State::Error {
+            message: message.clone(),
+        },
+    }
+}
+
+fn blocked(wait: &Wait) -> State {
+    State::Blocked {
+        reason: wait.reason.clone(),
+        tool: wait.tool.clone(),
+    }
 }

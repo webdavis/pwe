@@ -273,6 +273,28 @@ fn a_store_reads_and_saves_while_another_program_is_saving() {
 }
 
 #[test]
+fn a_store_that_opens_while_another_program_is_saving_waits_until_it_is_done() {
+    let folder = std::env::temp_dir().join(format!("pwe-open-while-saving-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("environment.sqlite");
+    let other = Connection::open(&path).expect("a second connection");
+    other
+        .execute_batch("CREATE TABLE other (x); BEGIN IMMEDIATE; INSERT INTO other VALUES (1);")
+        .expect("the other program saving");
+
+    let other_saved = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        other.execute_batch("COMMIT")
+    });
+    let retrieved = SQLiteFactStore::at(Some(path)).retrieve();
+    let _ = other_saved.join();
+    let _ = std::fs::remove_dir_all(&folder);
+
+    assert_eq!(retrieved, Ok(vec![]));
+}
+
+#[test]
 fn stores_opened_at_once_on_facts_nobody_has_kept_yet_can_all_read_them() {
     let folder = std::env::temp_dir().join(format!("pwe-opened-at-once-{}", std::process::id()));
     let mut refused = vec![];

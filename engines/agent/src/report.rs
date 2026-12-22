@@ -10,4 +10,10 @@ pub struct Report {
 pub enum Reported {
     SessionStart,
     AgentStart,
+    AgentEnd { outcome: Outcome },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Done,
 }

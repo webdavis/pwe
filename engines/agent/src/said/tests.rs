@@ -1,5 +1,5 @@
 use super::said;
-use crate::{Report, Reported, Said, State};
+use crate::{Outcome, Report, Reported, Said, State};
 use std::time::{Duration, SystemTime};
 
 fn at(seconds: u64) -> SystemTime {
@@ -37,5 +37,20 @@ fn an_agent_that_started_is_working_since_it_started() {
             report(20, Reported::AgentStart)
         ]),
         state(State::Working, 20, 20)
+    );
+}
+
+fn ended(outcome: Outcome) -> Reported {
+    Reported::AgentEnd { outcome }
+}
+
+#[test]
+fn an_agent_that_ended_done_is_done_since_it_ended() {
+    assert_eq!(
+        said(&[
+            report(20, Reported::AgentStart),
+            report(30, ended(Outcome::Done))
+        ]),
+        state(State::Done, 30, 30)
     );
 }

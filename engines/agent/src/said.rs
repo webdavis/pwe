@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::{Report, Reported, Said, State};
+use crate::{Outcome, Report, Reported, Said, State};
 
 pub(crate) fn said(reports: &[Report]) -> Option<Said> {
     let mut said = None;
@@ -9,6 +9,9 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
         let state = match &report.event {
             Reported::SessionStart => State::Idle,
             Reported::AgentStart => State::Working,
+            Reported::AgentEnd {
+                outcome: Outcome::Done,
+            } => State::Done,
         };
         said = Some(Said {
             state,

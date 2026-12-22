@@ -25,6 +25,18 @@ pub(crate) fn said(reports: &[Report]) -> Option<Said> {
         let Some(state) = open.last().map(|wait| blocked(wait)).or(ran.clone()) else {
             continue;
         };
+        let state = match (state, &said) {
+            (
+                State::Error { message: None },
+                Some(Said {
+                    state: State::Error { message },
+                    ..
+                }),
+            ) => State::Error {
+                message: message.clone(),
+            },
+            (state, _) => state,
+        };
         let at = match (&report.event, &said) {
             (Reported::WaitEnd(_), Some(before)) if !open.is_empty() => before.at,
             _ => report.at,

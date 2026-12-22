@@ -193,3 +193,27 @@ fn a_wait_left_open_when_the_agent_ended_does_not_keep_its_next_run_blocked() {
         state(State::Working, 50, 50)
     );
 }
+
+#[test]
+fn an_error_that_gives_no_error_after_an_error_keeps_the_error_given() {
+    let overloaded = Some("529 overloaded".to_string());
+
+    assert_eq!(
+        said(&[
+            report(
+                30,
+                ended(Outcome::Error {
+                    message: overloaded.clone()
+                })
+            ),
+            report(40, ended(Outcome::Error { message: None })),
+        ]),
+        state(
+            State::Error {
+                message: overloaded
+            },
+            40,
+            30
+        )
+    );
+}

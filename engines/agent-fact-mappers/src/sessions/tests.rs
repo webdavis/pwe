@@ -579,3 +579,16 @@ fn an_agent_end_with_an_outcome_pwe_does_not_know_is_a_state_pwe_does_not_know()
         )
     );
 }
+
+#[test]
+fn a_session_whose_session_state_is_not_text_is_not_listed() {
+    let agents = listed(vec![
+        with_pieces(
+            saved("01a2", "session.state", "", ago(60)),
+            &[("state", "live")],
+        ),
+        reported_process("01a2", ago(60)),
+        started("01a2", ago(30)),
+    ]);
+    assert_eq!(agents, []);
+}
